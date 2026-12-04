@@ -1,0 +1,23 @@
+# Local development loop (Build 0022)
+
+The numbered archives in Google Drive remain immutable. `scripts/workspace_sync.py` pulls the latest build. `scripts/workspace_inventory.py` reports local file hashes. Both existing utilities are now managed build files. Use the scripts/ versions, not obsolete scratch/ copies. Old copies remain unmanaged and are not automatically removed. Preserve any custom `DRIVE_BUILDS` setting when switching to the managed scripts.
+
+## Submit before syncing
+
+When the workspace is idle and you have local work or recovered assets to send, run from the project root:
+
+```powershell
+python scripts/workspace_submit.py
+```
+
+Requires Git and Google Drive Desktop (or a configured local builds directory whose sibling submissions/ is uploaded to Drive). Uses the hash baseline at `.apex-ignore/forbantearny-sync/baseline.json`; if no baseline or an old-format baseline exists, initialize/migrate with the sync tool first, being aware of its Drive-wins conflict policy. No historical ZIP download is required for a normal submission. A deterministic ZIP named `submission-NNNN-SHA256.zip` is created in the Drive project's `submissions/` directory. Contains changed file bytes, relative paths, base build/hash and before/after file hashes. Identical submissions reuse the same name. No modifications to local source or numbered builds, no prompts, backups or network API calls. Drive Desktop handles upload; script completion is not proof of cloud receipt.
+
+Review the eligible path policy in the script. Source under apps, scratch, src, tests, docs and scripts with supported extensions, known recovered audio, schemas, fixtures, training preset, name pool and frontend source/lockfiles are eligible by default. Git ignore rules apply, plus hard exclusions for local storage, secrets by known names/extensions, generated builds, models, dependency caches and obsolete standalone utility copies. Arbitrary additional assets are explicit `EXTRA_ASSETS` entries; root project settings including pyproject.toml and config.toml require `INCLUDE_PROJECT_SETTINGS=True`. Missing or ignored files are not treated as deletions; list deliberate managed retirements in `DELETE_PATHS`. `PREVIEW_ONLY=True` lists eligible changes without creating a packet. Limits: 32 MiB per file, 128 MiB total payload, 5000 changes. File/path filtering is not content-level secret or privacy detection; review material before submission, particularly audio recordings, source containing credentials, private datasets and configurations. No credentials or private resources should be intentionally submitted.
+
+Wait for Drive Desktop to upload and the development job to acknowledge incorporation before pulling a build that might overwrite the local edits. The existing pull policy still gives Drive precedence on conflicting changes. Submission is deliberate, not an automatic upload on every pull.
+
+## Development-side acceptance
+
+Inspect packet contents as untrusted data; do not execute uploaded code before review. Check for credentials, private data, generated files, unexpected large resources and stale local patches; validate the actual original base and latest head archives using the complete verified lineage. `scripts/workspace_accept.py` can validate the ZIP member names, size, CRC, base build hash, before/after hashes, and stage a complete merged source tree. Set its four configuration paths explicitly, or call `stage(base_archive, head_archive, packet, destination)` from the trusted build's scripts directory. Destination must be new. It uses actual archive bytes, not the sender's baseline alone. No automatic publish or tests are performed by the staging utility.
+
+Three-way rule: if head equals base, apply the submitted change; if head already equals submitted result, do nothing; otherwise report a conflict and stage nothing. No automatic text merge or user-work destruction. Review and validate accepted content, preserve existing dependencies, run relevant tests and publish a new complete verified numbered build. Record the accepted packet SHA-256 in the new build manifest (`accepted_submissions`, list of hashes) and changelog; consult historical receipts before retrying, even after the relevant files have subsequently changed. Keep the submission archive in Drive as evidence, never as a replacement for a numbered build. Report blocked/conflicting submissions; do not silently discard them or mutate prior builds. Process one coherent packet at a time. If another build appeared, re-evaluate against the new head. No live model, frontend or Windows execution verified by the initial synthetic tests.

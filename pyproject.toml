@@ -1,0 +1,107 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forbanTearny"
+version = "0.1.0"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "beautifulsoup4",
+    "elasticsearch",
+    "flask",
+    "flask-cors",
+    "gguf",
+    "gmpy2",
+    "google-api-python-client",
+    "google-auth",
+    "gradio",
+    "httpx",
+    "huggingface-hub",
+    "jinja2",
+    "jsonschema",
+    "lxml",
+    "markdown-it-py",
+    "matplotlib",
+    "mistral-common",
+    "numpy",
+    "openai",
+    "opencv-python",
+    "openpyxl",
+    "Pillow",
+    "pydantic",
+    "pydub",
+    "pyFluidSynth",
+    "pypdf",
+    "PySDL2",
+    "pytest",
+    "python-docx",
+    "python-dotenv",
+    "python-pptx",
+    "pyttsx3",
+    "PyWavelets",
+    "PyYAML",
+    "reportlab",
+    "requests",
+    "safetensors",
+    "scipy",
+    "sounddevice",
+    "soundfile",
+    "sympy",
+    "tomlkit",
+    "tqdm",
+    "werkzeug",
+    "z3-solver",
+]
+
+[project.optional-dependencies]
+# Original pygame, not pygame-ce. Python 3.14 may require a manually built wheel.
+pygame = [
+    "pygame==2.6.1",
+]
+native-builds = [
+    "pyaudio",
+    "pyswisseph",
+    "llama-cpp-python",
+    "stable-diffusion-cpp-python",
+]
+speech = [
+    "faster-whisper",
+    "kokoro-onnx",
+    "vosk",
+    "g2p-en",
+]
+tensorflow = [
+    "tensorflow",
+]
+vision = [
+    "mediapipe",
+]
+ml = [
+    "keras",
+    "torch",
+    "torchaudio",
+    "trl",
+    "transformers",
+    "diffusers",
+    "datasets",
+    "sentencepiece",
+    "spacy",
+    "librosa",
+]
+
+all = [
+    "forbanTearny[pygame,native-builds,speech,tensorflow,vision,ml]",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = true
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"

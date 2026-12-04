@@ -1,0 +1,1 @@
+BIBLE_PATH = "C:/Users/Admin/code/verbyNicks/var/SF_2009-01-20_ENG_ASV_(AMERICAN STANDARD VERSION).xml"

@@ -1,0 +1,35 @@
+# Shared resource locations. Paths are relative to the project root.
+[paths]
+assets = 'assets'
+models = 'apex-ignore/models'
+data = 'apex-ignore/data'
+runtime = 'apex-ignore/runtime'
+ipc = 'apex-ignore/runtime/ipc'
+workspace = 'apex-ignore/data/workspace'
+cache = 'apex-ignore/cache'
+secrets = 'apex-ignore/secrets'
+
+[llm]
+# Store the actual key outside source control, or use OPENROUTER_API_KEY.
+key_file = 'openrouter.key'
+
+[audio]
+sample_rate = 22050
+input_device = 1
+# Optional input_device / output_device: sounddevice device index or name.
+# Omit to use the operating system's default devices.
+
+[stt]
+engine = 'whisper'
+whisper_model = 'tiny.en'
+vosk_model = 'vosk-model-small-en-us-0.15'
+compute_type = 'int8'
+
+[tts]
+engine = 'kokoro'
+kokoro_model = 'fp32'
+voice = 'af_sarah'
+speed = 1.0
+
+[nlp]
+model = 'en_core_web_sm'

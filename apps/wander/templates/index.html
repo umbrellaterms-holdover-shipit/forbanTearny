@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Pick a loose thread</p>
+  <h1>What do you want to wander into?</h1>
+  <p>Describe a subject, an argument, a mystery, or a thing you cannot stop wondering about.</p>
+  <form action="{{ url_for('site.start') }}" method="post">
+    <textarea name="topic" required minlength="3" placeholder="I want to know about building AI agents: what works, what breaks, and what is mostly theatre."></textarea>
+    <button type="submit">Generate a world <span>→</span></button>
+  </form>
+</section>
+{% if roots %}
+<section class="recent">
+  <p class="eyebrow">Recently opened worlds</p>
+  <div class="cards">{% for root in roots %}<a class="card" href="{{ url_for('site.page', page_id=root.id) }}"><h2>{{ root.title }}</h2><p>{{ root.teaser }}</p><span>Enter →</span></a>{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}
+

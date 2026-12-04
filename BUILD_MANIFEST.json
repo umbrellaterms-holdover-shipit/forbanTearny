@@ -1,0 +1,39 @@
+{
+  "build": 22,
+  "parent_build": 21,
+  "parent_filename": "build-0021.zip",
+  "parent_sha256": "c068ecb3517d4b095be7f626b4a9a3eee107f4f6cdd675a1d4ba0c7e672ffc2e",
+  "target_python": "3.12.10",
+  "changes": [
+    "Manage existing standalone sync and inventory scripts; protect apex-ignore in pull archive validation.",
+    "Add deterministic local submission with Git ignore filtering and explicit deletions, settings and extra asset opt-in.",
+    "Add verified three-way merge and staging with conflict rejection and hash validation."
+  ],
+  "metrics": {
+    "scope": "All production Python excluding tests/, includes bundled conversion tooling and embedded baseline metadata; physical splitlines",
+    "before": {
+      "files": 476,
+      "lines": 67000,
+      "apexdev_files": 67,
+      "apexdev_lines": 6543
+    },
+    "after": {
+      "files": 480,
+      "lines": 68159,
+      "apexdev_files": 67,
+      "apexdev_lines": 6543
+    }
+  },
+  "validation": {
+    "python": "Linux 3.13.5",
+    "tests": "127 focused unittest + 16 conversion/OpenRouter pytest; seven new submission tests",
+    "syntax": "565 Python files parsed with Python 3.12 grammar; TOML parsed",
+    "not_tested": [
+      "actual Windows / Drive Desktop submission",
+      "content-level privacy or secret detection",
+      "actual original recovered asset bytes",
+      "full legacy suite and hardware"
+    ]
+  },
+  "accepted_submissions": []
+}
