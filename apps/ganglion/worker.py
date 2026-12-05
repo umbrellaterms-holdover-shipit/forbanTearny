@@ -76,6 +76,52 @@ def evaluate(layers, node_id, kind, units, activation, values, shaped=False):
     layers[node_id] = (key, layer)
     return out
 
+def weight_sample(layer, count=128):
+    import numpy as np
+    weights = layer.get_weights()
+    flat = np.concatenate([x.reshape(-1) for x in weights])
+    if not flat.size:
+        raise ValueError("Layer has no trainable parameters")
+    count = min(count, flat.size)
+    start = int(np.random.randint(0, flat.size - count + 1))
+    return start, flat[start:start + count]
+
+def perturbed(weights, start, delta):
+    import numpy as np
+    if start < 0 or not 1 <= delta.size <= 128:
+        raise ValueError("Invalid mutation block")
+    result = [x.copy() for x in weights]
+    flat = np.concatenate([x.reshape(-1) for x in result])
+    if start + delta.size > flat.size:
+        raise ValueError("Mutation outside parameter range")
+    flat[start:start + delta.size] += delta
+    if not np.isfinite(flat).all():
+        raise ValueError("Mutation produced nonfinite weights")
+    offset = 0
+    for arr in result:
+        arr[...] = flat[offset:offset + arr.size].reshape(arr.shape)
+        offset += arr.size
+    return result
+
+def trial(layer, kind, start, delta, values):
+    import keras
+    import numpy as np
+    old = layer.get_weights()
+    candidate = perturbed(old, start, delta)
+    if kind == "Conv1D" and values.ndim == 1:
+        values = values[:, None]
+    try:
+        layer.set_weights(candidate)
+        out = keras.ops.convert_to_numpy(layer(values[None, ...], training=False))[0]
+        if not np.isfinite(out).all():
+            raise ValueError("Trial output is nonfinite")
+        return out
+    finally:
+        layer.set_weights(old)
+
+def wire_tensor(result):
+    return ",".join(map(str, result.shape)) + "\t" + encode(result)
+
 def handle(line, layers):
     parts = line.rstrip("\r\n").split("\t")
     cmd = parts[0]
@@ -88,6 +134,26 @@ def handle(line, layers):
     if cmd == "DROP":
         layers.pop(parts[1], None)
         return ""
+    if cmd in ("SAMPLE", "TRIAL", "APPLY"):
+        if len(parts) < 2 or parts[1] not in layers:
+            raise ValueError("Learning requires an evaluated layer")
+        key, layer = layers[parts[1]]
+        if key[0] not in ("Dense", "Conv1D"):
+            raise ValueError("Learning currently supports Dense and Conv1D")
+        if cmd == "SAMPLE" and len(parts) == 2:
+            start, values = weight_sample(layer)
+            return str(start) + "\t" + encode(values)
+        if cmd == "TRIAL" and len(parts) == 6:
+            _, _, start, delta, dims, payload = parts
+            shape = tuple(int(x) for x in dims.split(","))
+            if not 1 <= len(shape) <= 4 or any(x <= 0 for x in shape):
+                raise ValueError("Invalid trial shape")
+            values = decode(payload).reshape(shape)
+            return wire_tensor(trial(layer, key[0], int(start), decode(delta), values))
+        if cmd == "APPLY" and len(parts) == 4:
+            layer.set_weights(perturbed(layer.get_weights(), int(parts[2]), decode(parts[3])))
+            return ""
+        raise ValueError("Invalid learning request")
     if cmd == "EVAL2" and len(parts) == 7:
         _, node_id, kind, units, activation, shape_text, payload = parts
         shape = tuple(int(x) for x in shape_text.split(","))

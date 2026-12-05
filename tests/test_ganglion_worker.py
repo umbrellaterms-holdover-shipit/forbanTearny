@@ -41,3 +41,29 @@ def test_stacked_conv_preserves_channels():
     assert worker.decode(payload).size == 32768
     with pytest.raises(ValueError, match="predicted"):
         worker.evaluate(layers, "d", "Conv1D", 1024, "tanh", a, shaped=True)
+
+def test_mutation_block_is_transactional():
+    weights = [np.array([[1., 2.], [3., 4.]], dtype=np.float32),
+               np.array([5., 6.], dtype=np.float32)]
+    changed = worker.perturbed(weights, 3, np.array([.5, -.5], dtype=np.float32))
+    np.testing.assert_array_equal(changed[0], [[1, 2], [3, 4.5]])
+    np.testing.assert_array_equal(changed[1], [4.5, 6])
+    np.testing.assert_array_equal(weights[0], [[1, 2], [3, 4]])
+
+def test_trial_restores_and_apply_changes_weights():
+    pytest.importorskip("torch")
+    pytest.importorskip("keras")
+    layers = {}
+    x = np.array([1., 2.], dtype=np.float32)
+    baseline = worker.evaluate(layers, "a", "Dense", 2, "linear", x, shaped=True)[0]
+    sample = worker.handle("SAMPLE\ta", layers)
+    start, encoded = sample.split("\t")
+    delta = np.full(worker.decode(encoded).shape, .1, dtype=np.float32)
+    payload = worker.encode(delta)
+    response = worker.handle("TRIAL\ta\t" + start + "\t" + payload + "\t2\t" + worker.encode(x), layers)
+    _, data = response.split("\t")
+    candidate = worker.decode(data)
+    assert not np.allclose(candidate, baseline)
+    np.testing.assert_array_equal(worker.evaluate(layers, "a", "Dense", 2, "linear", x, shaped=True)[0], baseline)
+    worker.handle("APPLY\ta\t" + start + "\t" + payload, layers)
+    np.testing.assert_allclose(worker.evaluate(layers, "a", "Dense", 2, "linear", x, shaped=True)[0], candidate)
