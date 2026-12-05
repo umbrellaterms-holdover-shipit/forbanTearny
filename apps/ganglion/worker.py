@@ -28,14 +28,33 @@ def decode(text):
         raise ValueError("empty or nonfinite input")
     return values
 
-def evaluate(layers, node_id, kind, units, activation, values):
+def evaluate(layers, node_id, kind, units, activation, values, shaped=False):
     import keras
     import numpy as np
     if not 1 <= units <= 1024:
         raise ValueError("units must be 1..1024")
     if activation not in ("linear", "relu", "tanh", "sigmoid", "softmax"):
         raise ValueError("unsupported activation")
-    key = (kind, units, activation, values.size if kind == "Dense" else None)
+    if shaped:
+        if kind in ("Conv1D", "GRU"):
+            if values.ndim == 1:
+                values = values[:, None]
+            if values.ndim != 2:
+                raise ValueError(f"{kind} needs [time, channels], got {values.shape}")
+        elif values.ndim < 1:
+            raise ValueError("Expected a non-scalar tensor")
+        shape = (1,) + values.shape
+    else:
+        shape = (1, -1, 1) if kind in ("Conv1D", "GRU") else (1, -1)
+    channels = values.shape[-1] if shaped else (1 if kind in ("Conv1D", "GRU") else values.size)
+    steps = values.shape[0] if shaped else values.size
+    predicted = steps * units if kind == "Conv1D" else (values.size // channels * units if kind == "Dense" else units if kind == "GRU" else values.size)
+    if predicted > 262144:
+        raise ValueError(f"{kind}: input {values.shape}, predicted {predicted:,} output values, limit 262,144. Reduce time steps or units.")
+    weights = (channels + 1) * units if kind == "Dense" else (3 * channels + 1) * units if kind == "Conv1D" else 3 * units * (channels + units + 2) if kind == "GRU" else 0
+    if weights > 4000000:
+        raise ValueError(f"{kind}: {channels} input channels, {units} units, {weights:,} weights exceed limit 4,000,000. Reduce channels or units.")
+    key = (kind, units, activation, channels if kind != "Activation" else None)
     old = layers.get(node_id)
     if old is None or old[0] != key:
         if kind == "Dense":
@@ -51,11 +70,6 @@ def evaluate(layers, node_id, kind, units, activation, values):
         # Commit replacement only after a successful evaluation.
     else:
         layer = old[1]
-    shape = (1, -1, 1) if kind in ("Conv1D", "GRU") else (1, -1)
-    if kind == "Conv1D" and values.size * units > 262144:
-        raise ValueError("convolution output exceeds budget")
-    if kind == "Dense" and values.size * units > 4000000:
-        raise ValueError("dense weights exceed budget")
     out = keras.ops.convert_to_numpy(layer(values.reshape(shape), training=False))
     if not np.isfinite(out).all():
         raise ValueError("nonfinite output")
@@ -74,6 +88,14 @@ def handle(line, layers):
     if cmd == "DROP":
         layers.pop(parts[1], None)
         return ""
+    if cmd == "EVAL2" and len(parts) == 7:
+        _, node_id, kind, units, activation, shape_text, payload = parts
+        shape = tuple(int(x) for x in shape_text.split(","))
+        if not 1 <= len(shape) <= 4 or any(x <= 0 for x in shape):
+            raise ValueError(f"Invalid tensor shape {shape}")
+        values = decode(payload).reshape(shape)
+        result = evaluate(layers, node_id, kind, int(units), activation, values, shaped=True)[0]
+        return ",".join(map(str, result.shape)) + "\t" + encode(result)
     if cmd == "EVAL" and len(parts) == 6:
         _, node_id, kind, units, activation, payload = parts
         return encode(evaluate(layers, node_id, kind, int(units), activation, decode(payload)))

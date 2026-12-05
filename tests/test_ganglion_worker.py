@@ -25,3 +25,19 @@ def test_dense_retains_weights():
     assert a.shape == (1, 4)
     np.testing.assert_array_equal(a, b)
     assert worker.evaluate(layers, "b", "Conv1D", 2, "linear", x).shape == (1, 3, 2)
+
+def test_stacked_conv_preserves_channels():
+    pytest.importorskip("torch")
+    pytest.importorskip("keras")
+    layers = {}
+    x = np.zeros(512, dtype=np.float32)
+    a = worker.evaluate(layers, "a", "Conv1D", 32, "tanh", x, shaped=True)[0]
+    b = worker.evaluate(layers, "b", "Conv1D", 64, "tanh", a, shaped=True)[0]
+    assert a.shape == (512, 32)
+    assert b.shape == (512, 64)
+    reply = worker.handle("EVAL2\tc\tConv1D\t64\ttanh\t512,32\t" + worker.encode(a), layers)
+    shape, payload = reply.split("\t")
+    assert shape == "512,64"
+    assert worker.decode(payload).size == 32768
+    with pytest.raises(ValueError, match="predicted"):
+        worker.evaluate(layers, "d", "Conv1D", 1024, "tanh", a, shaped=True)
