@@ -47,6 +47,27 @@ def decode(text):
         raise ValueError("empty or nonfinite input")
     return values
 
+def forward(layer, values, kind, activation):
+    """Fast linear inference with Keras-owned parameters; no weight copies or autograd."""
+    import keras
+    import numpy as np
+    with inference_context():
+        if (os.environ.get("KERAS_BACKEND") == "torch"
+                and kind in ("Dense", "Conv1D") and activation == "linear"):
+            import torch
+            import torch.nn.functional as F
+            if not layer.built:
+                layer.build(values.shape)
+            x = torch.from_numpy(np.asarray(values, dtype=np.float32))
+            kernel = layer.kernel.value
+            bias = layer.bias.value if layer.use_bias else None
+            if kind == "Dense":
+                out = F.linear(x, kernel.transpose(0, 1), bias)
+            else:
+                out = F.conv1d(x.transpose(1, 2), kernel.permute(2, 1, 0), bias, padding=1).transpose(1, 2)
+            return out.detach().numpy()
+        return keras.ops.convert_to_numpy(layer(values, training=False))
+
 def evaluate(layers, node_id, kind, units, activation, values, shaped=False):
     import keras
     import numpy as np
@@ -89,8 +110,7 @@ def evaluate(layers, node_id, kind, units, activation, values, shaped=False):
         # Commit replacement only after a successful evaluation.
     else:
         layer = old[1]
-    with inference_context():
-        out = keras.ops.convert_to_numpy(layer(values.reshape(shape), training=False))
+    out = forward(layer, values.reshape(shape), kind, activation)
     if not np.isfinite(out).all():
         raise ValueError("nonfinite output")
     layers[node_id] = (key, layer)
@@ -139,8 +159,7 @@ def trial(layer, kind, start, delta, values):
         values = values[:, None]
     try:
         layer.set_weights(candidate)
-        with inference_context():
-            out = keras.ops.convert_to_numpy(layer(values[None, ...], training=False))[0]
+        out = forward(layer, values[None, ...], kind, layer.activation.__name__)[0]
         if not np.isfinite(out).all():
             raise ValueError("Trial output is nonfinite")
         return out
@@ -201,6 +220,8 @@ def handle(line, layers):
     if cmd == "LOAD_LAYER" and len(parts) == 4:
         load_layer(layers, parts[1], parts[2], checkpoint_path(parts[3]))
         return ""
+    if cmd == "CAPS":
+        return "binary-tensors-v1"
     if cmd == "PING":
         import keras
         return "keras " + keras.__version__ + " / " + keras.backend.backend()
@@ -243,17 +264,69 @@ def handle(line, layers):
         return encode(evaluate(layers, node_id, kind, int(units), activation, decode(payload)))
     raise ValueError("unknown request")
 
+def binary_values(source, dims, length):
+    import numpy as np
+    size = int(length)
+    if size < 4 or size > 1048576 or size % 4:
+        raise ValueError("Invalid binary tensor length")
+    raw = source.read(size)
+    if len(raw) != size:
+        raise EOFError("Truncated binary tensor")
+    values = np.frombuffer(raw, dtype="<f4").copy()
+    shape = tuple(int(x) for x in dims.split(","))
+    if not 1 <= len(shape) <= 4 or any(x <= 0 for x in shape):
+        raise ValueError("Invalid binary tensor shape")
+    if not np.isfinite(values).all():
+        raise ValueError("Nonfinite input")
+    return values.reshape(shape)
+
+def binary_handle(parts, source, layers):
+    cmd = parts[0]
+    if cmd == "EVAL3" and len(parts) == 7:
+        _, node_id, kind, units, activation, dims, length = parts
+        values = binary_values(source, dims, length)
+        return evaluate(layers, node_id, kind, int(units), activation, values, shaped=True)[0]
+    if cmd == "TRIAL3" and len(parts) == 6:
+        _, node_id, start, delta, dims, length = parts
+        values = binary_values(source, dims, length)
+        key, layer = layers[node_id]
+        if key[0] not in ("Dense", "Conv1D"):
+            raise ValueError("Unsupported learning layer")
+        return trial(layer, key[0], int(start), decode(delta), values)
+    raise ValueError("Invalid binary request")
+
+def binary_response(result):
+    import numpy as np
+    raw = np.asarray(result, dtype="<f4").tobytes()
+    shape = ",".join(map(str, result.shape))
+    return f"OKB\t{shape}\t{len(raw)}\n".encode("ascii"), raw
+
 def main():
     layers = {}
-    output = sys.stdout
-    for line in sys.stdin:
+    source, output = sys.stdin.buffer, sys.stdout.buffer
+    while True:
+        line = source.readline()
+        if not line:
+            break
         try:
             with contextlib.redirect_stdout(sys.stderr):
-                result = handle(line, layers)
-            response = "OK\t" + result
+                line = line.decode("utf-8")
+                parts = line.rstrip("\r\n").split("\t")
+                if parts[0] in ("EVAL3", "TRIAL3"):
+                    result = binary_handle(parts, source, layers)
+                    header, raw = binary_response(result)
+                    output.write(header)
+                    output.write(raw)
+                else:
+                    result = handle(line, layers)
+                    output.write(("OK\t" + result + "\n").encode("utf-8"))
         except Exception as exc:
             response = "ERR\t" + (type(exc).__name__ + ": " + str(exc)).replace("\n", " ").replace("\r", " ").replace("\t", " ")
-        print(response, file=output, flush=True)
+            output.write((response + "\n").encode("utf-8"))
+            if isinstance(exc, EOFError):
+                output.flush()
+                break
+        output.flush()
 
 if __name__ == "__main__":
     main()

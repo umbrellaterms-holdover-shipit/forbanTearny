@@ -83,3 +83,42 @@ def test_keras_checkpoint_roundtrip(tmp_path):
         restored = {}
         worker.load_layer(restored, "new", key, path)
         np.testing.assert_array_equal(worker.evaluate(restored, "new", kind, 4, "tanh", x, shaped=True), expected)
+
+
+def test_binary_tensor_protocol():
+    import io
+    x = np.arange(12, dtype="<f4").reshape(3, 4)
+    np.testing.assert_array_equal(worker.binary_values(io.BytesIO(x.tobytes()), "3,4", 48), x)
+    header, raw = worker.binary_response(x)
+    assert header == b"OKB\t3,4\t48\n"
+    assert raw == x.tobytes()
+    assert worker.handle("CAPS", {}) == "binary-tensors-v1"
+
+def test_fast_linear_matches_keras():
+    pytest.importorskip("torch")
+    keras = pytest.importorskip("keras")
+    if keras.backend.backend() != "torch":
+        pytest.skip("Torch fast path")
+    for kind, shape in (("Dense", (1, 16)), ("Dense", (1, 20, 4)), ("Conv1D", (1, 20, 4))):
+        values = np.random.default_rng(8).normal(size=shape).astype(np.float32)
+        layer = keras.layers.Dense(5) if kind == "Dense" else keras.layers.Conv1D(5, 3, padding="same")
+        actual = worker.forward(layer, values, kind, "linear")
+        expected = keras.ops.convert_to_numpy(layer(values, training=False))
+        np.testing.assert_allclose(actual, expected, rtol=1e-5, atol=1e-6)
+        layer.set_weights([np.full_like(w, .2) for w in layer.get_weights()])
+        np.testing.assert_allclose(worker.forward(layer, values, kind, "linear"),
+                                   keras.ops.convert_to_numpy(layer(values, training=False)), rtol=1e-5, atol=1e-6)
+
+def test_binary_eval_and_trial():
+    import io
+    pytest.importorskip("torch")
+    pytest.importorskip("keras")
+    x = np.arange(8, dtype="<f4")
+    layers = {}
+    out = worker.binary_handle(["EVAL3", "a", "Dense", "4", "linear", "8", "32"], io.BytesIO(x.tobytes()), layers)
+    baseline = worker.evaluate(layers, "a", "Dense", 4, "linear", x, shaped=True)[0]
+    np.testing.assert_array_equal(out, baseline)
+    delta = worker.encode(np.array([.1], dtype=np.float32))
+    trial = worker.binary_handle(["TRIAL3", "a", "0", delta, "8", "32"], io.BytesIO(x.tobytes()), layers)
+    assert trial.shape == baseline.shape
+    np.testing.assert_array_equal(worker.evaluate(layers, "a", "Dense", 4, "linear", x, shaped=True)[0], baseline)
