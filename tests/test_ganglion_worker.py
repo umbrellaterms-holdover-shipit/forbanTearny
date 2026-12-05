@@ -67,3 +67,19 @@ def test_trial_restores_and_apply_changes_weights():
     np.testing.assert_array_equal(worker.evaluate(layers, "a", "Dense", 2, "linear", x, shaped=True)[0], baseline)
     worker.handle("APPLY\ta\t" + start + "\t" + payload, layers)
     np.testing.assert_allclose(worker.evaluate(layers, "a", "Dense", 2, "linear", x, shaped=True)[0], candidate)
+
+def test_keras_checkpoint_roundtrip(tmp_path):
+    pytest.importorskip("torch")
+    pytest.importorskip("keras")
+    layers = {}
+    x = np.array([1., 2., 3.], dtype=np.float32)
+    for kind in ("Dense", "Conv1D", "GRU"):
+        worker.evaluate(layers, "a", kind, 4, "tanh", x, shaped=True)
+        layer = layers["a"][1]
+        layer.set_weights([np.full_like(w, .125) for w in layer.get_weights()])
+        expected = worker.evaluate(layers, "a", kind, 4, "tanh", x, shaped=True)
+        path = str(tmp_path / (kind + ".weights.h5"))
+        key = worker.save_layer(layers, "a", path)
+        restored = {}
+        worker.load_layer(restored, "new", key, path)
+        np.testing.assert_array_equal(worker.evaluate(restored, "new", kind, 4, "tanh", x, shaped=True), expected)

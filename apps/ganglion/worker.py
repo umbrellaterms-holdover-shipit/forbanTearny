@@ -122,9 +122,57 @@ def trial(layer, kind, start, delta, values):
 def wire_tensor(result):
     return ",".join(map(str, result.shape)) + "\t" + encode(result)
 
+def checkpoint_model(key, layer=None):
+    """Use Keras native weight serialization, with an explicit supported layer type."""
+    import keras
+    kind, units, activation, channels = key
+    if kind not in ("Dense", "Conv1D", "GRU") or not 1 <= units <= 1024 or not 1 <= channels <= 262144:
+        raise ValueError("Unsupported checkpoint layer configuration")
+    if activation not in ("linear", "relu", "tanh", "sigmoid", "softmax"):
+        raise ValueError("Invalid checkpoint activation")
+    count = (channels + 1) * units if kind == "Dense" else (3 * channels + 1) * units if kind == "Conv1D" else 3 * units * (channels + units + 2)
+    if count > 4000000:
+        raise ValueError("Checkpoint exceeds parameter budget")
+    if layer is None:
+        if kind == "Dense":
+            layer = keras.layers.Dense(units, activation=activation)
+        elif kind == "Conv1D":
+            layer = keras.layers.Conv1D(units, 3, padding="same", activation=activation)
+        else:
+            layer = keras.layers.GRU(units, activation=activation)
+    shape = (channels,) if kind == "Dense" else (None, channels)
+    model = keras.Sequential([keras.Input(shape=shape), layer])
+    return model, layer
+
+def save_layer(layers, node_id, path):
+    if node_id not in layers:
+        return "NONE"
+    key, layer = layers[node_id]
+    model, _ = checkpoint_model(key, layer)
+    model.save_weights(path)
+    return ",".join(map(str, key))
+
+def load_layer(layers, node_id, metadata, path):
+    import numpy as np
+    kind, units, activation, channels = metadata.split(",")
+    key = (kind, int(units), activation, int(channels))
+    model, layer = checkpoint_model(key)
+    model.load_weights(path)
+    if not all(np.isfinite(w).all() for w in layer.get_weights()):
+        raise ValueError("Checkpoint contains nonfinite weights")
+    layers[node_id] = (key, layer)
+
+def checkpoint_path(payload):
+    return base64.b64decode(payload, validate=True).decode("utf-8")
+
 def handle(line, layers):
     parts = line.rstrip("\r\n").split("\t")
     cmd = parts[0]
+    if cmd == "SAVE_LAYER" and len(parts) == 3:
+        return save_layer(layers, parts[1], checkpoint_path(parts[2]))
+    if cmd == "LOAD_LAYER" and len(parts) == 4:
+        load_layer(layers, parts[1], parts[2], checkpoint_path(parts[3]))
+        return ""
     if cmd == "PING":
         import keras
         return "keras " + keras.__version__ + " / " + keras.backend.backend()
