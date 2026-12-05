@@ -13,6 +13,25 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 os.environ.setdefault("KERAS_BACKEND", BACKEND)
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")
+# Small sequential CPU layers rarely benefit from a large native thread pool.
+CPU_THREADS = max(1, min(8, int(os.environ.get("GANGLION_CPU_THREADS", "2"))))
+os.environ.setdefault("OMP_NUM_THREADS", str(CPU_THREADS))
+os.environ.setdefault("MKL_NUM_THREADS", str(CPU_THREADS))
+_runtime_ready = False
+
+def inference_context():
+    global _runtime_ready
+    if os.environ.get("KERAS_BACKEND") != "torch":
+        return contextlib.nullcontext()
+    import torch
+    if not _runtime_ready:
+        torch.set_num_threads(CPU_THREADS)
+        try:
+            torch.set_num_interop_threads(1)
+        except RuntimeError:
+            pass  # Already initialized by an embedding caller.
+        _runtime_ready = True
+    return torch.no_grad()
 
 def encode(values):
     import numpy as np
@@ -70,7 +89,8 @@ def evaluate(layers, node_id, kind, units, activation, values, shaped=False):
         # Commit replacement only after a successful evaluation.
     else:
         layer = old[1]
-    out = keras.ops.convert_to_numpy(layer(values.reshape(shape), training=False))
+    with inference_context():
+        out = keras.ops.convert_to_numpy(layer(values.reshape(shape), training=False))
     if not np.isfinite(out).all():
         raise ValueError("nonfinite output")
     layers[node_id] = (key, layer)
@@ -79,27 +99,34 @@ def evaluate(layers, node_id, kind, units, activation, values, shaped=False):
 def weight_sample(layer, count=128):
     import numpy as np
     weights = layer.get_weights()
-    flat = np.concatenate([x.reshape(-1) for x in weights])
-    if not flat.size:
+    total = sum(x.size for x in weights)
+    if not total:
         raise ValueError("Layer has no trainable parameters")
-    count = min(count, flat.size)
-    start = int(np.random.randint(0, flat.size - count + 1))
-    return start, flat[start:start + count]
+    count = min(count, total)
+    start = int(np.random.randint(0, total - count + 1))
+    pieces = []
+    offset = 0
+    for arr in weights:
+        lo, hi = max(start, offset), min(start + count, offset + arr.size)
+        if lo < hi:
+            pieces.append(arr.reshape(-1)[lo-offset:hi-offset])
+        offset += arr.size
+    return start, np.concatenate(pieces)
 
 def perturbed(weights, start, delta):
     import numpy as np
     if start < 0 or not 1 <= delta.size <= 128:
         raise ValueError("Invalid mutation block")
     result = [x.copy() for x in weights]
-    flat = np.concatenate([x.reshape(-1) for x in result])
-    if start + delta.size > flat.size:
+    if start + delta.size > sum(arr.size for arr in result):
         raise ValueError("Mutation outside parameter range")
-    flat[start:start + delta.size] += delta
-    if not np.isfinite(flat).all():
-        raise ValueError("Mutation produced nonfinite weights")
     offset = 0
     for arr in result:
-        arr[...] = flat[offset:offset + arr.size].reshape(arr.shape)
+        lo, hi = max(start, offset), min(start + delta.size, offset + arr.size)
+        if lo < hi:
+            arr.reshape(-1)[lo-offset:hi-offset] += delta[lo-start:hi-start]
+        if not np.isfinite(arr).all():
+            raise ValueError("Mutation produced nonfinite weights")
         offset += arr.size
     return result
 
@@ -112,7 +139,8 @@ def trial(layer, kind, start, delta, values):
         values = values[:, None]
     try:
         layer.set_weights(candidate)
-        out = keras.ops.convert_to_numpy(layer(values[None, ...], training=False))[0]
+        with inference_context():
+            out = keras.ops.convert_to_numpy(layer(values[None, ...], training=False))[0]
         if not np.isfinite(out).all():
             raise ValueError("Trial output is nonfinite")
         return out
