@@ -215,6 +215,41 @@ def checkpoint_path(payload):
 def handle(line, layers):
     parts = line.rstrip("\r\n").split("\t")
     cmd = parts[0]
+    if cmd == "EXPORT_LINEAR" and len(parts) == 3:
+        import numpy as np
+        if parts[1] not in layers:
+            return "NONE"
+        key, layer = layers[parts[1]]
+        if key[0] not in ("Dense", "Conv1D") or key[2] != "linear":
+            raise ValueError("Not a linear layer")
+        with open(checkpoint_path(parts[2]), "wb") as stream:
+            for weight in layer.get_weights():
+                stream.write(np.asarray(weight, dtype="<f4").tobytes())
+        return ",".join(map(str, key))
+    if cmd == "IMPORT_LINEAR" and len(parts) == 4:
+        import numpy as np
+        kind, units, activation, channels = parts[2].split(",")
+        key = (kind, int(units), activation, int(channels))
+        if kind not in ("Dense", "Conv1D") or activation != "linear":
+            raise ValueError("Not a linear layer")
+        _, layer = checkpoint_model(key)
+        existing = layer.get_weights()
+        count = sum(weight.size for weight in existing)
+        with open(checkpoint_path(parts[3]), "rb") as stream:
+            raw = stream.read(count * 4 + 1)
+        if len(raw) != count * 4:
+            raise ValueError("Invalid linear weight length")
+        flat = np.frombuffer(raw, dtype="<f4")
+        if not np.isfinite(flat).all():
+            raise ValueError("Nonfinite linear weights")
+        offset = 0
+        weights = []
+        for weight in existing:
+            weights.append(flat[offset:offset+weight.size].reshape(weight.shape).copy())
+            offset += weight.size
+        layer.set_weights(weights)
+        layers[parts[1]] = (key, layer)
+        return ""
     if cmd == "SAVE_LAYER" and len(parts) == 3:
         return save_layer(layers, parts[1], checkpoint_path(parts[2]))
     if cmd == "LOAD_LAYER" and len(parts) == 4:

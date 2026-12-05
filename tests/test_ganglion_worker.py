@@ -122,3 +122,20 @@ def test_binary_eval_and_trial():
     trial = worker.binary_handle(["TRIAL3", "a", "0", delta, "8", "32"], io.BytesIO(x.tobytes()), layers)
     assert trial.shape == baseline.shape
     np.testing.assert_array_equal(worker.evaluate(layers, "a", "Dense", 4, "linear", x, shaped=True)[0], baseline)
+
+
+def test_linear_exchange(tmp_path):
+    pytest.importorskip("torch")
+    pytest.importorskip("keras")
+    layers = {}
+    for kind, x in (("Dense", np.ones((10, 3), dtype=np.float32)), ("Conv1D", np.ones((10, 3), dtype=np.float32))):
+        expected = worker.evaluate(layers, "a", kind, 4, "linear", x, shaped=True)
+        raw = tmp_path / "weights.raw"
+        path = base64_path = worker.base64.b64encode(str(raw).encode()).decode()
+        key = worker.handle("EXPORT_LINEAR\ta\t" + path, layers)
+        worker.handle("IMPORT_LINEAR\tb\t" + key + "\t" + path, layers)
+        np.testing.assert_array_equal(worker.evaluate(layers, "b", kind, 4, "linear", x, shaped=True), expected)
+        h5 = tmp_path / (kind + ".weights.h5")
+        worker.save_layer(layers, "b", str(h5))
+        worker.load_layer(layers, "c", key, str(h5))
+        np.testing.assert_array_equal(worker.evaluate(layers, "c", kind, 4, "linear", x, shaped=True), expected)
