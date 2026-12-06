@@ -13,7 +13,7 @@ A toy is a small working instrument, not a product. Do not design a new product 
 - Use one IntelliJ IDEA Java project under java/, with one source tree and one shared local library configuration. Each toy has its own main entry point and checked-in run configuration. A launcher is convenient but never mandatory.
 - Use Swing and Java 17-compatible source as an initial default; the installed newer JDK can run it. Do not introduce a build system or new dependencies just to start. Reassess the minimum JDK only when a real capability requires it.
 - Java-native capabilities should run natively. Python-backed toys call existing Python functions through a persistent worker using the user's existing interpreter. Do not translate working Python to Java just to make a toy.
-- The super repository is public; Chatterbox and Ganglion and MaritimeAge have been observed as private. Before transferring their implementation or assets, verify the user's intended visibility and license/ownership boundaries. Until then, use private local working copies for evaluation or leave an explicit blocked catalogue entry; do not publish private source, vaults, model weights, credentials or personal files. Public capability descriptions here are generic; this plan imports no source.
+- Publication decision (2026-12-06): the user explicitly permits their own code from private projects to become public through forbanTearny. Reuse and extract that code with source/ref attribution. This does not authorize publishing credentials, personal data, vault contents, third-party assets or code without redistribution rights; inspect each transfer.
 - Prefer flat, readable code, ordinary functions, direct controls, minimal configuration. No abstraction layer without a concrete consumer. No automatic paid requests, downloads, directory-wide indexing, recording, or destructive writes.
 - Existing application repositories remain independently useful; import/extract reusable machinery rather than deleting or merging whole projects indiscriminately.
 
@@ -123,7 +123,7 @@ The milestone table is a roadmap, not an exhaustive enumeration of individual to
 - `src/apexdev/`: document conversion, repository overlay, anchors, noticing, rules, inference tooling. `src/character_lab/`: local/Drive mailbox. `src/wander/`: generated exploratory pages.
 - `src/bell_lab/`, `src/planetary_harmony/`, `src/pastoral_sim/`, `src/haartly/`, `src/m0_analyzer/`, `apps/model_training/`, `apps/ganglion/`, `scratch/`: discover individually, preserve provenance and runtime requirements.
 - Public sibling repositories: forgeAlka, dumbmachine, Overtone, florian-diblet, emdgaze, keflerGids, flibbityGibbit (web export; original source may be absent). Compare before copying; existing consolidated forbanTearny modules take precedence where equivalent.
-- Other accessible repositories/branches: Chatterbox main and oxygen-refactor, Agora experiment, Ganglion, MaritimeAge prototype-06-habitation. Treat Agora as its own project. Inspect in the authorized environment, keep private implementation out of public commits pending visibility decision.
+- Other accessible repositories/branches: Chatterbox main and oxygen-refactor, Agora experiment, Ganglion, MaritimeAge prototype-06-habitation. Treat Agora as its own project. User-owned implementation may now be transferred into the public repo; inspect rights and sensitive content first.
 
 ## Development cadence
 

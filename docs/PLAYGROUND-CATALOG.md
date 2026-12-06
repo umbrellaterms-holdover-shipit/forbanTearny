@@ -1,0 +1,125 @@
+# Playground capability catalogue
+
+Build 1 baseline, 2026-12-06. 102 stable initial capability IDs; grouped candidate rows are explicitly to be split during implementation. This is a source inventory, not a claim of runtime readiness. Source paths are relative to the prefix key; unqualified subsequent filenames in a cell are siblings of the preceding path. Dependencies are preliminary; inspect imports and assets at extraction. Each row is pending unless a progress entry says otherwise. Test default: deterministic local fixture and input/output assertion; interactive or hardware checks must be recorded separately. Existing consumers are the source applications/packages named in the source column; cross-consumer dependency mapping remains incremental.
+
+## Source key
+
+- F: forbanTearny main at b7b42d13704477298bdc1b2e27cd7879a3330780; paths are under src/ unless explicitly apps/, scratch/, scripts/, tests/ or src/.
+- FA: forgeAlka main, O: Overtone main, G: Ganglion main, E: emdgaze main, FD: florian-diblet main, KG: keflerGids main, FL: flibbityGibbit main.
+- C: Chatterbox main (02087046), A: distinct Agora project, Chatterbox agora branch (3397d109), X: Chatterbox oxygen-refactor (5808ecf9), paths relative to oxygen/src/chatterbox/ unless otherwise indicated.
+- M: MaritimeAge prototype-06-habitation (f851862d). Other trees reviewed: dumbmachine main, MaritimeAge main. See PLAYGROUND-PLAN.md for URLs/repo names. Tree presence does not establish code behavior; source-specific claims derive from selected documentation and prior source inspection, with remaining candidates marked for review.
+
+## Inventory
+
+| ID | Build | Source | Dependencies / resources | Capability | Toy / acceptance |
+|---|---|---|---|---|---|
+| config | 1,3 | F:forbantearny/config.py | stdlib | Root and resource resolution | Inspect paths, precedence, explicit root |
+| resources | 4 | F:forbantearny/resources.py | local files; optional models | Model availability | Inspect installed engines and missing paths |
+| file-bytes | 2 | F:files/hasher.py; waves/chaos/gametes.py | JDK | Byte material inspection | File byte histogram, selection and offsets |
+| ipc | 4,33 | F:forbantearny/ipc/channel.py | stdlib; local storage | Bounded acknowledged byte transport | Send/read/ack/skip and queue state |
+| keflex | 5 | F:waves/chaos/keflex.py; G:src/Engine.java; A:src/chatterbox/AgoraDice.java | numpy; Java variants | Stateful byte randomness | Load, ingest, draw, reset |
+| gametes | 6 | F:waves/chaos/gametes.py | numpy | Byte strands and padding/XOR | Inspect parents, mask and offspring |
+| mutation | 6 | F:waves/chaos/evolve.py; prune.py | numpy | Genome evolution and pruning | Mutate and inspect bit changes |
+| distribution | 7 | F:visualization/randdist.py; waves/chaos/agkov.py; agnder.py | numpy | Random sequence/distribution experiments | Compare generator outputs |
+| pcm | 8 | F:forbantearny/audio/pcm.py | numpy | PCM/WAV roundtrip | Sample and format inspector |
+| audio-gain | 8 | F:forbantearny/audio/effects.py | numpy | Gain, mono, resampling | Sliders and waveform |
+| audio-devices | 8 | F:forbantearny/audio/devices.py | sounddevice; device | Record/play and chunk streams | Explicit capture and playback |
+| tones | 9 | F:forbantearny/audio/tones.py | numpy; audio output | Oscillators and stereo pans | Frequency/pan controls |
+| tone-mix | 9 | F:forbantearny/audio/tones.py | numpy | Phase-continuous layered mix | Add/remove oscillators |
+| audio-analysis | 10 | F:forbantearny/audio/analysis.py; scratch/gensound/audobot_fft.py; audobot_wavelets.py | numpy/scipy/PyWavelets | Spectral and wavelet analysis | Live or synthetic signal plots |
+| sample-compose | 10 | F:forbantearny/audio/composition.py | numpy | Audio sample composition | Select, combine, audition |
+| pitch | 10 | F:scratch/gensound/pitchbench.py; realpitcher.py | inspect imports | Pitch estimation/experiments | Compare estimators |
+| centroid | 10 | O:src/Sidewinder.java; CentroidTrail.java | JDK | Angular waveform and mass moment | Trajectory and window controls |
+| speech-synth | 11 | F:forbantearny/speech/local.py; C:src/chatterbox/Speech.java | Kokoro/Piper assets | Local TTS | Text, voice, listen |
+| speech-recog | 11 | F:forbantearny/speech/local.py | Vosk/Whisper assets | Speech to text | Audio to transcript |
+| speech-stream | 11 | F:apps/emdremember/listener.py; recorder.py | Vosk; audio device | Streaming recognition | Explicit live capture and partial results |
+| tokenizers | 12 | F:forbantearny/language/search.py; corpus.py; text.py | stdlib | Legacy token policies | Compare exact outputs |
+| sentences | 12 | F:forbantearny/language/text.py | stdlib | Sentence splitting | Edit text, inspect boundaries |
+| nlp | 12 | F:forbantearny/language/nlp.py | spaCy optional | Linguistic analysis | Select local model, inspect |
+| word-garden | 13 | F:forbantearny/language/words.py; scratch/language/word_garden.py | stdlib; optional audio | Feedback word generation | Accept/reject and edit seeds |
+| rank-search | 14 | F:forbantearny/search.py | stdlib | BM25 scoring | Query and score comparison |
+| boolean-search | 14 | F:forbantearny/search.py | stdlib | Boolean postings | AND/OR and term inspection |
+| archive-import | 15 | F:forbantearny/conversations.py; C:src/chatterbox/Imports.java | local exports | Conversation normalization | Synthetic/selected export preview |
+| active-path | 15 | F:forbantearny/conversations.py | stdlib | Branch inference | Inspect selected path |
+| chunking | 15 | F:forbantearny/conversations.py | stdlib | Chunk overlap and preprocessing | Adjust boundaries |
+| dedupe | 15 | F:forbantearny/analytics.py; FA:src/apexdev/preprocessing/dedupe.py | inspect imports | Duplicate filtering | Compare retained items |
+| quote-anchor | 15 | F:apexdev/indexes/quote_anchors.py; X:EvidencePassage.java | inspect imports | Source anchor and revisions | Select source and quote |
+| code-windows | 15 | F:forbantearny/code_inspection.py | inspect imports | Code snippets/windows | Highlight selected source |
+| lexical-metrics | 16 | F:forbantearny/analytics.py | inspect imports | Word/role/output measures | Plots and filters |
+| code-signals | 16 | F:forbantearny/code_inspection.py; apexdev/code_inspection/task_classifier.py | inspect imports | Detect code/task signals | Compare classified snippets |
+| doc-convert | 16 | F:apexdev/documents/conversion.py; docx_tools.py; pdf_tools.py; slides_tools.py; tex_tools.py; pandoc_tools.py | format libraries; optional pandoc | Document conversion | Preview and explicit export per format |
+| sheet-export | 16 | F:forbantearny/spreadsheets.py | openpyxl | Spreadsheet/CSV export | Data preview and save |
+| logic | 17 | F:meaning_interrogator/solver.py | Z3 | Entailment and contradiction cores | Edit assertions and inspect result |
+| rules | 17 | F:apexdev/rules/rule_engine.py; validators.py | inspect imports | Rules and validation | Editable inputs and results |
+| templates | 17 | F:apexdev/rules/template_engine.py; renderers.py | inspect imports | Template rendering | Live preview |
+| dag | 18 | F:flowtext/dags/executor.py; interfaces.py | Flask; local registry | Named ports and nested graphs | Drag nodes and run locally |
+| dsl | 18 | F:flowtext/dsl/compiler.py | inspect imports | DSL compilation | Edit and view compiled graph |
+| llm-wire | 19 | F:forbantearny/llm/openrouter.py | stdlib; key only for live | Request construction and streaming | Dry run and explicit send |
+| llm-cost | 19 | F:apexdev/llm/costs.py; rates.py; model_catalog.py; preflight.py | local rate snapshots | Preflight and estimation | Compare models and input budgets |
+| llm-batch | 19 | X:InferenceGateway.java; InferenceJournal.java | JDK; mock provider | Concurrency and journal | Synthetic dispatch, replay and cost |
+| lex-observation | 20 | F:dumbmachine_learning/db/database.py; corpus/ingest.py | SQLite; original schema | Sparse evidence | Inspect observed/unknown pairs |
+| lex-query | 20 | F:dumbmachine_learning/queries/generation.py; selector.py | SQLite; inspect imports | Query generation and selection | Explore query candidates |
+| active-learn | 20 | F:dumbmachine_learning/acquisition.py; active_sweep.py; learning/game.py | SQLite; offline oracle | Active information acquisition | Step/resume games |
+| lex-latent | 21 | F:dumbmachine_learning/representation/latent.py; membership.py; signatures.py | numpy; schema | Sparse latent beliefs | Inspect predictions and known observations |
+| grammar | 21 | F:dumbmachine_learning/grammar.py | schema; inspect imports | Grammar induction and constraints | Inspect substitution slots |
+| learning-eval | 21 | F:dumbmachine_learning/evaluation/ | schema; inspect imports | Holdouts and learning curves | Plot fixtures |
+| graph-force | 22 | C:src/chatterbox/GraphForces.java; GraphPositions.java | JDK | Force layout | Drag nodes and tune forces |
+| document-graph | 22 | C:src/chatterbox/DocumentGraph.java; Vault.java | JDK; local fixtures | Links/backlinks | Select note and neighborhood |
+| graph-traverse | 22 | F:apexdev/indexes/traversal.py; spines.py | inspect imports | Index traversal | Walk selected links |
+| spatial-field | 23 | C:src/chatterbox/FieldGeometry.java; FieldMix.java; SoundField.java | JavaFX/OpenAL or cleared core | Spatial sound geometry and mix | Move through local clips |
+| voice-cache | 23 | X:VoiceCache.java; VoiceArtifact.java; VoiceMixer.java | JDK; local fixtures | Cached speech and mix | Inspect and audition cached assets |
+| audio-routing | 24 | O:src/AudioSources.java; AmplifierPanel.java; MixerPanel.java | JDK; optional devices | Live patching and gain/mix | Wire sources and meters |
+| workspace | 24 | O:src/WorkspaceState.java; Overtone.java; C:src/chatterbox/WorkspacePane.java | Swing/JavaFX | Docking and persistence | Split, drag, restore |
+| tensor-graph | 25 | G:src/Engine.java; LinearLayer.java; F:apps/ganglion/worker.py | JDK; optional Keras | Tensor evaluation | Build and inspect signal graph |
+| callable-graph | 25 | G:src/Engine.java; AdaptiveLearning.java | JDK; optional Keras | Graph-as-function roles | Apply to sample input |
+| neural-sources | 25 | G:src/AudioFile.java; RawFile.java; Webcam.java; Microphones.java | JDK; existing decoders/device | Streaming inputs | Select source and inspect |
+| random-graph | 26 | G:src/RandomGraph.java; GraphGrowth.java; GraphPrune.java | JDK | Architecture generation | Generate and edit |
+| adaptive-learning | 26 | G:src/AdaptiveLearning.java | JDK; optional Keras | Reward-based local mutation | Observe acceptance and score |
+| population | 26 | G:README.md; src/GraphArchive.java | inspect implementation | Evolutionary garden/checkpoints | Audition, breed, select |
+| gaze | 27 | E:src/gaze.js; tracking.js; F:scratch/gaze/emdgaze.py | local MediaPipe/OpenCV model; camera | Head yaw mapping | Calibrate and inspect |
+| remote-control | 27 | E:src/remote.js; controller-data.js | browser WebRTC | Peer settings transport | Local mock / pair explicitly |
+| world-growth | 28 | M:src/Geography06.java; World06.java; F:scratch/worlds/mapgrower.py | JDK or numpy | Procedural regions | Seed and grow |
+| surface-mesh | 28 | M:src/Surface06.java; MeshPrep06.java; RhombicMesh.java | JDK; optional LWJGL | Surface geometry | Inspect generated mesh |
+| material-look | 28 | M:src/Material04.java; Texture06.java; Genome.java | JDK | File-derived appearance | Pick bytes and render |
+| matter-mass | 29 | M:src/Mass06.java; Scale06.java | JDK | Mass/scale rules | Compare equal volumes |
+| bonding | 29 | M:src/Connections05.java; Cells06.java | JDK | Connected material | Add/remove bonds |
+| physics | 29 | M:src/Jolt04.java; Physics04.java | local Jolt/LWJGL | Rigid bodies | Small scene |
+| fluid | 29 | M:src/Fluid05.java | inspect imports | Fluid and buoyancy | Move objects |
+| wind | 29 | M:src/Wind05.java; WindAnalysis06.java; Sailing05.java; WindAudio05.java | JDK; optional audio | Wind/sail/acoustic behavior | Field sliders |
+| agent-walk | 30 | C:src/chatterbox/AntColony.java; X:SpatialAnts.java; A:src/chatterbox/AgoraPilgrimage.java | JDK; offline fixture | Navigation and trails | Step and inspect route |
+| novelty | 30 | C:src/chatterbox/DiscoveryService.java; X:ColonyAttention.java; F:apexdev/noticing/engine.py | offline fixture | Novelty/attention mechanisms | Compare repeat avoidance |
+| question-gen | 30 | F:apexdev/knots/generator.py; wander/generator.py; C:src/chatterbox/Engine.java | offline fixture; optional LLM | Question/exploration generation | Show input and outputs |
+| agent-evidence | 31 | X:AgentActivities.java; Deliberation.java; EvidencePassage.java | JDK; mock model | Bounded actions/evidence | Step through actions |
+| agent-scheduler | 31 | X:ActivityScheduler.java; UnattendedBudget.java; ExecutionPlacement.java | JDK | Scheduling and placement | Simulated jobs and budget |
+| agent-revision | 31 | X:ChallengeReview.java; Precipitation.java; GuidebookAbsorption.java; QueenExperiments.java | offline fixture | Review/consolidation/genomes | Inspect proposals |
+| ast | 32 | A:src/chatterbox/AgoraSyntax.java; AgoraCode.java | JDK; optional Python | Source syntax and calls | Click source and inspect AST |
+| overlay | 32 | F:apexdev/repo_overlay.py | stdlib; temp files | Preview and backup overlay | Select disposable tree |
+| patch | 32 | A:src/chatterbox/AgoraMutation.java; X:MutationService.java | JDK; temp files | Reviewed journaled mutation | Preview/apply/rollback |
+| mailbox | 33 | F:character_lab/mailbox.py | stdlib; optional Drive client | Local/remote request correspondence | Local send/receive |
+| replica | 33 | X:ReplicaCoordinator.java; ReplicaProtocol.java; ReplicaConflictResolution.java; RevisionManifest.java | JDK; local fixtures | Revision and conflict handling | Two local replicas |
+| checkpoint | 33 | X:AntCheckpoint.java; X:../deployment/checkpoint_store.py; G:src/GraphArchive.java | JDK/Python; local fixtures | Durable state/checkpoint | Save/restore compare |
+| training-data | 34 | F:apps/model_training/preprocess.py; FD:src/preprocess.py | existing dependencies | Dataset preparation | Preview extracted rows |
+| train | 34 | F:apps/model_training/train.py; FD:src/train.py | local ML runtime/weights | Training and preferences | Inspect config; explicit execution |
+| quantize | 34 | F:apps/model_training/convert_hf_to_gguf.py; src/conversion/ | existing converters/weights | GGUF conversion | Inspect architecture and output |
+| local-infer | 34 | F:apps/model_training/infer.py; FD:src/infer.py | local model/llama runtime | Local inference/preference log | Choose completions |
+| bell | 35 | F:bell_lab/synthesis.py; generator.py | numpy; audio | Bell synthesis | Adjust partials |
+| planet-music | 35 | F:planetary_harmony/astronomy.py; music.py; renderer.py | inspect imports | Astronomical music | Select bodies and audition |
+| voice-creatures | 35 | F:apps/creatures/; scratch/voice_learning/; scratch/violint/ | inspect imports; audio | Voice/instrument experiments | Inspect each family and audition |
+| music | 35 | F:scratch/music/ | inspect imports | Composition experiments | Inspect each script and audition |
+| pastoral | 36 | F:pastoral_sim/simulation.py; policies.py | inspect imports | Simulation policies | Step and compare |
+| haartly | 36 | F:haartly/ | inspect imports | Audio/UI research family | Inspect operations before toy |
+| m0 | 36 | F:m0_analyzer/ | inspect imports | Analysis/recording family | Inspect operations before toy |
+| imagery | 36 | F:scratch/imagery/ | local model/assets if applicable | Image experiment family | Inspect and separate real operations |
+| imagination | 36 | F:scratch/imagination/; scratch/rules/ | inspect imports; Z3 where used | Rule/world experiments | Inspect solver constraints |
+| math | 36 | F:scratch/math/ | inspect imports | Math experiments | Identify and expose each operation |
+| data | 36 | F:scratch/data/; scratch/bible/ | inspect imports; local data | Data transformation experiments | Use synthetic/cleared data |
+| legacy-interact | 36 | F:apps/emdremember/; KG:src/EMDRemember/ui.py; F:scratch/fcces/ | inspect imports | Interaction experiments | Inspect controls and isolate machinery |
+| godot-export | 36 | FL:index.js | original source absent | Generated Godot export only | Identify original source; no authored toy yet |
+
+## Outstanding discovery and risks
+
+- The package families and scratch families in docs/EXPERIMENTS.md have been mapped at family granularity; individual scripts with ambiguous purpose must be inspected and split into rows before calling the catalogue exhaustive. Include frontend and non-Python resources, and distinguish generated/vendor code from authored capabilities. Remaining work includes exact import graphs, test fixtures and matching overlapping behavior.
+- Known missing original resources: Dumb Machine SQL schema and conversation fixtures (see BACKLOG.md; recheck current checkout before recovery). Do not fabricate originals. Model inventory is presence-only; no hardware/real model test here.
+- Python/Java Keflex have different serialization assumptions. Preserve variants and establish explicit test vectors rather than forcing equivalence. Audio PCM and tensor contracts also differ.
+- Source publication is authorized for user's own code; verify third-party rights and sensitive content before copying. No external source copied in Build 1.
+- No new dependencies, paid calls, models or archive releases in this inventory.
