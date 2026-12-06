@@ -1,17 +1,21 @@
 package toys;
 
-import shared.PythonToy;
+import shared.NativeToy;
+import shared.NativeMicrophonePanel;
+import capabilities.NativeAudio;
+import java.nio.file.Path;
 import shared.Theme;
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 import java.util.Map;
 
-// Shared display for three independent instruments; actual processing stays in Python.
+// Three independent instruments backed by native Java PCM and Java Sound.
 final class AudioInstrument {
     enum Mode { WAV, TRANSFORM, DEVICES }
     private final Mode mode;
-    private final PythonToy toy;
+    private final NativeToy toy;
+    private final NativeAudio audio=new NativeAudio();
     private final WavePanel before=new WavePanel("SOURCE"), after=new WavePanel("CURRENT");
     private final JTextArea details=new JTextArea(6,72);
     private final JComboBox<String> rates=new JComboBox<>(new String[]{"original","8000","16000","22050","24000","32000","44100","48000","88200","96000"});
@@ -24,13 +28,13 @@ final class AudioInstrument {
     private final JSpinner seconds=new JSpinner(new SpinnerNumberModel(3.0,.1,10.0,.1));
     private final JComboBox<Integer> recordRate=new JComboBox<>(new Integer[]{22050,44100,48000,16000});
     private final JComboBox<Integer> channels=new JComboBox<>(new Integer[]{1,2});
-    private final JLabel summary=Theme.caption("Connect to inspect a synthetic stereo fixture.");
+    private final JLabel summary=Theme.caption("Synthetic stereo fixture");
 
     AudioInstrument(Mode mode){
         this.mode=mode;
-        toy=new PythonToy(switch(mode){case WAV->"WAV Inspector";case TRANSFORM->"Audio Transform Lab";case DEVICES->"Audio Device Lab";},"audio");
-        input.addItem(new Device("default","Configured default"));
-        output.addItem(new Device("default","Configured default"));
+        toy=new NativeToy(switch(mode){case WAV->"WAV Inspector";case TRANSFORM->"Audio Transform Lab";case DEVICES->"Audio Device Lab";});
+        input.addItem(new Device("default","System default"));
+        output.addItem(new Device("default","System default"));
     }
     static void show(Mode m){Theme.install();new AudioInstrument(m).build();}
     private record Device(Object id,String label){@Override public String toString(){return label;}}
@@ -39,12 +43,19 @@ final class AudioInstrument {
     private void action(String op,Object... args){
         Object[] region=region();
         toy.use("Audio: "+op+"...",()->{
-            var p=toy.worker();p.call("toy",op,args);return p.call("toy","info",region);
+            switch(op){
+                case "sample" -> audio.sample();
+                case "load" -> audio.load(Path.of((String)args[0]));
+                case "transform" -> audio.transform(((Number)args[0]).doubleValue(),(String)args[1],String.valueOf(args[2]));
+                case "record" -> audio.record(((Number)args[0]).doubleValue(),((Number)args[1]).intValue(),((Number)args[2]).intValue(),args[3]);
+                default -> throw new IllegalArgumentException("Unknown audio operation");
+            }
+            return audio.info(region);
         },result->display((Map<?,?>)result));
     }
     private void inspect(){
         Object[] region=region();
-        toy.use("Inspecting audio...",()->toy.worker().call("toy","info",region),v->display((Map<?,?>)v));
+        toy.use("Inspecting audio...",()->audio.info(region),v->display((Map<?,?>)v));
     }
     private void display(Map<?,?> v){
         Map<?,?> a=(Map<?,?>)v.get("original"),b=(Map<?,?>)v.get("current");
@@ -63,23 +74,23 @@ final class AudioInstrument {
         return items.stream().map(x->String.format(java.util.Locale.ROOT,"%.3f",((Number)x).doubleValue())).toList().toString();
     }
     private void open(){
-        if(!toy.ready()){toy.status.setText("Connect first");return;}
+        if(!toy.ready())return;
         JFileChooser c=new JFileChooser();
         c.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("PCM16 WAV","wav"));
         if(c.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION)action("load",c.getSelectedFile().getAbsolutePath());
     }
     private void save(){
-        if(!toy.ready()){toy.status.setText("Connect first");return;}
+        if(!toy.ready())return;
         JFileChooser c=new JFileChooser();c.setSelectedFile(new java.io.File("audio-output.wav"));
         if(c.showSaveDialog(toy.frame)==JFileChooser.APPROVE_OPTION){
             String path=c.getSelectedFile().getAbsolutePath();
-            toy.use("Writing a new WAV...",()->toy.worker().call("toy","save",path),r->toy.status.setText("Saved "+((Map<?,?>)r).get("saved")));
+            toy.use("Writing a new WAV...",()->audio.save(Path.of(path)),r->toy.status.setText("Saved "+r));
         }
     }
     private void scan(){
-        toy.use("Querying local audio devices...",()->toy.worker().call("toy","devices"),r->{
+        toy.use("Querying local audio devices...",NativeAudio::devices,r->{
             input.removeAllItems();output.removeAllItems();
-            input.addItem(new Device("default","Configured default"));output.addItem(new Device("default","Configured default"));
+            input.addItem(new Device("default","System default"));output.addItem(new Device("default","System default"));
             for(Object item:(List<?>)r){
                 Map<?,?> d=(Map<?,?>)item;
                 Device x=new Device(d.get("index"),d.get("index")+" · "+d.get("name"));
@@ -90,11 +101,17 @@ final class AudioInstrument {
         });
     }
     private void build(){
-        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
-        shared.MicrophonePanel mic=new shared.MicrophonePanel(toy);
-        mic.liveView(()->new Object[]{"mic-analyze","audio",mode==Mode.TRANSFORM?gain.getValue()/100.0:1.0,mode==Mode.TRANSFORM&&mono.isSelected()?"mono":"keep",mode==Mode.TRANSFORM?rates.getSelectedItem():"original",mic.seconds()},
-            v->{if(v.get("view") instanceof Map<?,?> m)display(m);});
-        mic.button("Use mic clip",()->mic.capture("a",v->{start.setValue(0.0);display((Map<?,?>)v);}));
+        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));
+        NativeMicrophonePanel mic=new NativeMicrophonePanel(toy,clip->{
+            start.setValue(0.0);
+            toy.use("Freezing microphone clip…",()->{audio.install(clip,"Microphone capture");return audio.info(0,null);},this::display);
+        });
+        mic.liveView(clip->{
+            double factor=mode==Mode.TRANSFORM?gain.getValue()/100.0:1.0;
+            boolean mix=mode==Mode.TRANSFORM&&mono.isSelected();
+            String target=mode==Mode.TRANSFORM?String.valueOf(rates.getSelectedItem()):"original";
+            toy.use("Inspecting microphone…",()->NativeAudio.view(clip,NativeAudio.transform(clip,factor,mix,target.equals("original")?clip.rate():Integer.parseInt(target)),"Live microphone",0,null),this::display);
+        });
         top.add(mic);
         JPanel files=Theme.row();files.add(Theme.action("Sample",()->action("sample")));
         files.add(Theme.action("Open WAV…",this::open));files.add(Theme.action("Save new WAV…",this::save));
@@ -121,19 +138,19 @@ final class AudioInstrument {
         volume.addChangeListener(e->volumeLabel.setText("Monitor "+volume.getValue()+"%"));
         monitor.add(Theme.action("Play ≤10 s",()->{
             Object d=id(output), at=start.getValue();double vol=volume.getValue()/100.0;
-            toy.use("Playing preview. Disconnect to stop.",()->toy.worker().call("toy","play",d,vol,at),r->toy.status.setText("Playback complete: "+((Map<?,?>)r).get("played_seconds")+" s"));
+            toy.use("Playing preview…",()->audio.play(d,vol,((Number)at).doubleValue()),r->toy.status.setText(String.format(java.util.Locale.ROOT,"Playback complete: %.2f s",r)));
         }));
-        top.add(monitor);
+        monitor.add(Theme.action("Stop playback",audio::stopPlayback));top.add(monitor);
         JPanel plots=new JPanel(new GridLayout(mode==Mode.TRANSFORM?2:1,1,8,8));
         if(mode==Mode.TRANSFORM)plots.add(before);plots.add(after);
         JPanel view=Theme.card();view.add(summary,BorderLayout.NORTH);view.add(plots,BorderLayout.CENTER);
         details.setEditable(false);details.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));details.setLineWrap(true);
         JSplitPane split=new JSplitPane(JSplitPane.VERTICAL_SPLIT,view,new JScrollPane(details));split.setResizeWeight(.78);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(split,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
-        toy.onConnected(this::inspect);
+        toy.frame.addWindowListener(new java.awt.event.WindowAdapter(){public void windowClosed(java.awt.event.WindowEvent e){audio.close();}});
         Theme.frame(toy.frame,switch(mode){case WAV->"Audio / WAV inspector";case TRANSFORM->"Audio / transform lab";case DEVICES->"Audio / device lab";},
             switch(mode){case WAV->"Inspect PCM16 samples, channel levels and waveforms.";case TRANSFORM->"Change gain, channels and sample rate without changing the original.";case DEVICES->"Choose real devices, record a bounded clip, and monitor it.";});
-        toy.frame.setSize(1120,790);toy.frame.setMinimumSize(new Dimension(850,550));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1120,790);toy.frame.setMinimumSize(new Dimension(850,550));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);inspect();
     }
     private static final class WavePanel extends JPanel{
         private final String title;private Map<?,?> data=Map.of();
@@ -160,7 +177,7 @@ final class AudioInstrument {
                     }
                 }
                 p.setColor(Theme.MUTED);p.drawString(String.format(java.util.Locale.ROOT,"%.3f – %.3f s  |  nominal ±1 amplitude",((Number)data.get("preview_start")).doubleValue(),((Number)data.get("preview_end")).doubleValue()),12,h-8);
-            }else p.drawString("Connect to view audio",12,44);
+            }else p.drawString("No audio in selected range",12,44);
             p.dispose();
         }
     }
