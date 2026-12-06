@@ -1,0 +1,132 @@
+# Capability Playground — build plan
+
+## Purpose
+
+forbanTearny is the super repository: the place where accumulated computational capabilities become available for future work, not merely a collection of old applications. Give each meaningful capability an independently runnable Java GUI toy. The goal is exploration: make it possible to poke a capability, change its inputs, see or hear the consequences, and discover uses that the original application did not suggest.
+
+A toy is a small working instrument, not a product. Do not design a new product around every capability. Do not make users finish a tutorial or configure a framework before playing.
+
+## Starting point and boundaries
+
+- GitHub main's BUILD_MANIFEST.json currently records archive Build 0022. The numbered Playground milestones below are a separate sequence, not claims about numbered ZIP builds. Reconcile with the latest locally available archive before changing release numbering; do not overwrite existing release archives or bypass WORKSPACE_SYNC.
+- Existing Python code, resources, tests, dependency bundles and application entry points remain intact. Use the existing Python 3.12.10 environment and local assets, not fresh virtual environments or automatic downloads. Follow docs/RESOURCE_LAYOUT.md, docs/WORKSPACE_SYNC.md, docs/CAPABILITIES.md and docs/BACKLOG.md.
+- Use one IntelliJ IDEA Java project under java/, with one source tree and one shared local library configuration. Each toy has its own main entry point and checked-in run configuration. A launcher is convenient but never mandatory.
+- Use Swing and Java 17-compatible source as an initial default; the installed newer JDK can run it. Do not introduce a build system or new dependencies just to start. Reassess the minimum JDK only when a real capability requires it.
+- Java-native capabilities should run natively. Python-backed toys call existing Python functions through a persistent worker using the user's existing interpreter. Do not translate working Python to Java just to make a toy.
+- The super repository is public; Chatterbox and Ganglion and MaritimeAge have been observed as private. Before transferring their implementation or assets, verify the user's intended visibility and license/ownership boundaries. Until then, use private local working copies for evaluation or leave an explicit blocked catalogue entry; do not publish private source, vaults, model weights, credentials or personal files. Public capability descriptions here are generic; this plan imports no source.
+- Prefer flat, readable code, ordinary functions, direct controls, minimal configuration. No abstraction layer without a concrete consumer. No automatic paid requests, downloads, directory-wide indexing, recording, or destructive writes.
+- Existing application repositories remain independently useful; import/extract reusable machinery rather than deleting or merging whole projects indiscriminately.
+
+## Layout (proposed)
+
+```text
+java/
+  src/
+    Playground.java
+    toys/               one main entry point per toy
+    capabilities/       small native reusable implementations
+    shared/             common UI and worker utilities only as needed
+  tests/
+  .idea/                portable project configuration
+  .run/                 shared IntelliJ run configurations
+src/
+  forbantearny/
+    playground/         interactive shell, capability adapters, worker
+  ...                  existing Python packages
+docs/
+  PLAYGROUND-PLAN.md
+  PLAYGROUND-CATALOG.md
+  PLAYGROUND-PROGRESS.md
+```
+
+Keep generated data under configured ignored storage. Do not put a new Python environment inside java/. Resolve the interpreter from explicit local configuration or existing unambiguous repository virtualenv discovery; report missing/ambiguous environments without falling back to a random system interpreter. Reuse installed dependencies, including optional packages only when present.
+
+## The CLI and bridge
+
+The CLI is a real interactive shell, started with an IDEA Python run configuration or a tiny Windows launcher, also runnable as `python -m forbantearny.playground`. No argparse, no mandatory command-line flags, no per-command interpreter restart. Existing unrelated legacy CLIs are not rewritten for this milestone.
+
+Example session (illustrative syntax):
+```
+forban > capabilities
+forban > use keflex
+keflex > load "poem.txt"
+keflex > ingest "water"
+keflex > random 5
+keflex > help
+keflex > back
+forban > exit
+```
+
+- Discoverable command tree, contextual help, positional values and quoted text/paths, useful errors, aliases where justified, completion/history where supported without new dependencies. Preserve Windows backslashes; test spaces, quotes and Unicode. Interactive commands may ask for missing parameters instead of demanding flags. History is session-local by default; secrets and personal text are not persisted.
+- Named live instances and session state, inspection, reset and close. Ctrl+C interrupts safely where supported; EOF exits. Never use eval/exec or pass untrusted text to a shell.
+- A small command registry describes actual callable operations, inputs, outputs, validation, resource requirements and side-effect class. Both shell and worker call the same adapters; Java does not scrape terminal output.
+- Worker mode is a separate module/entry point (no argparse). Use a versioned newline-delimited JSON request/response protocol with IDs, structured errors, capability discovery and instance handles. stdout is protocol only; diagnostics go to stderr. Binary/large audio and tensors use bounded files in configured IPC storage or a measured streaming path, not enormous JSON arrays. Reuse existing FileChannel and Ganglion worker conventions where they fit; do not force real-time streams through a slow RPC layer.
+- Worker launched lazily, persistent per toy/session initially. Run requests off Swing's EDT; status, cancellation semantics, bounded queues, timeouts and clean shutdown. Distinguish cancelled, failed, and outcome-unknown calls. Never silently retry a paid or mutating operation.
+- No external server required for local toys. No new dependency unless existing libraries cannot do the job and the reason is recorded.
+
+## Completion rule for every toy
+
+A toy is complete for its milestone when (1) its real capability is reachable through a standalone IDEA run configuration, (2) it has a useful default/example and immediate manipulable input and observable output, (3) it can reset/repeat and reports errors, (4) work does not freeze the UI, (5) it has a focused regression or documented hardware/manual check, and (6) its catalogue entry records source, dependencies, operation contract, limitations and reusable code location. Mock results must be labelled and are not evidence of live functionality. A missing model/device/private source is a recorded blocker, not permission to fabricate a substitute. Headless tests are useful but do not certify Windows GUI or hardware behavior.
+
+A milestone can contain several tiny independently runnable toys. Do not substitute a generic form with a Run button for a meaningful interaction if a plot, sound, draggable graph or other direct manipulation is practical.
+
+## Numbered Playground builds
+
+| Build | Deliverable | Concrete toy / acceptance |
+|---|---|---|
+| 1 | Inventory and baseline | Create catalogue with stable capability IDs, source paths/ref, language, dependencies, current consumers, status, intended toy and tests. Review all existing shared packages and scratch families, plus accessible sibling repository trees/branches. Record missing assets, duplicates, visibility and provenance. Create progress ledger. |
+| 2 | Java project and first native toy | IDEA project, independent launch configs, optional launcher, basic reusable Swing helpers. File Byte Explorer: load explicit file, inspect byte distribution and offsets; runnable without Python. |
+| 3 | Interactive Python shell | Stateful command registry and shell, help, quoting, discovery, named instances, reset/exit. Demonstrate genuine shared config/resource inventory and one small existing capability. Tests for Windows paths and invalid input. |
+| 4 | Persistent Java/Python bridge | Discover existing interpreter, launch worker lazily, protocol handshake and errors, request IDs, state handles, timeouts/shutdown. Java Resource Inspector and IPC demonstration; exercise actual Python calls and failure cases. |
+| 5 | Keflex | Load a file or local sample, ingest input, step, show generated values/bit distribution and reset. Preserve actual Python semantics; explicit clock-offset control. Record native variants and compatibility differences. |
+| 6 | Genetics | Breed two byte strands with selectable soil/mask, mutate, inspect changes, save explicit offspring. Separate mutation/crossover controls and repeatable fixtures. |
+| 7 | Randomness and distributions | Compare standard randomness and selected file-derived generators; histogram, correlation/sequence visualization, adjustable sampling. No claims of cryptographic suitability. |
+| 8 | Audio basics | Independent WAV/PCM inspector, gain/channel/resampling toys and device capture/playback toy. Local explicit playback/record controls and headless synthetic fixtures. |
+| 9 | Oscillators and mixing | Tone generator, stereo pan and layered oscillator mixer; immediate audible changes, waveform/meters, preserve phase and ramp behavior. |
+| 10 | Audio analysis and composition | FFT, wavelets, pitch/period and sample composition toys from available code; Sidewinder/centroid visualizer where source is cleared. |
+| 11 | Speech | Independent synthesis, recognition and streaming speech toys; selectable existing engines, local model inventory, no model downloads, record/play explicit. |
+| 12 | Language primitives | Tokenizer comparison, sentence splitting and linguistic analysis toys. Show exact token spans/outputs; support local text and existing NLP models. |
+| 13 | Invented words | Word Garden with accept/reject, seed editing, candidate history and reset. Do not confuse spelling learning with acoustic learning. |
+| 14 | Search | Ranked BM25 and Boolean search toys, index inspection and query comparison on an explicitly selected corpus. Display term postings and ranking changes. |
+| 15 | Archive and provenance | Conversation import, active path inspection, chunking, deduplication, quote anchoring and code-window extraction toys. Local synthetic fixtures; preserve original files. |
+| 16 | Analytics and conversion | Lexical/role/output statistics, code signals, document/spreadsheet/PDF conversion toys, preview results and select output destinations. Record unavailable external tools. |
+| 17 | Logic | Meaning Interrogator assertion playground: add/remove statements, see entailment/refutation and contradiction cores. Rule/template and validation toys from existing machinery. |
+| 18 | Flowtext | Small graphical DAG builder with named ports, reusable nested graphs, execution trace and provenance. Exercise existing executor, reject recursion. |
+| 19 | Inference | Prompt/model comparison, request construction, dry-run/cost inspection and concurrency toys. Explicit live-send approval and bounded cost/requests; keep unknown usage visible. |
+| 20 | Lexical learning | Dumb Machine word/query learning, sparse observation and active acquisition toys; inspect unknown versus observed versus inferred, use offline oracle fixtures first. |
+| 21 | Grammar and representations | Membership/latent model, nearest-word/query and grammar induction toys. Recover genuine missing schema/fixtures from permitted originals before integration. |
+| 22 | Graphs | Graph layout and traversal, backlink/neighborhood and document graph toys. Compare algorithms, drag nodes, observe changes; no LLM required. |
+| 23 | Spatial sound | Explore a field of clips/voices, movement, attenuation, mixing, caching. Use synthetic/local assets first; import cleared reusable implementations when available. |
+| 24 | Signal routing | Patchable sources, processors and monitoring, mixer/device selection, routing cycle checks and workspace persistence. Reuse available Overtone and Python audio code. |
+| 25 | Neural computation | Node graph execution with tensor shape inspection and callable functions, existing Python/Keras integration where installed and authorized. Simple audio/synthetic inputs and observable outputs. |
+| 26 | Evolution | Generate, mutate, breed and audition computational graphs; local learning/reward controls, persistent populations where source is cleared. Separate native and Python variants. |
+| 27 | Vision and interaction | Webcam/head yaw/gesture mapping toys and diagnostic plots, with explicit camera permission and start/stop. Head tracking is not eye tracking. Inspect remote control capability separately. |
+| 28 | World generation | File-driven procedural landscapes, map growth, material appearance and mesh generation toys. Start with 2D/CPU previews, use existing graphics libraries only when necessary. |
+| 29 | Physical simulation | Independent material bonding, mass/buoyancy, fluids, wind and rigid-body demos as individual toys; distinguish simplified approximations from the game implementations. |
+| 30 | Agent navigation | Local exploration, trail/novelty, evidence gathering and question generation toys; use offline deterministic fixtures and inspect traversal. |
+| 31 | Agent execution | Bounded actions, scheduler, request journal, resumable activities and evidence receipts. Do not make an autonomous paid loop the default; use offline simulations. |
+| 32 | Code and mutation | Java/Python AST exploration, callers, repository overlay/diff preview and recoverable multi-file patching toys. Explicit root selection and apply confirmation; scratch copies by default. |
+| 33 | Persistence and distributed work | Filesystem IPC stress toy, request mailbox, checkpoint and revision/conflict/replica toy. Use local disposable directories first, no Drive or remote writes without explicit action. |
+| 34 | Model training | Dataset preview, preference collection, training/quantization configuration and local inference toys, using existing implementations. Actual training is explicit and resource-aware; no automatic downloads. |
+| 35 | Music and acoustics | Bell synthesis, musical structures, planetary harmony and instrument/voice experiments. Audition and manipulate existing algorithms independently. |
+| 36 | Remaining experiments | Walk through all unresolved catalogue rows, including simulation, imaging, math, rules, language, world and data utilities; create a tiny toy per real capability, or record a precise blocker/non-capability rationale. |
+| 37 | Cross-capability play | Combine selected toys via deliberate shared operation contracts (e.g. Keflex -> tone, search -> graph, speech -> audio analysis). Demonstrate composition without making toys depend on one another. |
+| 38 | Catalogue and release audit | Check that every discovered capability has an independently runnable toy or explicit blocker; clean-run IDEA checks, shell/worker regressions, dependency/resource audit, privacy/license review and release provenance. No claim of universal completeness until unresolved rows are enumerated. |
+
+The milestone table is a roadmap, not an exhaustive enumeration of individual toys. Build 1 expands it at capability granularity; discovery continues throughout. Do not defer easy, exciting toy work until every historical experiment is perfectly classified. If a build is blocked, record the reason, implement what can run without violating constraints, and proceed to independent work.
+
+## Source map to begin Build 1
+
+- `src/forbantearny/`: config, resource discovery, IPC, audio, speech, LLM, language, search, conversations, analytics, spreadsheets, code inspection.
+- `src/waves/chaos/`: Keflex, gametes, evolution and pruning; `src/waves/sound/` and `scratch/gensound/`: signal experiments.
+- `src/flowtext/`: DAGs, DSL, storage and archive search. `src/meaning_interrogator/`: assertion models and solver. `src/dumbmachine_learning/`: sparse observations and active acquisition.
+- `src/apexdev/`: document conversion, repository overlay, anchors, noticing, rules, inference tooling. `src/character_lab/`: local/Drive mailbox. `src/wander/`: generated exploratory pages.
+- `src/bell_lab/`, `src/planetary_harmony/`, `src/pastoral_sim/`, `src/haartly/`, `src/m0_analyzer/`, `apps/model_training/`, `apps/ganglion/`, `scratch/`: discover individually, preserve provenance and runtime requirements.
+- Public sibling repositories: forgeAlka, dumbmachine, Overtone, florian-diblet, emdgaze, keflerGids, flibbityGibbit (web export; original source may be absent). Compare before copying; existing consolidated forbanTearny modules take precedence where equivalent.
+- Other accessible repositories/branches: Chatterbox main and oxygen-refactor, Agora experiment, Ganglion, MaritimeAge prototype-06-habitation. Treat Agora as its own project. Inspect in the authorized environment, keep private implementation out of public commits pending visibility decision.
+
+## Development cadence
+
+One milestone at a time by default; use flat milestone numbers. Every completed build commits working source, focused tests, updated capability catalogue and progress ledger with exact checks performed, results, blockers, remaining manual checks and next milestone. Preserve existing archive/changelog rules; a documentation-only plan commit is not a numbered archive release. Do not invent version numbers, successful runs or integration results. No dependencies downloaded in CI or local scripts without explicit approval; use already available runtime or report the limitation.
+
+Priority order: playable real capabilities, then reuse discovered through actual consumers, then polish. The point is to make the next project cheaper and the present experiment more interesting.
