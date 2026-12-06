@@ -1,6 +1,6 @@
 # forbanTearny Java Playground
 
-Open the java/ directory in IntelliJ IDEA as one project. Select your already installed JDK (17 or newer) in Project Structure. Choose Playground, File Byte Explorer, or Byte Material Test from the run dropdown. No libraries, package manager, Python interpreter or network needed for Build 2.
+Open the forbanTearny repository root in IntelliJ IDEA, not the java/ subdirectory. The root project registers java/Playground.iml, with java/src as production sources and java/tests as test sources. Select your already installed JDK (17 or newer) in File > Project Structure > Project > SDK if IDEA has not already selected one. The module inherits that SDK. Choose Playground, File Byte Explorer, or Byte Material Test from the run dropdown. No libraries, package manager, Python interpreter or network needed for Build 2.
 
 File Byte Explorer starts with a synthetic 4096-byte sample made of repeated words, sequential bytes and zeros. Open an explicitly selected file up to 16 MiB, drag the offset slider, change the window length and toggle window versus whole-file histogram. Hover the plot for exact counts. The lower pane displays hexadecimal offsets, bytes and printable ASCII. Sample resets the toy. Files are read locally, never executed or changed. The histogram counts unsigned byte values; ASCII is a preview, not Unicode decoding.
 
@@ -13,3 +13,16 @@ Run Resource Inspector or FileChannel Playground independently or from Playgroun
 Resource Inspector displays resolved resource paths and model presence/missing files, refresh and choose another inspection root. It does not load models, reveal key contents or create directories. FileChannel Playground sends a UTF-8 message through the actual shared FileChannel, showing empty/published/claimed/acknowledged slot counts. Each roundtrip creates a disposable local temporary directory; forced termination may leave temporary files. The demo uses one process for the producer and consumer; cross-process stress is a later build. Message limit 4096 UTF-8 bytes.
 
 Run Python Worker Test with the existing environment discovered or FORBANTEARNY_PYTHON explicitly set. Also run `python -m unittest discover -s tests -p "test_playground_*.py"` from the repository root with the existing environment. See docs/PLAYGROUND-WORKER.md.
+
+## IDEA troubleshooting (Build 4 fix)
+
+The repository root is now the canonical project. Close an already-open java/ subproject, pull the changes, and use File > Open on the repository root. Existing local untracked .idea/modules.xml or misc.xml can prevent Git from pulling the shared project files. If that happens, back up those conflicting files (and preserve any other existing modules) before pulling; alternatively import java/Playground.iml as a module into your existing IDEA project via File > Project Structure > Modules > + > Import Module. Do not delete your entire .idea folder or Python virtual environment.
+
+Check File > Project Structure:
+- Project: select an already installed JDK 17 or later, not a Python SDK.
+- Modules: Playground, with java/src marked Sources and java/tests marked Tests; Dependencies: inherited Project SDK.
+- Run > Edit Configurations: select Playground (main class Playground, module Playground), or File Byte Explorer (main class toys.FileByteExplorer, module Playground). Working directory is the repository root. Alternatively right-click the main() method in the editor and Run.
+
+If the project opens without a module after pulling, import java/Playground.iml as above. If the green run arrow is absent, confirm that the Java plugin is enabled and the file is under the Java source root. If compilation fails, use the first actual compiler error to diagnose it; this metadata change does not establish runtime compatibility. The Byte Explorer is native and requires no Python, so it is the simplest first launch check.
+
+The shared run configurations now live under the repository root .run/ rather than java/.run/. Local Python environment discovery still uses the repository root, with no installation or downloads. The project intentionally does not hardcode an SDK registry name or machine-specific path.

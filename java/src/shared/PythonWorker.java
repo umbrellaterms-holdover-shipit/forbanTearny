@@ -23,7 +23,7 @@ public final class PythonWorker implements AutoCloseable {
         for(Path p=Path.of("").toAbsolutePath();p!=null;p=p.getParent())
             if(Files.isRegularFile(p.resolve("src/forbantearny/playground/worker.py"))
                 &&Files.isRegularFile(p.resolve("pyproject.toml")))return p;
-        throw new IOException("Open the repository's java directory in IDEA");
+        throw new IOException("Open the forbanTearny repository root in IDEA");
     }
 
     private static Path executable(Path env) {

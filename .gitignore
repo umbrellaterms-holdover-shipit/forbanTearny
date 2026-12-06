@@ -594,3 +594,10 @@ Desktop.ini
 /.apex-ignore/
 /apex-ignore/
 /assets/
+
+# Shared IntelliJ project metadata and application run configurations.
+!/.idea/
+/.idea/*
+!/.idea/modules.xml
+!/.idea/misc.xml
+!/.run/*.run.xml

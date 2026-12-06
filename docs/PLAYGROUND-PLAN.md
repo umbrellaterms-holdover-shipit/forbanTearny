@@ -10,7 +10,7 @@ A toy is a small working instrument, not a product. Do not design a new product 
 
 - GitHub main's BUILD_MANIFEST.json currently records archive Build 0022. The numbered Playground milestones below are a separate sequence, not claims about numbered ZIP builds. Reconcile with the latest locally available archive before changing release numbering; do not overwrite existing release archives or bypass WORKSPACE_SYNC.
 - Existing Python code, resources, tests, dependency bundles and application entry points remain intact. Use the existing Python 3.12.10 environment and local assets, not fresh virtual environments or automatic downloads. Follow docs/RESOURCE_LAYOUT.md, docs/WORKSPACE_SYNC.md, docs/CAPABILITIES.md and docs/BACKLOG.md.
-- Use one IntelliJ IDEA Java project under java/, with one source tree and one shared local library configuration. Each toy has its own main entry point and checked-in run configuration. A launcher is convenient but never mandatory.
+- Use one IntelliJ IDEA project opened at the repository root, with the Java module under java/, one Java source tree and one shared local library configuration. Each toy has its own main entry point and checked-in run configuration. A launcher is convenient but never mandatory.
 - Use Swing and Java 17-compatible source as an initial default; the installed newer JDK can run it. Do not introduce a build system or new dependencies just to start. Reassess the minimum JDK only when a real capability requires it.
 - Java-native capabilities should run natively. Python-backed toys call existing Python functions through a persistent worker using the user's existing interpreter. Do not translate working Python to Java just to make a toy.
 - Publication decision (2026-12-06): the user explicitly permits their own code from private projects to become public through forbanTearny. Reuse and extract that code with source/ref attribution. This does not authorize publishing credentials, personal data, vault contents, third-party assets or code without redistribution rights; inspect each transfer.
@@ -27,8 +27,9 @@ java/
     capabilities/       small native reusable implementations
     shared/             common UI and worker utilities only as needed
   tests/
-  .idea/                portable project configuration
-  .run/                 shared IntelliJ run configurations
+  Playground.iml       Java module configuration
+.idea/                  root portable project configuration
+.run/                   shared IntelliJ run configurations
 src/
   forbantearny/
     playground/         interactive shell, capability adapters, worker
