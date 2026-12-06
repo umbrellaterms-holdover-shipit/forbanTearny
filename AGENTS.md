@@ -16,3 +16,7 @@ Every agent/contributor creating or modifying an instrument or CLI capability mu
 These rules apply to all parallel workstreams, standalone and launcher runs, native Java and Python-backed instruments, and the interactive shell. Existing telemetry opt-out and size limits must remain effective.
 
 For changes outside Playground, follow the relevant project documentation, including [docs/WORKSPACE_SYNC.md](docs/WORKSPACE_SYNC.md) and [docs/RESOURCE_LAYOUT.md](docs/RESOURCE_LAYOUT.md). Do not extend usage collection into unrelated applications without explicit authorization.
+
+## Experience-led development
+
+Follow the three workstreams and decision rules in [PLAYGROUND-PLAN.md](docs/PLAYGROUND-PLAN.md#experience-led-development-revision-after-build-10). Before choosing work, read new committed telemetry, available verified feedback, user instructions and outstanding defects. Prioritize explicit user requests and shared blockers while preserving exploration of neglected capabilities. Distinguish observations from hypotheses; never interpret missing telemetry as disinterest or optimize for time spent. For significant changes record evidence/rationale, revision, verification and intended follow-up in the progress or linked decision ledger. Reuse the user's existing feedback collection system once its source is verified; do not invent a second one or require the user to evaluate every toy. Keep existing normal Git workflow. No artificial engagement mechanics or fabricated sessions.

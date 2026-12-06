@@ -140,11 +140,48 @@ The milestone table is a roadmap, not an exhaustive enumeration of individual to
 - Public sibling repositories: forgeAlka, dumbmachine, Overtone, florian-diblet, emdgaze, keflerGids, flibbityGibbit (web export; original source may be absent). Compare before copying; existing consolidated forbanTearny modules take precedence where equivalent.
 - Other accessible repositories/branches: Chatterbox main and oxygen-refactor, Agora experiment, Ganglion, MaritimeAge prototype-06-habitation. Treat Agora as its own project. User-owned implementation may now be transferred into the public repo; inspect rights and sensitive content first.
 
+## Experience-led development (revision after Build 10)
+
+The purpose of the collection is to give the user interesting things to play with and to discover reusable capabilities through play. It is not to maximize engagement, time spent, number of clicks, or development throughput. The numbered roadmap is a capability-coverage map, not a mandatory single-file queue. Preserve its existing IDs and completed history; do not renumber it or abandon unexplored capabilities merely because some current toys are popular.
+
+### Three ongoing workstreams
+
+| Workstream | Responsibility | When to select work |
+|---|---|---|
+| Stabilization | Repair compilation, launch, responsiveness, persistence, device and worker lifecycle, telemetry correctness, and regressions. | A known defect prevents meaningful play or trustworthy observation; shared failures take precedence over adding dependent features. |
+| Cultivation | Develop existing instruments, extract compelling mechanics, improve initial experience, and combine capabilities in new ways. | Explicit user feedback, actual usage evidence, or a clearly stated exploratory hypothesis. |
+| Exploration | Continue the numbered catalogue roadmap and invent unusual standalone or cross-capability toys. | At least one useful, independent exploration task remains eligible in each planning cycle, even when other instruments dominate usage. |
+
+These are responsibilities, not mandatory branches or separate agents. Parallel contributors may work on independent components; check the latest main and reconcile shared changes without overwriting concurrent work. Keep the user's ordinary checkout and commit/push workflow intact. Do not require additional setup, separate telemetry branches, or new services.
+
+### Evidence and selection
+
+At the start of a development cycle, inspect the current repository head, progress ledger, outstanding defects, user instructions, available feedback, and newly committed `telemetry/sessions/*.jsonl`. Use the existing summary module and inspect original records where the aggregate obscures sequence or version. Deduplicate session IDs and distinguish incomplete, missing, opted-out, and malformed data. A missing session is unknown, not zero usage; no launch is not necessarily disinterest. Do not make up feedback or infer user intent solely from telemetry.
+
+Use explicit user direction first; investigate reproducible defects before optimizing the affected experience. Separate actual observations, interpretations, and proposed interventions. Repeated use can justify deepening a mechanic, but may also reflect a difficult task or repeated failures. Early exits may indicate friction or successful short tasks. Low-use instruments may be useful occasionally or not yet discovered. Background activity is not evidence of deliberate engagement. Preserve low-frequency utility and surprising experiments. Do not add forced surveys, streaks, notifications, manipulative retention devices, or mandatory evaluation tasks.
+
+The user's existing feedback collection system should be reused, not replaced by a competing feedback store. Its location and schema were not found in the current main tree at the time of this revision. Locate and verify the actual source before integrating; keep feedback content out of public telemetry and do not copy private text into public commits. If it is unavailable, use explicit instructions already present in the task and mark other feedback unavailable. No additional labor required from the user merely to unblock analytics.
+
+### Development decisions and review
+
+For meaningful changes, record a short entry in the progress ledger or linked decision ledger: stable instrument/capability ID, observed evidence and source reference (or explicitly exploratory motivation), uncertainty, hypothesis, change, source revision, verification, and intended observation. Later compare relevant sessions and feedback against the hypothesis, considering exposure, version, small samples, elapsed time and confounders. Prefer several dimensions of evidence over a scalar popularity score. Keep useful unsuccessful experiments and reversible decisions documented. No automatic deletion or culling based on telemetry.
+
+At each status update distinguish implemented, verified, observed in use, and blocked. A committed app is not automatically runnable; an app never observed is not automatically unused. Feedback and telemetry refine the roadmap rather than replacing the user's authority.
+
+### Immediate checkpoint after Build 10
+
+1. Stabilization: inventory shared compile/runtime defects and reproduce what is possible using existing tools. Verify the Java 17 source tree, Python regression suite, IDEA run configs, worker handshake, lifecycle, and representative native/Python instruments. Prioritize common blocking defects and telemetry integrity. Record actual results, unavailable checkout/dependencies, and Windows/hardware checks separately. No automatic downloads. A blocked full test does not justify claiming success or freezing unrelated work indefinitely.
+2. Observation infrastructure: add privacy-bounded code/build revision attribution to new session headers (commit when known, clean/dirty/unknown status, no changed paths or diff; no expensive git operation on the UI thread). Keep schema-1 compatibility; unknown older revisions remain unknown. Validate actual session writing, summarization and normal Git inclusion; locate the existing feedback source and connect it only once verified. No observed sessions on main at this checkpoint, so there is no evidence-based usage ranking yet.
+3. Cultivation: preserve current File Creature and Text Repository work; prioritize explicit feedback and demonstrable friction as it becomes available. Record the rationale for meaningful changes.
+4. Exploration: Build 11 Speech remains next in the numbered capability lane, with microphone support, local models, telemetry and focused checks. Builds 12–38 remain eligible according to dependencies and user direction. Do not demand that the user play all 18 instruments before continuing.
+
+Workstreams can proceed independently when safe. Re-evaluate priorities against actual new evidence rather than automatically doing another numbered build. Do not postpone the shared stabilization and observation checkpoint until Build 38.
+
 ## Development cadence
 
-One milestone at a time by default; use flat milestone numbers. Every completed build commits working source, focused tests, updated capability catalogue and progress ledger with exact checks performed, results, blockers, remaining manual checks and next milestone. Preserve existing archive/changelog rules; a documentation-only plan commit is not a numbered archive release. Do not invent version numbers, successful runs or integration results. No dependencies downloaded in CI or local scripts without explicit approval; use already available runtime or report the limitation.
+Use flat milestone numbers for capability exploration; select work across the three ongoing workstreams above. Do not renumber completed milestones. Every completed build commits working source, focused tests, updated capability catalogue and progress ledger with exact checks performed, results, blockers, remaining manual checks and next milestone. Preserve existing archive/changelog rules; a documentation-only plan commit is not a numbered archive release. Do not invent version numbers, successful runs or integration results. No dependencies downloaded in CI or local scripts without explicit approval; use already available runtime or report the limitation.
 
-Priority order: playable real capabilities, then reuse discovered through actual consumers, then polish. The point is to make the next project cheaper and the present experiment more interesting.
+Priority order: explicit user direction and meaningful play; repair blocking friction; cultivate existing instruments where evidence or a clear hypothesis warrants it; preserve continued independent exploration. The point is to make the next project cheaper and the present experiment more interesting.
 
 ### Cross-cutting audio input requirement (2026-12-06)
 
