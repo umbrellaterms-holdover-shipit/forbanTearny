@@ -117,9 +117,21 @@ def ipc_roundtrip(state, text):
 from . import keflex_adapter as keflex
 from . import genetics_adapter as genetics
 from . import randomness_adapter as randomness
+from . import audio_adapter as audio
 
 
 CAPABILITIES = {
+    "audio": {"description": "PCM16 WAV inspection, transformations and explicit audio devices",
+              "factory": audio.create, "requires": "existing NumPy, SciPy for resampling; sounddevice for hardware", "operations": {
+                  "sample": operation(audio.sample, (), "Load a synthetic stereo fixture", "session"),
+                  "load": operation(audio.load, ("path",), "Read bounded PCM16 WAV", "local-read"),
+                  "info": operation(audio.info, ("start?", "duration?"), "Inspect source/current audio and envelope"),
+                  "transform": operation(audio.transform, ("factor?", "layout?", "target?"), "Gain, keep/mono, original or target rate", "session"),
+                  "devices": operation(audio.devices, (), "List available local audio devices"),
+                  "record": operation(audio.record, ("seconds?", "rate?", "channels?", "device?"), "Explicit bounded recording", "hardware-input"),
+                  "play": operation(audio.play, ("device?", "volume?", "start?"), "Play up to ten seconds at monitor volume", "hardware-output"),
+                  "save": operation(audio.save, ("path",), "Exclusively create a PCM16 WAV", "local-write"),
+              }},
     "randomness": {"description": "Compare file-derived and standard random streams",
                    "factory": randomness.create, "requires": "existing NumPy for Keflex", "operations": {
                        "info": operation(randomness.info, (), "Inspect source"),

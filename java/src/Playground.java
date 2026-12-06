@@ -18,8 +18,13 @@ public final class Playground {
             grid.add(tile("05 / INHERITANCE","Genetics Playground","Breed files and inspect the offspring.",GeneticsPlayground::show));
             grid.add(tile("06 / DISTRIBUTIONS","Randomness Laboratory","Compare distributions and temporal patterns.",RandomnessLaboratory::show));
             grid.add(tile("07 / MORPHOGENESIS","File Creature","Grow, poke and mutate a file-derived organism.",FileCreaturePlayground::show));
-            content.add(grid,BorderLayout.CENTER);
-            content.add(Theme.caption("7 instruments  /  Local-first  /  Independent applications"),BorderLayout.SOUTH);
+            grid.add(tile("08 / AUDIO","WAV Inspector","Inspect sound as sample material.",WavInspector::show));
+            grid.add(tile("09 / TRANSFORM","Audio Transform Lab","Gain, channels and resampling.",AudioTransformLab::show));
+            grid.add(tile("10 / DEVICES","Audio Device Lab","Record and monitor local devices.",AudioDeviceLab::show));
+            JScrollPane scroll=new JScrollPane(grid);
+            scroll.setBorder(null);scroll.getVerticalScrollBar().setUnitIncrement(20);
+            content.add(scroll,BorderLayout.CENTER);
+            content.add(Theme.caption("10 instruments  /  Local-first  /  Independent applications"),BorderLayout.SOUTH);
             frame.setContentPane(content);
             Theme.frame(frame,"forbanTearny","A cabinet of computational curiosities.");
             frame.setSize(800,660);frame.setMinimumSize(new Dimension(610,440));frame.setLocationByPlatform(true);frame.setVisible(true);

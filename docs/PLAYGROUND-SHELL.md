@@ -54,3 +54,5 @@ Clock mode selects the starting byte using the original constructor; rewind repe
 Build 6: `use genetics`, `breed file`, `breed random 42 70`, `info 0`, `mutate 12 42`, `save "offspring.bin"`. Use `load a PATH`, `load b PATH` and `load mask PATH` for explicit inputs. Saving requires a new .bin path; no overwrite.
 
 Build 7: `use randomness`, `sample zero`, `compare 128 16 42 0`, `sample ramp`, `compare 1024 32 42 3 "water"`. Results include bounded raw draws, histogram counts and descriptive metrics from each fresh generator.
+
+Build 8: `use audio`, `sample`, `info 0.5 0.05`, `transform 1.5 mono 44100`, `save "new.wav"`. Explicit hardware commands: `devices`, `record 3 22050 1 default`, `play default 0.15 0`. No recording or playback without a command.
