@@ -92,3 +92,7 @@ Autonomous bite/call clocks derived from genome hue; manual Eat opens a contact-
 ## Living launcher
 
 Recently used instruments glow teal; the glow is stronger with more recorded visits and active minutes. Unused or dormant instruments fade toward slate-grey but remain fully runnable, visible, and in their original positions. A short history fades quickly, while long histories decay more slowly. The launcher reads the local telemetry folder, including sessions not yet committed, refreshes on focus and every 15 seconds, and works without Python inference or network. No history/opt-out gives neutral cards; legacy day-only timestamps are approximate. Usage History Test is an independent run configuration.
+
+## Genefall — native first playable
+
+Genefall Build 1: explicit user direction to reuse Maritime Age, not software reimplementation. Native renderer source extraction from habitation f851862d3737f5d535aac5132a50254369164ea1, existing local LWJGL/JOML jars at launch, Surface Nets and volumetric lobe/cave adaptations, session-only expanding genetic pool, varied growing trees, dropping fruit and seeds. No RL creature yet (Jolt/Ganglion extraction next). See docs/GENEFALL-PLAN.md for controls and limitations. Shared telemetry genefall ID, fixed allowlists, native deliberate/background operations; native focus/mouse look/close bridged, runtime session verification pending. No dependencies downloaded, numbered builds unchanged. Tests authored, native compilation/runtime not verified.

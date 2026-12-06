@@ -35,10 +35,11 @@ public final class Playground {
             grid.add(tile("centroid","16 / CENTROID","Centroid Trail","Follow the angular center of sound.",CentroidPlayground::show));
             grid.add(tile("composition","17 / COMPOSITION","Sample Composition","Blend two clips into one.",CompositionPlayground::show));
             grid.add(tile("corpus","18 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
+            grid.add(tile("19 / GENETIC WORLD","Genefall","Explore an evolving terrestrial world.",GenefallPlayground::show));
             JScrollPane scroll=new JScrollPane(grid);
             scroll.setBorder(null);scroll.getVerticalScrollBar().setUnitIncrement(20);
             content.add(scroll,BorderLayout.CENTER);
-            JLabel historyStatus=Theme.caption("18 instruments  /  Reading local usage history…");
+            JLabel historyStatus=Theme.caption("19 instruments  /  Reading local usage history…");
             content.add(historyStatus,BorderLayout.SOUTH);
             frame.setContentPane(content);
             Theme.frame(frame,"forbanTearny","A cabinet of computational curiosities.");
