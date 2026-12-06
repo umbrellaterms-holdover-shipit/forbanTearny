@@ -123,7 +123,28 @@ from . import audio_adapter as audio
 from . import tone_adapter as tones
 
 
+from . import signal_adapter as signal
+
+
 CAPABILITIES = {
+    "signal": {"description": "FFT, pitch, Morlet wavelets and angular centroid",
+               "factory": signal.create, "requires": "existing NumPy; PyWavelets for CWT", "operations": {
+                   "sample": operation(signal.sample, ("kind?",), "Load tone, chirp, pulse or silence", "session"),
+                   "load": operation(signal.load, ("path",), "Load bounded PCM16 WAV", "local-read"),
+                   "info": operation(signal.source_info, (), "Inspect source"),
+                   "spectrum": operation(signal.spectrum, ("start?", "frames?", "channel?", "max_hz?"), "Hann FFT and autocorrelation pitch"),
+                   "wavelets": operation(signal.wavelets, ("start?", "frames?", "channel?", "min_hz?", "max_hz?"), "Morlet time-frequency image"),
+                   "centroid": operation(signal.centroid, ("start?", "frames?", "hop?", "count?", "mass?", "inertia?", "channel?"), "Angular moment trajectory"),
+               }},
+    "composition": {"description": "Equal-power sample crossfade",
+                    "factory": signal.composition, "requires": "existing NumPy; optional SciPy and sounddevice", "operations": {
+                        "info": operation(signal.comp_info, (), "Inspect clips and result"),
+                        "sample": operation(signal.comp_sample, (), "Restore sample pair", "session"),
+                        "load": operation(signal.comp_load, ("role", "path"), "Load clip a or b", "local-read"),
+                        "join": operation(signal.join, ("overlap?", "conversion?"), "Equal-power crossfade; strict or explicit mono conversion", "session"),
+                        "audition": operation(signal.audition, ("device?", "volume?"), "Play bounded preview", "hardware-output"),
+                        "save": operation(signal.save, ("path",), "Save new WAV", "local-write"),
+                    }},
     "oscillator": {"description": "Stereo sine waves, constant-power pan and integer-cycle loops",
                    "factory": tones.oscillator, "requires": "existing NumPy; sounddevice only for audition", "operations": {
                        "render": operation(tones.render, ("left?", "right?", "pan?", "amplitude?", "seconds?", "loop?"), "Render phase-continuous or loop block", "session"),

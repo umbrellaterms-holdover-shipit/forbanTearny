@@ -58,3 +58,5 @@ Build 7: `use randomness`, `sample zero`, `compare 128 16 42 0`, `sample ramp`, 
 Build 8: `use audio`, `sample`, `info 0.5 0.05`, `transform 1.5 mono 44100`, `save "new.wav"`. Explicit hardware commands: `devices`, `record 3 22050 1 default`, `play default 0.15 0`. No recording or playback without a command.
 
 Build 9: `use oscillator`, `render 220 330 0.5 0.25 1 no`, `audition default 0.12`, `rewind`. Seamless block: `render 223 337 0.5 0.25 0.1 yes`. Mixer: `use tone-mixer`, `put c 440 0.5 0.15`, `step 50`, `preview 1`, `start default 0.12`, `put c 660 0.8 0.1`, `remove c`, `monitor 0.1`, `stop`. Live output explicitly starts and stops after at most 60 seconds under normal device operation. Close/reset cleans up; disconnect if device stalls. No sound starts on connection.
+
+Build 10: `use signal`, `sample chirp`, `spectrum 0 8192 mono 2000`, `wavelets 0 4096 mono 40 1200`, `centroid 0 512 128 100 absolute 0 mono`. Wavelets require existing PyWavelets; no installation. Composition: `use composition`, `load a PATH`, `load b PATH`, `join 150 strict` or `join 150 mono`, `audition`, `save "new.wav"`. All hardware actions explicit.
