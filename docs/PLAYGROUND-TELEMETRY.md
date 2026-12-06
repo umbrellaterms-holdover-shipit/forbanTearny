@@ -11,3 +11,7 @@ The file is incrementally appended by a background Java writer, capped at 2 MiB;
 ## Ingest
 
 Read `telemetry/sessions/*.jsonl` from the branch the user pushed. `python -m forbantearny.playground.telemetry` aggregates the local files into JSON (no CLI options). Deduplicates session IDs, distinguishes incomplete sessions and tolerates partial tail lines. Compare opens, actions, focused time, active time, repeated visits and failures; do not infer disinterest solely from lack of interaction or a missing log. No dependencies added.
+
+## Developer acceptance gate
+
+Before implementing or extending any Playground instrument or CLI capability, read the mandatory telemetry checklist in [PLAYGROUND-PLAN.md](PLAYGROUND-PLAN.md#mandatory-telemetry-acceptance-checklist). Update the stable ID and fixed action/operation allowlists, classify automated activity separately, cover custom interaction paths, and verify or explicitly document outstanding session/privacy checks. Shared UI registration alone is not sufficient evidence that a new feature is tracked. Keep generated session files in the normal Git workflow. Parallel contributors follow the same rules.

@@ -24,3 +24,7 @@ For original resource recovery, run `python scripts/recover_assets.py` to migrat
 After syncing Build 0021, close running apps and run `python scripts/migrate_local_storage.py` to migrate old local storage and add cache ignore rules. See [resource layout](docs/RESOURCE_LAYOUT.md) for conflict handling and remaining legacy paths.
 
 For local updates and source submissions, see [workspace synchronization](docs/WORKSPACE_SYNC.md). Use `python scripts/workspace_submit.py` before pulling if you have local changes to submit.
+
+## Playground development
+
+All contributors and development agents must follow [AGENTS.md](AGENTS.md) and the [Playground build plan](docs/PLAYGROUND-PLAN.md), including its mandatory telemetry acceptance checklist. New or changed instruments must include usage telemetry as part of the same build. Session files belong in `telemetry/sessions/` and participate in the ordinary commit/push workflow on the current branch.

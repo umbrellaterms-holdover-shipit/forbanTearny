@@ -1,0 +1,18 @@
+# forbanTearny development instructions
+
+Read the relevant existing code and documentation before changing the repository. For Playground tasks, read [docs/PLAYGROUND-PLAN.md](docs/PLAYGROUND-PLAN.md), [docs/PLAYGROUND-PROGRESS.md](docs/PLAYGROUND-PROGRESS.md) and [docs/PLAYGROUND-CATALOG.md](docs/PLAYGROUND-CATALOG.md). Preserve concurrent contributions; check the current branch before editing or committing. Use existing dependencies and local assets; do not automatically download models or dependencies. Preserve archive numbering and workspace synchronization rules.
+
+## Telemetry is mandatory for Playground builds
+
+Every agent/contributor creating or modifying an instrument or CLI capability must implement its telemetry in the same build. Follow the [mandatory acceptance checklist](docs/PLAYGROUND-PLAN.md#mandatory-telemetry-acceptance-checklist) and [telemetry specification](docs/PLAYGROUND-TELEMETRY.md).
+
+1. Register stable unique instrument IDs; reuse shared session registration and operation tracking.
+2. Allowlist new meaningful action/operation IDs, including custom native/canvas interactions. Separate deliberate use from polling and other automated activity.
+3. Record bounded usage counts, durations and outcomes only. No user content, paths, filenames, keys, raw exceptions, audio/video, credentials or payloads.
+4. Keep session files in `telemetry/sessions/` on the normal working branch, included in ordinary commits/pushes. No separate telemetry branch, copying, automatic uploads or Git operations.
+5. Add focused regression checks and inspect a real session when possible. Report blockers and unverified checks accurately; do not manufacture session data or pass results.
+6. Document telemetry coverage in the catalogue/progress ledger before committing. A build missing required instrumentation is incomplete.
+
+These rules apply to all parallel workstreams, standalone and launcher runs, native Java and Python-backed instruments, and the interactive shell. Existing telemetry opt-out and size limits must remain effective.
+
+For changes outside Playground, follow the relevant project documentation, including [docs/WORKSPACE_SYNC.md](docs/WORKSPACE_SYNC.md) and [docs/RESOURCE_LAYOUT.md](docs/RESOURCE_LAYOUT.md). Do not extend usage collection into unrelated applications without explicit authorization.

@@ -99,3 +99,7 @@ Implemented per-session Java and CLI JSONL files directly in telemetry/sessions/
 ## File Creature visual pass
 
 File Creature visual pass: local pond-specific typography and grouped command dock, cached periodic water texture, subtle plankton and caustics, organic tapered translucent tissue, pearl-like radial organ shading, soft halos, distinct gold food and violet calls, screen-space selected-creature card, minimap with wrapped viewport and compact controls. View culling reduces repeated offscreen creature drawing. No external art or dependencies, no simulation or generation rule changes. Visual and frame-rate behavior on Windows remains unverified.
+
+## Build instructions: telemetry completion gate
+
+User requested mandatory telemetry inclusion for all contributors. Added root AGENTS.md, the acceptance checklist in PLAYGROUND-PLAN.md, and pointers in both READMEs and the telemetry specification. Applies to new and modified instruments, CLI capabilities and parallel workstreams. Documentation-only change; no runtime instrumentation or test results changed. Existing telemetry verification remains pending where previously recorded.

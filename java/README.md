@@ -80,3 +80,7 @@ All existing instruments using Theme.frame write per-session usage logs automati
 ## File Creature visual pass
 
 File Creature visual pass: local pond-specific typography and grouped command dock, cached periodic water texture, subtle plankton and caustics, organic tapered translucent tissue, pearl-like radial organ shading, soft halos, distinct gold food and violet calls, screen-space selected-creature card, minimap with wrapped viewport and compact controls. View culling reduces repeated offscreen creature drawing. No external art or dependencies, no simulation or generation rule changes. Visual and frame-rate behavior on Windows remains unverified.
+
+## Required for every new or modified instrument
+
+Follow [root AGENTS.md](../AGENTS.md) and the [mandatory telemetry acceptance checklist](../docs/PLAYGROUND-PLAN.md#mandatory-telemetry-acceptance-checklist). Register a stable instrument ID, allowlist meaningful actions and operations, cover custom interactions, distinguish background updates, and add focused checks. Include coverage and verification status in the progress ledger. Do not postpone telemetry to a separate build.

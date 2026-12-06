@@ -40,7 +40,7 @@ docs/
   PLAYGROUND-PROGRESS.md
 ```
 
-Keep generated data under configured ignored storage. Do not put a new Python environment inside java/. Resolve the interpreter from explicit local configuration or existing unambiguous repository virtualenv discovery; report missing/ambiguous environments without falling back to a random system interpreter. Reuse installed dependencies, including optional packages only when present.
+Keep generated data under configured ignored storage, except the deliberately tracked usage session JSONL files in telemetry/sessions/. Do not put a new Python environment inside java/. Resolve the interpreter from explicit local configuration or existing unambiguous repository virtualenv discovery; report missing/ambiguous environments without falling back to a random system interpreter. Reuse installed dependencies, including optional packages only when present.
 
 ## The CLI and bridge
 
@@ -68,6 +68,20 @@ forban > exit
 ## Completion rule for every toy
 
 A toy is complete for its milestone when (1) its real capability is reachable through a standalone IDEA run configuration, (2) it has a useful default/example and immediate manipulable input and observable output, (3) it can reset/repeat and reports errors, (4) work does not freeze the UI, (5) it has a focused regression or documented hardware/manual check, and (6) its catalogue entry records source, dependencies, operation contract, limitations and reusable code location. Mock results must be labelled and are not evidence of live functionality. A missing model/device/private source is a recorded blocker, not permission to fabricate a substitute. Headless tests are useful but do not certify Windows GUI or hardware behavior.
+
+## Mandatory telemetry acceptance checklist
+
+Applies to **every new instrument, extension to an existing instrument, and CLI capability**, including standalone IDEA launches, launcher-launched toys, native Java toys, Python-backed toys, and work developed by parallel agents. Telemetry is part of the deliverable, not a later integration task.
+
+- [ ] Register a stable, unique instrument ID in `java/src/shared/UsageTelemetry.java` (IDS). Retain that ID when the display title changes. Use the shared `Theme.frame` registration and `PythonToy`/worker instrumentation where applicable. Do not accept "unclassified" as the identity of a known instrument.
+- [ ] Include fixed, allowlisted identifiers for all meaningful new controls and operations in BUTTONS and OPS. Add explicit fixed-ID instrumentation for custom canvas actions, native operations or other interaction paths not captured by the shared hooks; do not rely solely on generic click counts. Distinguish deliberate actions from timer-driven updates, initialization and polling. Record failures and elapsed operation time where meaningful.
+- [ ] Ensure the normal session file records opens, closes, approximate focused/active time, meaningful interactions and operation outcomes. Standalone and launcher execution must both work; use the shared session lifecycle rather than separate loggers for each toy. Respect the opt-out flag and file-size bounds.
+- [ ] Never log filenames, paths, arbitrary titles, typed text, command arguments, document contents, audio/video, raw keys, mouse coordinates, request/response payloads, credentials, or raw exception messages. Only fixed IDs, coarse counts, timings and bounded outcome categories are permitted. Treat generated telemetry as public when pushed.
+- [ ] Keep session JSONL files directly under `telemetry/sessions/`, eligible for ordinary Git commits on the current branch. Include the user's generated session files in their normal commit/push workflow. Do not create a telemetry branch, upload service, automatic Git commits, manual copying requirement, or new dependencies. Never fabricate user sessions; use disposable synthetic fixtures for tests.
+- [ ] Add or extend focused regression checks for new IDs/action paths, privacy allowlists and summary ingestion. Verify an actual session when the runtime is available: open, interact, close, inspect the file, and confirm the summary distinguishes deliberate usage from background activity. Test opt-out where relevant. Report what was actually run; unavailable runtime/hardware checks remain explicitly pending.
+- [ ] Before committing, update the catalogue and progress ledger with telemetry coverage, test results and remaining gaps. A missing ID, untracked meaningful interaction, or undocumented telemetry gap means the implementation is not complete. Do not mark telemetry as verified merely because the shared logger exists.
+
+See [PLAYGROUND-TELEMETRY.md](PLAYGROUND-TELEMETRY.md) for schema, privacy rules and ingestion. Preserve the current schema or document a compatible version change.
 
 A milestone can contain several tiny independently runnable toys. Do not substitute a generic form with a Run button for a meaningful interaction if a plot, sound, draggable graph or other direct manipulation is practical.
 
@@ -138,4 +152,4 @@ Every sound instrument must support microphone input using the shared opt-in cap
 
 ### Cross-cutting telemetry requirement
 
-Every instrument uses shared session telemetry (Theme.frame plus PythonToy where applicable). Add stable non-user-data instrument IDs and named actions for new toys. Preserve the normal branch/commit workflow: session JSONL files are generated directly under telemetry/sessions/. Never log raw input, file names, paths, contents, audio, keys, secrets or exception messages. No automated Git branch switching or uploads.
+The mandatory telemetry acceptance checklist above applies to every build and parallel workstream. It is a completion gate, not optional polish.
