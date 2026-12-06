@@ -123,3 +123,7 @@ Build 1 baseline, 2026-12-06. 102 stable initial capability IDs; grouped candida
 - Python/Java Keflex have different serialization assumptions. Preserve variants and establish explicit test vectors rather than forcing equivalence. Audio PCM and tensor contracts also differ.
 - Source publication is authorized for user's own code; verify third-party rights and sensitive content before copying. No external source copied in Build 1.
 - No new dependencies, paid calls, models or archive releases in this inventory.
+
+## Implemented toy ledger
+
+- file-bytes — Build 2: `java/src/capabilities/ByteMaterial.java`, `java/src/toys/FileByteExplorer.java`. Native JDK 17+, no external dependencies. Inputs: selected file or built-in sample, range/window; outputs: unsigned byte counts and hex/ASCII preview. Tested with `java/tests/ByteMaterialTest.java`; see progress for GUI limitations. Current consumer: standalone toy and optional Playground launcher. Read limit 16 MiB; no changes to source file. Not a replacement for existing genome hashing or ingestion.
