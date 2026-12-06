@@ -48,6 +48,18 @@ public final class KeflexEmbeddingLab {
         });
     }
 
+    private void corpusWords() {
+        String q=JOptionPane.showInputDialog(toy.frame,"Find words in passages about what? Leave blank for random corpus words.","");
+        if(q==null)return;
+        toy.use("Sampling the text repository...",()->toy.worker().call("toy","corpus-words",q,24),r->{
+            List<?> found=(List<?>)r;
+            if(found.isEmpty()){toy.status.setText("No words found. Index text in the Corpus Playground first, or change the search.");return;}
+            StringBuilder input=new StringBuilder();
+            for(Object word:found)input.append(word).append('\n');
+            words.setText(input.toString());generate();
+        });
+    }
+
     private void generate() {
         String input = words.getText();
         int count = (Integer)dimensions.getValue(), start = (Integer)offset.getValue();
@@ -113,6 +125,7 @@ public final class KeflexEmbeddingLab {
         JPanel left=Theme.card();left.add(Theme.caption("One word or phrase per line (max 32)"),BorderLayout.NORTH);
         words.setLineWrap(true);words.setWrapStyleWord(true);
         left.add(new JScrollPane(words),BorderLayout.CENTER);
+        left.add(Theme.action("Words from your corpus...",this::corpusWords),BorderLayout.SOUTH);
         JPanel inspect=Theme.card();
         inspect.add(Theme.caption("Select a word / inspect its nearest neighbors"),BorderLayout.NORTH);
         selection.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);

@@ -28,10 +28,11 @@ public final class Playground {
             grid.add(tile("15 / WAVELETS","Wavelet Laboratory","See sound change across time and scale.",WaveletPlayground::show));
             grid.add(tile("16 / CENTROID","Centroid Trail","Follow the angular center of sound.",CentroidPlayground::show));
             grid.add(tile("17 / COMPOSITION","Sample Composition","Blend two clips into one.",CompositionPlayground::show));
+            grid.add(tile("18 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
             JScrollPane scroll=new JScrollPane(grid);
             scroll.setBorder(null);scroll.getVerticalScrollBar().setUnitIncrement(20);
             content.add(scroll,BorderLayout.CENTER);
-            content.add(Theme.caption("17 instruments  /  Local-first  /  Independent applications"),BorderLayout.SOUTH);
+            content.add(Theme.caption("18 instruments  /  Local-first  /  Independent applications"),BorderLayout.SOUTH);
             frame.setContentPane(content);
             Theme.frame(frame,"forbanTearny","A cabinet of computational curiosities.");
             frame.setSize(800,660);frame.setMinimumSize(new Dimension(610,440));frame.setLocationByPlatform(true);frame.setVisible(true);

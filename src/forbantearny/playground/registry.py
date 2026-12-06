@@ -126,7 +126,21 @@ from . import tone_adapter as tones
 from . import signal_adapter as signal
 
 
+from . import corpus_adapter as corpus
+
 CAPABILITIES = {
+    "corpus": {"description": "Shared persistent local text discovery and full-text search",
+               "factory": corpus.create, "cleanup": corpus.cleanup, "requires": "stdlib SQLite FTS5",
+               "operations": {
+                   "scan": operation(corpus.start, ("root",), "Index an explicitly chosen file or folder", "local-write"),
+                   "progress": operation(corpus.progress, (), "Read current scan progress"),
+                   "stop": operation(corpus.stop, (), "Cancel after the current passage", "session"),
+                   "forget": operation(corpus.forget, ("root",), "Remove indexed copies belonging to a root, not original files", "local-write"),
+                   "stats": operation(corpus.stats, (), "Inspect shared index and source roots"),
+                   "search": operation(corpus.search, ("query?", "limit?"), "Search indexed passages"),
+                   "passage": operation(corpus.passage, ("id",), "Read a matching passage with provenance"),
+                   "words": operation(corpus.words, ("query?", "count?"), "Sample words from all text or matching passages"),
+               }},
     "signal": {"description": "FFT, pitch, Morlet wavelets and angular centroid",
                "factory": signal.create, "requires": "existing NumPy; PyWavelets for CWT", "operations": {
                    "sample": operation(signal.sample, ("kind?",), "Load tone, chirp, pulse or silence", "session"),
@@ -249,6 +263,9 @@ MIC_MIX_PLAY = operation(mic.mix_play, ("device?", "volume?"), "Audition frozen 
 
 def operations_for(capability):
     operations = dict(CAPABILITIES[capability]["operations"])
+    operations.update({"corpus-search": operation(corpus.search, ("query?", "limit?"), "Search the shared local text repository"),
+                       "corpus-passage": operation(corpus.passage, ("id",), "Read an indexed passage"),
+                       "corpus-words": operation(corpus.words, ("query?", "count?"), "Sample words from the shared corpus")})
     if capability in mic.GROUPS:
         operations.update(MIC_OPERATIONS)
         if capability in ("audio","signal","composition"):
