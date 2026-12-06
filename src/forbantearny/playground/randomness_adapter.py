@@ -2,7 +2,7 @@
 from pathlib import Path
 from math import sqrt
 import random
-from .keflex_adapter import MAX_GENOME, SAMPLE, _integer
+from .keflex_adapter import SAMPLE, _integer, read_genome
 
 
 def create():
@@ -14,10 +14,7 @@ def info(state):
 
 
 def load(state, path):
-    with Path(path).expanduser().open("rb") as stream:
-        data = stream.read(MAX_GENOME + 1)
-    if not 1 <= len(data) <= MAX_GENOME:
-        raise ValueError("Genome must contain 1..1048576 bytes")
+    data = read_genome(path)
     state.update(data=data, source=Path(path).name)
     return info(state)
 

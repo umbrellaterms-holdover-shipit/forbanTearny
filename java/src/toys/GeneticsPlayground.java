@@ -13,7 +13,7 @@ public final class GeneticsPlayground {
     private final JSlider share=new JSlider(0,100,50);
     private final JSpinner seed=new JSpinner(new SpinnerNumberModel(0,0,Integer.MAX_VALUE,1));
     private final JSpinner count=new JSpinner(new SpinnerNumberModel(1,1,65536,1));
-    private final JSpinner offset=new JSpinner(new SpinnerNumberModel(0,0,1048576,1));
+    private final JSpinner offset=new JSpinner(new SpinnerNumberModel(0,0,268435456,1));
     private final JLabel summary=Theme.caption("Connect to start with sample parents.");
     private final JLabel shareLabel=Theme.caption("A share: 50%");
     private final Strands strands=new Strands();

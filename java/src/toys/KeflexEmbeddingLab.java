@@ -14,7 +14,7 @@ public final class KeflexEmbeddingLab {
     private final PythonToy toy = new PythonToy("Keflex Embedding Lab", "keflex");
     private final JTextArea words = new JTextArea("water\nocean\nriver\nlake\nfire\nflame\nwaterfall\nwaters\nWater\nlove\nwater", 12, 17);
     private final JSpinner dimensions = new JSpinner(new SpinnerNumberModel(128, 1, 512, 1));
-    private final JSpinner offset = new JSpinner(new SpinnerNumberModel(0, 0, 1048575, 1));
+    private final JSpinner offset = new JSpinner(new SpinnerNumberModel(0, 0, 268435455, 1));
     private final JComboBox<String> metric = new JComboBox<>(new String[]{"Euclidean", "Cosine chord"});
     private final JLabel source = Theme.caption("Built-in genome; connect to inspect");
     private final JLabel summary = Theme.caption("No map yet");

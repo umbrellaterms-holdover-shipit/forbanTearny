@@ -9,7 +9,7 @@ import java.util.Map;
 public final class KeflexPlayground {
     private final PythonToy toy = new PythonToy("Keflex Playground", "keflex");
     private final JCheckBox clock = new JCheckBox("Clock offset");
-    private final JSpinner offset = new JSpinner(new SpinnerNumberModel(0, 0, 1048575, 1));
+    private final JSpinner offset = new JSpinner(new SpinnerNumberModel(0, 0, 268435455, 1));
     private final JSpinner count = new JSpinner(new SpinnerNumberModel(128, 1, 2048, 1));
     private final JSpinner bitCount = new JSpinner(new SpinnerNumberModel(8, 1, 256, 1));
     private final JTextField input = new JTextField("water", 26);

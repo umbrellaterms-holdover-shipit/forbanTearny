@@ -181,13 +181,13 @@ CAPABILITIES = {
     "randomness": {"description": "Compare file-derived and standard random streams",
                    "factory": randomness.create, "requires": "existing NumPy for Keflex", "operations": {
                        "info": operation(randomness.info, (), "Inspect source"),
-                       "load": operation(randomness.load, ("path",), "Read explicit genome file", "local-read"),
+                       "load": operation(randomness.load, ("path",), "Read explicit genome file up to 256 MiB", "local-read"),
                        "sample": operation(randomness.sample, ("kind?",), "Choose text, zero, ramp or alternating", "session"),
                        "compare": operation(randomness.compare, ("count?", "bins?", "seed?", "offset?", "text?"), "Compare fresh streams and lag diagnostics"),
                    }},
     "genetics": {"description": "File crossover, inheritance masks and bit mutation",
                  "factory": genetics.create, "requires": "existing NumPy", "operations": {
-                     "load": operation(genetics.load, ("role", "path"), "Load a, b or mask", "local-read"),
+                     "load": operation(genetics.load, ("role", "path"), "Load a, b or mask up to 256 MiB each", "local-read"),
                      "sample": operation(genetics.sample, (), "Restore sample parents", "session"),
                      "info": operation(genetics.info, ("offset?",), "Inspect 64 bytes of each strand"),
                      "breed": operation(genetics.breed, ("mode?", "seed?", "share?"), "Use file or seeded random mask", "session"),
@@ -197,7 +197,7 @@ CAPABILITIES = {
     "keflex": {"description": "Real file-derived Keflex byte stream and ingestion",
                "factory": keflex.create, "requires": "existing NumPy", "operations": {
                    "sample": operation(keflex.sample, ("offset?",), "Load built-in text; offset integer or clock", "session"),
-                   "load": operation(keflex.load, ("path", "offset?"), "Load 1–1048576 bytes; offset integer or clock", "local-read"),
+                   "load": operation(keflex.load, ("path", "offset?"), "Load 1 byte to 256 MiB; offset integer or clock", "local-read"),
                    "info": operation(keflex.info, (), "Inspect genome, byte pointer and buffer"),
                    "ingest": operation(keflex.ingest, ("text",), "Ingest text through original Keflex", "session"),
                    "embeddings": operation(keflex.embeddings, ("text", "count?", "offset?", "metric?"), "Compare independent line embeddings and project their distances"),

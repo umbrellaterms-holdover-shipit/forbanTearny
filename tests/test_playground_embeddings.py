@@ -23,6 +23,16 @@ class KeflexEmbeddingTest(unittest.TestCase):
         self.assertEqual(swapped["vectors"][0], result["vectors"][1])
         self.assertEqual(swapped["vectors"][1], result["vectors"][0])
 
+    def test_window_equivalence_for_padding_rotation_and_wrap(self):
+        for original in (b"x", b"abc", bytes(range(256))):
+            for offset in (0, len(original) - 1):
+                for word in ("water", "é", "longer" * 20):
+                    reference = Keflex(np.frombuffer(original, dtype=np.uint8).copy(), offset_by_clock=False)
+                    reference.setstate((offset, 0, 0))
+                    reference.ingest(word)
+                    expected = [reference.random() for _ in range(128)]
+                    self.assertEqual(adapter._embedding_draws(original, word, 128, offset), expected)
+
     def test_geometry(self):
         state = adapter.create()
         for metric in ("euclidean", "cosine"):

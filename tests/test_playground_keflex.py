@@ -56,6 +56,23 @@ class KeflexToyTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 adapter.load(state, path)
 
+    def test_genome_limit(self):
+        from unittest.mock import patch
+        from forbantearny.playground import genetics_adapter, randomness_adapter
+        self.assertEqual(adapter.MAX_GENOME, 256 * 1024 * 1024)
+        self.assertEqual(genetics_adapter.LIMIT, adapter.MAX_GENOME)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "strand.bin"
+            with patch.object(adapter, "MAX_GENOME", 4):
+                path.write_bytes(b"abcd")
+                self.assertEqual(adapter.read_genome(path), b"abcd")
+                path.write_bytes(b"abcde")
+                for load in (adapter.read_genome,
+                             lambda p: randomness_adapter.load(randomness_adapter.create(), p),
+                             lambda p: genetics_adapter.load(genetics_adapter.create(), "a", p)):
+                    with self.assertRaises(ValueError):
+                        load(path)
+
     def test_registry_instances(self):
         session = {}
         new_instance(session, "keflex", "first")

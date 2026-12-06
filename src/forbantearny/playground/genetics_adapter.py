@@ -3,7 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 import random
 
-LIMIT = 1024 * 1024
+from .keflex_adapter import MAX_GENOME as LIMIT, read_genome
 SAMPLES = {"a": b"Chop wood, carry water.\n" * 8,
            "b": b"Grow roots, follow rivers.\n" * 8,
            "mask": bytes([0xAA, 0x55, 0xF0, 0x0F]) * 64}
@@ -31,10 +31,7 @@ def clear_child(state):
 def load(state, role, path):
     if role not in SAMPLES:
         raise ValueError("Role must be a, b or mask")
-    with Path(path).expanduser().open("rb") as stream:
-        data = stream.read(LIMIT + 1)
-    if not 1 <= len(data) <= LIMIT:
-        raise ValueError("File must contain 1..1048576 bytes")
+    data = read_genome(path)
     state["strands"][role] = data
     state["names"][role] = Path(path).name
     clear_child(state)
@@ -57,12 +54,21 @@ def info(state, offset=0):
                   recipe=state["recipe"], mutations=state["mutations"])
     if state["child"] is not None:
         child, mask = state["child"], state["used_mask"]
-        count_a = sum(value.bit_count() for value in mask)
+        import numpy as np
+        lookup = np.array([v.bit_count() for v in range(256)], dtype=np.uint8)
+        a = np.frombuffer(mask, dtype=np.uint8)
+        b = np.frombuffer(child, dtype=np.uint8)
+        c = np.frombuffer(state["base"], dtype=np.uint8)
+        count_a = changed = 0
+        for start in range(0, len(mask), 1024 * 1024):
+            stop = start + 1024 * 1024
+            count_a += int(lookup[a[start:stop]].sum())
+            changed += int(lookup[b[start:stop] ^ c[start:stop]].sum())
         result.update(child=summary(child, "offspring"),
                       used_mask=summary(mask, "applied mask"),
                       parents=[summary(data, "padded " + role) for data, role in zip(state["parents"], ("a", "b"))],
                       a_bits=count_a, total_bits=len(mask)*8,
-                      changed_bits=sum((a ^ b).bit_count() for a, b in zip(child, state["base"])))
+                      changed_bits=changed)
     return result
 
 
@@ -87,7 +93,9 @@ def breed(state, mode="file", seed=0, share=50):
         else:
             mask = np.zeros(size, dtype=np.uint8)
             for bit in range(8):
-                mask |= (rng.random(size) < share / 100).astype(np.uint8) << bit
+                for start in range(0, size, 1024 * 1024):
+                    end = min(size, start + 1024 * 1024)
+                    mask[start:end] |= (rng.random(end - start) < share / 100).astype(np.uint8) << bit
     child = gametes.combine_gamete(a, b, mask).tobytes()
     state.update(child=child, base=child, used_mask=mask.tobytes(),
                  parents=(a.tobytes(), b.tobytes()), recipe={"mode": mode, "seed": seed, "share": share},
