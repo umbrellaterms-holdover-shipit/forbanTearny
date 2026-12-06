@@ -2,7 +2,7 @@
 import json
 import sys
 
-from .registry import CAPABILITIES, describe, invoke, new_instance, reset_instance
+from .registry import CAPABILITIES, describe, invoke, new_instance, reset_instance, close_instance, close_all
 
 GLOBAL = {
     "capabilities": "List available capability groups",
@@ -127,13 +127,13 @@ def execute(session, line):
         name = args[0] if args else current
         if name not in instances:
             raise ValueError("Unknown instance; select or name one first")
-        del instances[name]
+        close_instance(instances, name)
         if name == current:
             session["current"] = None
         return f"Closed {name}"
     if command == "exit" or command == "quit":
         require(args, 0, 0, "exit")
-        instances.clear()
+        close_all(instances)
         session.update(current=None, running=False)
         return None
     if current is None:

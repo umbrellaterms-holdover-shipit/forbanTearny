@@ -1,0 +1,63 @@
+package toys;
+
+import shared.PythonToy;
+import shared.Theme;
+import javax.swing.*;
+import java.awt.*;
+import java.util.Map;
+
+public final class OscillatorPlayground {
+    private final PythonToy toy=new PythonToy("Oscillator Playground","oscillator");
+    private final JSpinner left=new JSpinner(new SpinnerNumberModel(220.0,20.0,12000.0,1.0));
+    private final JSpinner right=new JSpinner(new SpinnerNumberModel(330.0,20.0,12000.0,1.0));
+    private final JSpinner seconds=new JSpinner(new SpinnerNumberModel(1.0,.05,5.0,.05));
+    private final JSlider pan=new JSlider(0,100,50), amp=new JSlider(0,100,25);
+    private final JCheckBox loop=new JCheckBox("Integer-cycle loop");
+    private final JLabel readout=Theme.caption("Connect, then render or adjust the controls.");
+    private final ToneScope scope=new ToneScope();
+    private final Timer debounce=new Timer(180,e->render());
+    private boolean auto;
+    public static void main(String[] args){SwingUtilities.invokeLater(OscillatorPlayground::show);}
+    public static void show(){Theme.install();new OscillatorPlayground().build();}
+    private void render(){
+        if(!toy.ready())return;
+        Object[] args={left.getValue(),right.getValue(),pan.getValue()/100.0,amp.getValue()/100.0,seconds.getValue(),loop.isSelected()?"yes":"no"};
+        toy.use("Rendering oscillator block...",()->toy.worker().call("toy","render",args),v->display((Map<?,?>)v));
+    }
+    private void display(Map<?,?> m){
+        scope.data(m.get("audio"));
+        if(m.get("settings") instanceof Map<?,?> s)
+            readout.setText("Effective frequencies "+s.get("effective")+" Hz   |   Next phase "+m.get("phase"));
+        else readout.setText("Phase reset. Render a new block.");
+    }
+    private void changed(){if(auto)debounce.restart();}
+    private void build(){
+        debounce.setRepeats(false);
+        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
+        JPanel controls=Theme.row();controls.add(new JLabel("Left Hz"));controls.add(left);controls.add(new JLabel("Right Hz"));controls.add(right);
+        controls.add(new JLabel("Seconds"));controls.add(seconds);controls.add(loop);top.add(controls);
+        JPanel mix=Theme.row();pan.setPreferredSize(new Dimension(145,26));amp.setPreferredSize(new Dimension(130,26));
+        JLabel p=Theme.caption("Pan 50%"),a=Theme.caption("Amplitude 25%");
+        mix.add(p);mix.add(pan);mix.add(a);mix.add(amp);
+        pan.addChangeListener(e->{p.setText("Pan "+pan.getValue()+"%");changed();});
+        amp.addChangeListener(e->{a.setText("Amplitude "+amp.getValue()+"%");changed();});
+        left.addChangeListener(e->changed());right.addChangeListener(e->changed());seconds.addChangeListener(e->changed());loop.addActionListener(e->changed());
+        JCheckBox livePreview=new JCheckBox("Auto render");livePreview.addActionListener(e->{auto=livePreview.isSelected();if(auto)render();});mix.add(livePreview);
+        top.add(mix);
+        JPanel actions=Theme.row();actions.add(Theme.action("Render next block",this::render));
+        actions.add(Theme.action("Rewind phase",()->toy.use("Resetting phase...",()->toy.worker().call("toy","rewind"),v->display((Map<?,?>)v))));
+        actions.add(Theme.action("Audition at 12%",()->toy.use("Playing finite preview...",()->toy.worker().call("toy","audition","default",.12),v->toy.status.setText("Audition complete."))));
+        actions.add(Theme.action("Save WAV…",()->{
+            if(!toy.ready())return;
+            JFileChooser c=new JFileChooser();c.setSelectedFile(new java.io.File("oscillator.wav"));
+            if(c.showSaveDialog(toy.frame)==JFileChooser.APPROVE_OPTION){
+                String path=c.getSelectedFile().getAbsolutePath();
+                toy.use("Saving...",()->toy.worker().call("toy","save",path),v->toy.status.setText("Saved "+((Map<?,?>)v).get("saved")));
+            }
+        }));top.add(actions);
+        JPanel card=Theme.card();card.add(readout,BorderLayout.NORTH);card.add(scope,BorderLayout.CENTER);
+        toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(card,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
+        toy.onConnected(this::render);Theme.frame(toy.frame,"Oscillator / stereo","Two frequencies, one stereo field. Inspect phase, pan and seamless loops.");
+        toy.frame.setSize(1000,560);toy.frame.setMinimumSize(new Dimension(810,450));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+    }
+}

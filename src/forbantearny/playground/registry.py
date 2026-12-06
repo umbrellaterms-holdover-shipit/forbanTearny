@@ -120,7 +120,32 @@ from . import randomness_adapter as randomness
 from . import audio_adapter as audio
 
 
+from . import tone_adapter as tones
+
+
 CAPABILITIES = {
+    "oscillator": {"description": "Stereo sine waves, constant-power pan and integer-cycle loops",
+                   "factory": tones.oscillator, "requires": "existing NumPy; sounddevice only for audition", "operations": {
+                       "render": operation(tones.render, ("left?", "right?", "pan?", "amplitude?", "seconds?", "loop?"), "Render phase-continuous or loop block", "session"),
+                       "info": operation(tones.oscillator_info, (), "Inspect last render"),
+                       "rewind": operation(tones.rewind, (), "Reset phase", "session"),
+                       "audition": operation(tones.audition, ("device?", "volume?"), "Play last render explicitly", "hardware-output"),
+                       "save": operation(tones.save, ("path",), "Save a new PCM16 WAV", "local-write"),
+                   }},
+    "tone-mixer": {"description": "Layered oscillators, phase and target ramps",
+                   "factory": tones.mixer, "cleanup": tones.stop, "requires": "existing NumPy; sounddevice for live output", "operations": {
+                       "put": operation(tones.put, ("id", "frequency", "pan?", "amplitude?"), "Add or change one oscillator", "session"),
+                       "remove": operation(tones.remove, ("id",), "Remove oscillator with next-block release", "session"),
+                       "replace": operation(tones.replace, ("rows",), "Replace targets from JSON array (worker)", "session"),
+                       "info": operation(tones.mixer_info, (), "Inspect targets, phase and live status"),
+                       "step": operation(tones.step, ("milliseconds?",), "Render next offline block", "session"),
+                       "reset-phase": operation(tones.reset_phase, (), "Reset offline phase", "session"),
+                       "preview": operation(tones.mix_preview, ("seconds?", "device?", "volume?"), "Audition finite mix", "hardware-output"),
+                       "start": operation(tones.start, ("device?", "volume?"), "Start live monitor for up to 60 seconds", "hardware-output"),
+                       "monitor": operation(tones.monitor, ("volume",), "Set live volume, 0–0.5", "session"),
+                       "stop": operation(tones.stop, (), "Stop live output", "hardware-output"),
+                   }},
+
     "audio": {"description": "PCM16 WAV inspection, transformations and explicit audio devices",
               "factory": audio.create, "requires": "existing NumPy, SciPy for resampling; sounddevice for hardware", "operations": {
                   "sample": operation(audio.sample, (), "Load a synthetic stereo fixture", "session"),
@@ -206,8 +231,25 @@ def new_instance(session, capability, name):
     return session[name]
 
 
+def cleanup_instance(instance):
+    cleanup = CAPABILITIES[instance["capability"]].get("cleanup")
+    if cleanup:
+        cleanup(instance["state"])
+
+
+def close_instance(session, name):
+    cleanup_instance(session[name])
+    del session[name]
+
+
+def close_all(session):
+    for name in list(session):
+        close_instance(session, name)
+
+
 def reset_instance(session, name):
     instance = session[name]
+    cleanup_instance(instance)
     instance["state"] = CAPABILITIES[instance["capability"]]["factory"]()
 
 

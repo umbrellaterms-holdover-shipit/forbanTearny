@@ -9,7 +9,7 @@ MAX_RESPONSE = 1048576
 
 
 def dispatch(instances, request):
-    from .registry import describe, invoke, new_instance, reset_instance
+    from .registry import describe, invoke, new_instance, reset_instance, close_instance, close_all
     if request.get("version") != VERSION:
         raise ValueError("Unsupported protocol version")
     action = request.get("action")
@@ -31,16 +31,24 @@ def dispatch(instances, request):
         reset_instance(instances, request["name"])
         return None
     if action == "close":
-        del instances[request["name"]]
+        close_instance(instances, request["name"])
         return None
     if action == "shutdown":
-        instances.clear()
+        close_all(instances)
         return None
     raise ValueError("Unknown action")
 
 
 def serve(reader, writer):
     instances = {}
+    try:
+        _serve(instances, reader, writer)
+    finally:
+        from .registry import close_all
+        close_all(instances)
+
+
+def _serve(instances, reader, writer):
     while True:
         line = reader.readline(MAX_REQUEST + 1)
         if not line:
