@@ -55,6 +55,7 @@ public final class UsageTelemetry {
     private static long elapsed(){return Math.max(0,(System.nanoTime()-start)/1_000_000);}
     static String buttonId(String name){return name!=null&&BUTTONS.contains(name)?name:"other-button";}
     static String operationId(String name){return name!=null&&OPS.contains(name)?name:"other-operation";}
+    public static boolean isInstrumentId(String id){return id!=null&&IDS.containsValue(id);}
     static String instrumentId(String name){return name==null?"unclassified":IDS.getOrDefault(name,"unclassified");}
     private static synchronized void init(){
         if(initialized)return;initialized=true;
@@ -64,7 +65,7 @@ public final class UsageTelemetry {
             Path dir=root.resolve("telemetry/sessions");Files.createDirectories(dir);
             String id=UUID.randomUUID().toString(),day=LocalDate.now(ZoneOffset.UTC).toString();
             file=dir.resolve(day+"-java-"+id+".jsonl");Files.createFile(file);enabled=true;
-            emit(Map.of("event","session_start","schema",1,"session",id,"client","java","utc_day",day));
+            emit(Map.of("event","session_start","schema",1,"session",id,"client","java","utc_day",day,"started_epoch_ms",System.currentTimeMillis()-elapsed()));
             listener=UsageTelemetry::input;
             Toolkit.getDefaultToolkit().addAWTEventListener(listener,AWTEvent.MOUSE_EVENT_MASK|AWTEvent.MOUSE_MOTION_EVENT_MASK|AWTEvent.MOUSE_WHEEL_EVENT_MASK|AWTEvent.KEY_EVENT_MASK);
             last=System.nanoTime();
@@ -169,7 +170,7 @@ public final class UsageTelemetry {
             if(!ok)failure(s,name,background,ErrorDetails.java(null));
         }
     }
-    private static final Set<String> FAILURE_STAGES=Set.of("job","ui-result","uncaught","file-read","mic-stream","tone-stream","corpus-scan","pond-drop");
+    private static final Set<String> FAILURE_STAGES=Set.of("job","ui-result","uncaught","usage-history","file-read","mic-stream","tone-stream","corpus-scan","pond-drop");
     private static final Stats global=new Stats(0,"unclassified");
     private static String failureOp(String name){return name!=null&&FAILURE_STAGES.contains(name)?name:operationId(name);}
     private static void failure(Stats s,String operation,boolean background,Map<String,Object> diagnostic){

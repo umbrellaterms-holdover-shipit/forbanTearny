@@ -6,6 +6,7 @@ from time import monotonic
 from uuid import uuid4
 import json
 import os
+import time
 
 LIMIT = 2 * 1024 * 1024
 
@@ -37,7 +38,7 @@ class Session:
             directory.mkdir(parents=True, exist_ok=True)
             self.path = directory/f"{day}-cli-{self.id}.jsonl"
             self.path.touch(exist_ok=False)
-            self._write({"event":"session_start","schema":1,"session":self.id,"client":"cli","utc_day":day})
+            self._write({"event":"session_start","schema":1,"session":self.id,"client":"cli","utc_day":day,"started_epoch_ms":int(time.time()*1000)-self.elapsed()})
         except OSError:
             self.path = None
 
