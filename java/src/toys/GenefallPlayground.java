@@ -22,6 +22,10 @@ public final class GenefallPlayground{
     final JFrame frame=new JFrame("Genefall");
     final JLabel status=Theme.caption(""),help=Theme.caption("WASD move · mouse look · F plant · H harvest · G scatter · Q/E select seed · Esc close");
     final AtomicBoolean stop=new AtomicBoolean();
+    static final AtomicBoolean runtimeBusy=new AtomicBoolean();
+    static URLClassLoader nativeLoader;
+    static Path nativeLibraryPath;
+    static Class<?> nativeGame;
     byte[] seed=Genefall.starter();
     Path libraries;boolean running,closed;
     public interface Events {void event(String id,boolean background,boolean ok,long millis);}
@@ -74,34 +78,49 @@ public final class GenefallPlayground{
         try{
             Path root=PythonWorker.projectRoot(),lib=discover(root);
             if(lib==null){status.setText("Maritime Age libraries not found. Choose Maritime libraries…");return;}
+            if(!runtimeBusy.compareAndSet(false,true)){status.setText("Another Genefall world is open. Close it first.");return;}
             libraries=lib;running=true;stop.set(false);status.setText("Preparing existing Maritime Age graphics runtime…");
             byte[] data=seed.clone();long start=System.nanoTime();
             Thread thread=new Thread(()->{
-                Path temp=null;
                 try{
-                    JavaCompiler compiler=ToolProvider.getSystemJavaCompiler();if(compiler==null)throw new IOException("Run with a JDK, not a JRE");
-                    Path source=root.resolve("java/genefall-native");temp=Files.createTempDirectory("genefall-classes-");
-                    ArrayList<Path> jars=new ArrayList<>();
-                    try(var stream=Files.list(lib)){stream.filter(p->{String n=p.getFileName().toString();return n.endsWith(".jar")&&!n.contains("-sources")&&!n.contains("-javadoc");}).sorted().forEach(jars::add);}
-                    ArrayList<String> args=new ArrayList<>(List.of("--release","17","-classpath",System.getProperty("java.class.path")+File.pathSeparator+String.join(File.pathSeparator,jars.stream().map(Path::toString).toList()),"-d",temp.toString()));
-                    try(var files=Files.list(source)){files.filter(p->p.toString().endsWith(".java")).sorted().forEach(p->args.add(p.toString()));}
-                    if(compiler.run(null,System.out,System.err,args.toArray(String[]::new))!=0)throw new IOException("Native renderer compilation failed; see IDEA console");
-                    ArrayList<URL> urls=new ArrayList<>();urls.add(temp.toUri().toURL());for(Path j:jars)urls.add(j.toUri().toURL());
-                    // Keep the loader alive while LWJGL's native libraries are in use.
-                    try(URLClassLoader loader=new URLClassLoader(urls.toArray(URL[]::new),getClass().getClassLoader())){
-                        Thread.currentThread().setContextClassLoader(loader);
-                        Class<?> game=Class.forName("genefallnative.GenefallNative",true,loader);
-                        event("genefall-launch",false,true,(System.nanoTime()-start)/1_000_000);
-                        game.getMethod("run",byte[].class,BooleanSupplier.class,Consumer.class,Events.class).invoke(null,data,(BooleanSupplier)stop::get,
-                            (Consumer<String>)s->SwingUtilities.invokeLater(()->{if(!closed)status.setText(s);}), (Events)this::event);
-                    }
+                    Class<?> game=loadNative(root,lib);
+                    Thread.currentThread().setContextClassLoader(nativeLoader);
+                    if(stop.get())return;
+                    event("genefall-launch",false,true,(System.nanoTime()-start)/1_000_000);
+                    game.getMethod("run",byte[].class,BooleanSupplier.class,Consumer.class,Events.class).invoke(null,data,(BooleanSupplier)stop::get,
+                        (Consumer<String>)message->SwingUtilities.invokeLater(()->{if(!closed)status.setText(message);}), (Events)this::event);
                 }catch(Throwable e){Throwable cause=e instanceof java.lang.reflect.InvocationTargetException&&e.getCause()!=null?e.getCause():e;
                     event("genefall-launch",false,false,0);UsageTelemetry.reportFailure(frame,"genefall-launch",cause);
                     SwingUtilities.invokeLater(()->{if(!closed)status.setText("Genefall failed: "+cause.getMessage());});cause.printStackTrace();}
                 finally{UsageTelemetry.nativeFocus(frame,false);Thread.currentThread().setContextClassLoader(getClass().getClassLoader());
-                    if(temp!=null)try(var paths=Files.walk(temp)){for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}catch(IOException ignored){}
-                    SwingUtilities.invokeLater(()->running=false);}
+                    runtimeBusy.set(false);SwingUtilities.invokeLater(()->running=false);}
             },"genefall-native");thread.setDaemon(false);thread.start();
-        }catch(Exception e){running=false;status.setText("Cannot locate project: "+e.getMessage());event("genefall-launch",false,false,0);}
+        }catch(Exception e){if(running)runtimeBusy.set(false);running=false;status.setText("Cannot locate project: "+e.getMessage());event("genefall-launch",false,false,0);}
     }
+    // LWJGL native libraries are scoped to their loader. Reuse it for every
+    // subsequent world in this JVM rather than reloading native DLLs.
+    static synchronized Class<?> loadNative(Path root,Path lib)throws Exception{
+        lib=lib.toRealPath();
+        if(nativeGame!=null){
+            if(!lib.equals(nativeLibraryPath))throw new IOException("Restart Playground to change the Maritime runtime");
+            return nativeGame;
+        }
+        JavaCompiler compiler=ToolProvider.getSystemJavaCompiler();
+        if(compiler==null)throw new IOException("Run with a JDK, not a JRE");
+        Path source=root.resolve("java/genefall-native"),temp=Files.createTempDirectory("genefall-classes-");
+        ArrayList<Path> jars=new ArrayList<>();
+        try(var stream=Files.list(lib)){stream.filter(q->{String n=q.getFileName().toString();return n.endsWith(".jar")&&!n.contains("-sources")&&!n.contains("-javadoc");}).sorted().forEach(jars::add);}
+        ArrayList<String> args=new ArrayList<>(List.of("--release","17","-classpath",System.getProperty("java.class.path")+File.pathSeparator+String.join(File.pathSeparator,jars.stream().map(Path::toString).toList()),"-d",temp.toString()));
+        try(var files=Files.list(source)){files.filter(q->q.toString().endsWith(".java")).sorted().forEach(q->args.add(q.toString()));}
+        int result=compiler.run(null,System.out,System.err,args.toArray(String[]::new));
+        try(var paths=Files.walk(temp)){paths.sorted(Comparator.comparingInt(Path::getNameCount)).forEach(q->q.toFile().deleteOnExit());}
+        if(result!=0)throw new IOException("Native renderer compilation failed; see IDEA console");
+        ArrayList<URL> urls=new ArrayList<>();urls.add(temp.toUri().toURL());for(Path jar:jars)urls.add(jar.toUri().toURL());
+        URLClassLoader loader=new URLClassLoader(urls.toArray(URL[]::new),GenefallPlayground.class.getClassLoader());
+        try{
+            Class<?> game=Class.forName("genefallnative.GenefallNative",false,loader);
+            nativeLoader=loader;nativeLibraryPath=lib;nativeGame=game;return game;
+        }catch(Exception e){loader.close();throw e;}
+    }
+
 }

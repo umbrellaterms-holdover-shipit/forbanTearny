@@ -16,3 +16,5 @@ No RL creature is shipped in Build 1; avoid a second throwaway physics/neural en
 
 ## Verification and telemetry
 Stable genefall ID, shared Swing frame registration, button and fixed native operation allowlists; chunk/fruit classified background, navigation, plant/harvest/scatter/selection/flight/pause deliberate. No source filenames, genome bytes, coordinates, key values or exception messages in new telemetry. Native GLFW focus bridged to Swing session, throttled mouse look and explicit close included; focus metrics remain approximate. Structured native launch failure reported through shared logger. Actual compilation, native launch, FPS and session checks not run. Headless tests authored.
+
+Launch lifecycle follow-up: one native world at a time per JVM, reusable classloader across seed/world restarts to avoid duplicate LWJGL DLL loading, restart Playground before switching runtime folders. Compiled temporary classes are scheduled for deletion on JVM exit. Static inspection only; Windows/JDK/native execution and regression tests remain unverified.
