@@ -1,7 +1,9 @@
 package toys;
 
 import shared.Theme;
-import shared.PythonToy;
+import shared.NativeToy;
+import capabilities.NativeRandomness;
+import java.nio.file.Path;
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
@@ -9,14 +11,15 @@ import java.util.Map;
 import java.util.Locale;
 
 public final class RandomnessLaboratory {
-    private final PythonToy toy = new PythonToy("Randomness Laboratory", "randomness");
+    private final NativeToy toy = new NativeToy("Randomness Laboratory");
+    private final NativeRandomness randomness = new NativeRandomness();
     private final JComboBox<String> sample = new JComboBox<>(new String[]{"text", "zero", "ramp", "alternating"});
     private final JSpinner count = new JSpinner(new SpinnerNumberModel(1024, 2, 4096, 1));
     private final JSpinner bins = new JSpinner(new SpinnerNumberModel(32, 4, 128, 1));
     private final JSpinner seed = new JSpinner(new SpinnerNumberModel(0, 0, Integer.MAX_VALUE, 1));
     private final JSpinner offset = new JSpinner(new SpinnerNumberModel(0, 0, 0, 1));
     private final JTextField ingest = new JTextField(19);
-    private final JLabel source = Theme.caption("Connect to inspect the built-in genome.");
+    private final JLabel source = Theme.caption("Built-in genome");
     private final JLabel leftStats = Theme.caption("No results yet"), rightStats = Theme.caption("No results yet");
     private final Plot left = new Plot(Theme.ACCENT), right = new Plot(Theme.VIOLET);
 
@@ -32,14 +35,14 @@ public final class RandomnessLaboratory {
     }
 
     private void load(String op, Object value) {
-        toy.use("Loading genome...", () -> toy.worker().call("toy", op, value),
+        toy.use("Loading genome...", () -> op.equals("sample")?randomness.sample((String)value):randomness.load(Path.of((String)value)),
                 result -> { setSource((Map<?,?>)result); compare(); });
     }
 
     private void compare() {
         Object n=count.getValue(), b=bins.getValue(), s=seed.getValue(), o=offset.getValue();
         String text=ingest.getText();
-        toy.use("Comparing fresh streams...", () -> toy.worker().call("toy", "compare", n,b,s,o,text), result -> {
+        toy.use("Comparing fresh streams...", () -> randomness.compare((Integer)n,(Integer)b,(Integer)s,(Integer)o,text), result -> {
             Map<?,?> r=(Map<?,?>)result;
             left.data=(Map<?,?>)r.get("keflex"); right.data=(Map<?,?>)r.get("standard");
             leftStats.setText(stats(left.data)); rightStats.setText(stats(right.data));
@@ -63,29 +66,29 @@ public final class RandomnessLaboratory {
     }
 
     private void build() {
-        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
+        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));
         JPanel inputs=Theme.row();
         inputs.add(sample);inputs.add(Theme.action("Load sample",()->load("sample",sample.getSelectedItem())));
         inputs.add(Theme.action("Open file…",()->{
-            if(!toy.ready()){toy.status.setText("Connect first");return;}
+            if(!toy.ready())return;
             JFileChooser c=new JFileChooser();
             if(c.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION)load("load",c.getSelectedFile().getAbsolutePath());
         }));
         inputs.add(source);top.add(inputs);
         JPanel controls=Theme.row();
         controls.add(new JLabel("Draws"));controls.add(count);controls.add(new JLabel("Bins"));controls.add(bins);
-        controls.add(new JLabel("MT seed"));controls.add(seed);controls.add(new JLabel("Keflex offset"));controls.add(offset);
+        controls.add(new JLabel("Java seed"));controls.add(seed);controls.add(new JLabel("Keflex offset"));controls.add(offset);
         top.add(controls);
         JPanel actions=Theme.row();
         actions.add(new JLabel("Optional Keflex ingestion"));actions.add(ingest);
         actions.add(Theme.action("Compare / replay",this::compare));top.add(actions);
         JPanel plots=new JPanel(new GridLayout(1,2,12,0));
         plots.add(instrument("Keflex","File-derived, 53-bit random()",left,leftStats));
-        plots.add(instrument("Mersenne Twister","Python standard random.Random",right,rightStats));
+        plots.add(instrument("Java Random","JDK seeded 48-bit LCG",right,rightStats));
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(plots,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
-        toy.onConnected(()->toy.use("Reading sample...",()->toy.worker().call("toy","info"),result->{setSource((Map<?,?>)result);compare();}));
+
         Theme.frame(toy.frame,"Randomness / laboratory","Compare distributions, temporal structure and adjacent values. Each comparison starts fresh.");
-        toy.frame.setSize(1140,760);toy.frame.setMinimumSize(new Dimension(820,640));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1140,760);toy.frame.setMinimumSize(new Dimension(820,640));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);setSource(randomness.info());compare();
     }
 
     private static final class Plot extends JPanel {

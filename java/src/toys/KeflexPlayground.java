@@ -1,13 +1,16 @@
 package toys;
 
-import shared.PythonToy;
+import shared.NativeToy;
+import capabilities.NativeKeflex;
+import java.nio.file.Path;
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 import java.util.Map;
 
 public final class KeflexPlayground {
-    private final PythonToy toy = new PythonToy("Keflex Playground", "keflex");
+    private final NativeToy toy = new NativeToy("Keflex Playground");
+    private final NativeKeflex keflex = new NativeKeflex();
     private final JCheckBox clock = new JCheckBox("Clock offset");
     private final JSpinner offset = new JSpinner(new SpinnerNumberModel(0, 0, 268435455, 1));
     private final JSpinner count = new JSpinner(new SpinnerNumberModel(128, 1, 2048, 1));
@@ -28,11 +31,17 @@ public final class KeflexPlayground {
     }
 
     private void change(String op, Object... args) {
-        toy.use("Keflex: " + op + "...", () -> toy.worker().call("toy", op, args), result -> {
+        toy.use("Keflex: " + op + "...", () -> switch(op) {
+            case "sample" -> keflex.sample(args[0]);
+            case "load" -> keflex.load(Path.of((String)args[0]),args[1]);
+            case "rewind" -> keflex.rewind();
+            case "ingest" -> keflex.ingest((String)args[0]);
+            default -> keflex.info();
+        }, result -> {
             display((Map<?, ?>) result);
             if (!op.equals("info")) {
                 draws.set(List.of());
-                output.setText(op.equals("ingest") ? "Ingested text through the original Python serialization and XOR." : "Genome ready.");
+                output.setText(op.equals("ingest") ? "Ingested text through the fixed protocol-4 text serialization and XOR." : "Genome ready.");
             }
         });
     }
@@ -49,11 +58,10 @@ public final class KeflexPlayground {
 
     private void build() {
         JPanel top = new JPanel(); top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(toy.connectionBar());
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT));
         row.add(button("Sample", () -> change("sample", startOffset())));
         row.add(button("Open file...", () -> {
-            if (!toy.ready()) { toy.status.setText("Connect first"); return; }
+            if (!toy.ready()) return;
             JFileChooser chooser = new JFileChooser();
             if (chooser.showOpenDialog(toy.frame) == JFileChooser.APPROVE_OPTION)
                 change("load", chooser.getSelectedFile().getAbsolutePath(), startOffset());
@@ -66,7 +74,7 @@ public final class KeflexPlayground {
         controls.add(input); controls.add(button("Ingest", () -> change("ingest", input.getText())));
         controls.add(count); controls.add(button("Draw randoms", () -> {
             int n = (Integer) count.getValue();
-            toy.use("Drawing from Keflex...", () -> toy.worker().call("toy", "random", n), result -> {
+            toy.use("Drawing from Keflex...", () -> keflex.draw(n), result -> {
                 Map<?, ?> m = (Map<?, ?>) result; display((Map<?, ?>) m.get("state"));
                 draws.set((List<?>) m.get("bins"));
                 StringBuilder text = new StringBuilder();
@@ -80,7 +88,7 @@ public final class KeflexPlayground {
         }));
         controls.add(bitCount); controls.add(button("Draw bits", () -> {
             int n = (Integer) bitCount.getValue();
-            toy.use("Reading stream bits...", () -> toy.worker().call("toy", "bits", n), result -> {
+            toy.use("Reading stream bits...", () -> keflex.drawBits(n), result -> {
                 Map<?, ?> m = (Map<?, ?>) result; display((Map<?, ?>) m.get("state"));
                 draws.set(List.of()); output.setText(m.get("hex") + "\n" + m.get("binary"));
             });
@@ -94,9 +102,9 @@ public final class KeflexPlayground {
         JPanel detail = new JPanel(new GridLayout(2, 1, 4, 4)); detail.add(new JScrollPane(state)); detail.add(new JScrollPane(output));
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, plots, detail); split.setResizeWeight(.52);
         toy.frame.add(top, BorderLayout.NORTH); toy.frame.add(split, BorderLayout.CENTER); toy.frame.add(toy.status, BorderLayout.SOUTH);
-        toy.onConnected(() -> change("info"));
+
         shared.Theme.frame(toy.frame,"Keflex / byte stream","Ingest text, inspect the genome, and draw from its evolving stream.");
-        toy.frame.setSize(1050, 650); toy.frame.setMinimumSize(new Dimension(770, 460)); toy.frame.setLocationByPlatform(true); toy.frame.setVisible(true);
+        toy.frame.setSize(1050, 650); toy.frame.setMinimumSize(new Dimension(770, 460)); toy.frame.setLocationByPlatform(true); toy.frame.setVisible(true);change("info");
     }
 
     private static final class Bars extends JPanel {

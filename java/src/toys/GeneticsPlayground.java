@@ -1,6 +1,8 @@
 package toys;
 
-import shared.PythonToy;
+import shared.NativeToy;
+import capabilities.NativeGenetics;
+import java.nio.file.Path;
 import shared.Theme;
 import javax.swing.*;
 import java.awt.*;
@@ -8,13 +10,14 @@ import java.util.List;
 import java.util.Map;
 
 public final class GeneticsPlayground {
-    private final PythonToy toy=new PythonToy("Genetics Playground","genetics");
+    private final NativeToy toy=new NativeToy("Genetics Playground");
+    private final NativeGenetics genetics=new NativeGenetics();
     private final JComboBox<String> mode=new JComboBox<>(new String[]{"file","random"});
     private final JSlider share=new JSlider(0,100,50);
     private final JSpinner seed=new JSpinner(new SpinnerNumberModel(0,0,Integer.MAX_VALUE,1));
     private final JSpinner count=new JSpinner(new SpinnerNumberModel(1,1,65536,1));
     private final JSpinner offset=new JSpinner(new SpinnerNumberModel(0,0,268435456,1));
-    private final JLabel summary=Theme.caption("Connect to start with sample parents.");
+    private final JLabel summary=Theme.caption("Sample parents ready.");
     private final JLabel shareLabel=Theme.caption("A share: 50%");
     private final Strands strands=new Strands();
 
@@ -23,12 +26,19 @@ public final class GeneticsPlayground {
     private void call(String op,Object... args){
         int at=(Integer)offset.getValue();
         toy.use("Genetics: "+op+"...",()->{
-            var p=toy.worker();p.call("toy",op,args);return p.call("toy","info",at);
+            switch(op){
+                case "sample" -> genetics.sample();
+                case "load" -> genetics.load((String)args[0],Path.of((String)args[1]));
+                case "breed" -> genetics.breed((String)args[0],(Integer)args[1],(Integer)args[2]);
+                case "mutate" -> genetics.mutate((Integer)args[0],(Integer)args[1]);
+                default -> throw new IllegalArgumentException("Unknown operation");
+            }
+            return genetics.info(at);
         },v->display((Map<?,?>)v));
     }
     private void refresh(){
         int at=(Integer)offset.getValue();
-        toy.use("Inspecting...",()->toy.worker().call("toy","info",at),v->display((Map<?,?>)v));
+        toy.use("Inspecting...",()->genetics.info(at),v->display((Map<?,?>)v));
     }
     private void display(Map<?,?> m){
         strands.data=m;strands.repaint();
@@ -39,12 +49,12 @@ public final class GeneticsPlayground {
         }else summary.setText("Load parents and a mask, then breed. No offspring yet.");
     }
     private void load(String role){
-        if(!toy.ready()){toy.status.setText("Connect first");return;}
+        if(!toy.ready())return;
         JFileChooser c=new JFileChooser();
         if(c.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION)call("load",role,c.getSelectedFile().getAbsolutePath());
     }
     private void build(){
-        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
+        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));
         JPanel files=Theme.row();
         files.add(Theme.action("Parent A…",()->load("a")));files.add(Theme.action("Parent B…",()->load("b")));
         files.add(Theme.action("Soil / mask…",()->load("mask")));files.add(Theme.action("Samples",()->call("sample")));
@@ -59,19 +69,18 @@ public final class GeneticsPlayground {
         top.add(recipe);
         JPanel nav=Theme.row();nav.add(new JLabel("Preview offset"));nav.add(offset);nav.add(Theme.action("Inspect",this::refresh));
         nav.add(Theme.action("Save offspring…",()->{
-            if(!toy.ready()){toy.status.setText("Connect first");return;}
+            if(!toy.ready())return;
             JFileChooser c=new JFileChooser();c.setSelectedFile(new java.io.File("offspring.bin"));
             if(c.showSaveDialog(toy.frame)==JFileChooser.APPROVE_OPTION){
                 String path=c.getSelectedFile().getAbsolutePath();
-                toy.use("Saving new binary file...",()->toy.worker().call("toy","save",path),v->toy.status.setText("Saved: "+((Map<?,?>)v).get("saved")));
+                toy.use("Saving new binary file...",()->genetics.save(Path.of(path)),v->toy.status.setText("Saved: "+v));
             }
         }));
         top.add(nav);
         JPanel card=Theme.card();card.add(summary,BorderLayout.NORTH);card.add(strands,BorderLayout.CENTER);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(card,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
-        toy.onConnected(this::refresh);
         Theme.frame(toy.frame,"Genetics / crossover","Two files, one inheritance mask. See the actual bits passed to their offspring.");
-        toy.frame.setSize(1100,660);toy.frame.setMinimumSize(new Dimension(900,500));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1100,660);toy.frame.setMinimumSize(new Dimension(900,500));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);refresh();
     }
     private static final class Strands extends JPanel{
         Map<?,?> data=Map.of();

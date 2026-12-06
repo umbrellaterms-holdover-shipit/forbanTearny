@@ -1,6 +1,10 @@
 package toys;
 
-import shared.PythonToy;
+import shared.NativeToy;
+import shared.PythonWorker;
+import capabilities.NativeKeflex;
+import capabilities.NativeEmbeddings;
+import java.nio.file.Path;
 import shared.Theme;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
@@ -11,12 +15,13 @@ import java.util.Map;
 import java.util.Locale;
 
 public final class KeflexEmbeddingLab {
-    private final PythonToy toy = new PythonToy("Keflex Embedding Lab", "keflex");
+    private final NativeToy toy = new NativeToy("Keflex Embedding Lab");
+    private final NativeKeflex keflex = new NativeKeflex();
     private final JTextArea words = new JTextArea("water\nocean\nriver\nlake\nfire\nflame\nwaterfall\nwaters\nWater\nlove\nwater", 12, 17);
     private final JSpinner dimensions = new JSpinner(new SpinnerNumberModel(128, 1, 512, 1));
     private final JSpinner offset = new JSpinner(new SpinnerNumberModel(0, 0, 268435455, 1));
     private final JComboBox<String> metric = new JComboBox<>(new String[]{"Euclidean", "Cosine chord"});
-    private final JLabel source = Theme.caption("Built-in genome; connect to inspect");
+    private final JLabel source = Theme.caption("Built-in genome");
     private final JLabel summary = Theme.caption("No map yet");
     private final JTextArea detail = new JTextArea(5, 25);
     private final JList<String> selection = new JList<>();
@@ -42,7 +47,7 @@ public final class KeflexEmbeddingLab {
     }
 
     private void changeSource(String op, Object... args) {
-        toy.use("Loading genome...", () -> toy.worker().call("toy", op, args), result -> {
+        toy.use("Loading genome...", () -> op.equals("sample")?keflex.sample(args[0]):keflex.load(Path.of((String)args[0]),args[1]), result -> {
             showSource((Map<?,?>)result);
             generate();
         });
@@ -51,7 +56,14 @@ public final class KeflexEmbeddingLab {
     private void corpusWords() {
         String q=JOptionPane.showInputDialog(toy.frame,"Find words in passages about what? Leave blank for random corpus words.","");
         if(q==null)return;
-        toy.use("Sampling the text repository...",()->toy.worker().call("toy","corpus-words",q,24),r->{
+        toy.use("Sampling the text repository...",()->{
+            // Temporary compatibility path only for access to the existing SQLite FTS5 corpus.
+            Path root=PythonWorker.projectRoot();
+            try(PythonWorker worker=new PythonWorker(root,PythonWorker.discover(root))){
+                worker.open("corpus","corpus");
+                return worker.call("corpus","words",q,24);
+            }
+        },r->{
             List<?> found=(List<?>)r;
             if(found.isEmpty()){toy.status.setText("No words found. Index text in the Corpus Playground first, or change the search.");return;}
             StringBuilder input=new StringBuilder();
@@ -64,7 +76,7 @@ public final class KeflexEmbeddingLab {
         String input = words.getText();
         int count = (Integer)dimensions.getValue(), start = (Integer)offset.getValue();
         String mode = metric.getSelectedIndex() == 0 ? "euclidean" : "cosine";
-        toy.use("Building independent vectors...", () -> toy.worker().call("toy", "embeddings", input, count, start, mode),
+        toy.use("Building independent vectors...", () -> NativeEmbeddings.map(keflex,input,count,start,mode),
             result -> display((Map<?,?>)result));
     }
 
@@ -108,11 +120,10 @@ public final class KeflexEmbeddingLab {
 
     private void build() {
         JPanel controls=new JPanel();controls.setLayout(new BoxLayout(controls,BoxLayout.Y_AXIS));
-        controls.add(toy.connectionBar());
         JPanel file=Theme.row();
         file.add(Theme.action("Sample",()->changeSource("sample",0)));
         file.add(Theme.action("Open genome...",()->{
-            if(!toy.ready()){toy.status.setText("Connect first");return;}
+            if(!toy.ready())return;
             JFileChooser c=new JFileChooser();
             if(c.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION)changeSource("load",c.getSelectedFile().getAbsolutePath(),0);
         }));
@@ -125,7 +136,7 @@ public final class KeflexEmbeddingLab {
         JPanel left=Theme.card();left.add(Theme.caption("One word or phrase per line (max 32)"),BorderLayout.NORTH);
         words.setLineWrap(true);words.setWrapStyleWord(true);
         left.add(new JScrollPane(words),BorderLayout.CENTER);
-        left.add(Theme.action("Words from your corpus...",this::corpusWords),BorderLayout.SOUTH);
+        left.add(Theme.action("Words from corpus (Python)...",this::corpusWords),BorderLayout.SOUTH);
         JPanel inspect=Theme.card();
         inspect.add(Theme.caption("Select a word / inspect its nearest neighbors"),BorderLayout.NORTH);
         selection.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -147,9 +158,9 @@ public final class KeflexEmbeddingLab {
         JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,sidebar,tabs);split.setResizeWeight(.26);
         JPanel center=new JPanel(new BorderLayout(0,7));center.add(summary,BorderLayout.NORTH);center.add(split,BorderLayout.CENTER);
         toy.frame.add(controls,BorderLayout.NORTH);toy.frame.add(center,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
-        toy.onConnected(()->toy.use("Inspecting genome...",()->toy.worker().call("toy","info"),result->{showSource((Map<?,?>)result);generate();}));
+
         Theme.frame(toy.frame,"Keflex / embedding lab","Each line inhabits the same untouched genome. No learned semantics, no model downloads.");
-        toy.frame.setSize(1160,760);toy.frame.setMinimumSize(new Dimension(830,600));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1160,760);toy.frame.setMinimumSize(new Dimension(830,600));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);showSource(keflex.info());generate();
     }
 
     private final class Plot extends JPanel {
@@ -175,7 +186,7 @@ public final class KeflexEmbeddingLab {
             p.setColor(Theme.BORDER);
             for(int x=getWidth()/2%40;x<getWidth();x+=40)p.drawLine(x,0,x,getHeight());
             for(int y=getHeight()/2%40;y<getHeight();y+=40)p.drawLine(0,y,getWidth(),y);
-            if(points.isEmpty()){p.setColor(Theme.MUTED);p.drawString("Connect and generate a map.",20,30);}
+            if(points.isEmpty()){p.setColor(Theme.MUTED);p.drawString("Generate a map.",20,30);}
             if(selected>=0&&selected<points.size()){
                 Point a=position(selected);
                 for(int i=0;i<points.size();i++)if(i!=selected){Point b=position(i);p.setColor(new Color(70,110,112,125));p.drawLine(a.x,a.y,b.x,b.y);}
