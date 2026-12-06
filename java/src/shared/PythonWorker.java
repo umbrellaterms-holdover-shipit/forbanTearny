@@ -96,7 +96,11 @@ public final class PythonWorker implements AutoCloseable {
     }
 
     public Object call(String name,String operation,Object... args) throws IOException {
-        return request("invoke",Map.of("name",name,"operation",operation,"args",Arrays.asList(args)));
+        long began=System.nanoTime();boolean ok=false;
+        try{
+            Object result=request("invoke",Map.of("name",name,"operation",operation,"args",Arrays.asList(args)));
+            ok=true;return result;
+        }finally{UsageTelemetry.operation(operation,ok,(System.nanoTime()-began)/1_000_000);}
     }
     public void open(String capability,String name) throws IOException {
         request("open",Map.of("capability",capability,"name",name));

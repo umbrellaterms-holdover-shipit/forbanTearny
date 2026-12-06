@@ -63,7 +63,7 @@ public final class PythonToy {
     public <T> void run(String message,Callable<T> action,Consumer<T> result){
         if(busy||disposed)return;busy=true;controls();status.setText(message);
         new SwingWorker<T,Void>(){
-            @Override protected T doInBackground() throws Exception{return action.call();}
+            @Override protected T doInBackground() throws Exception{return UsageTelemetry.job(frame,message,action);}
             @Override protected void done(){
                 busy=false;controls();if(disposed)return;
                 try{T value=get();status.setText("Ready");result.accept(value);}

@@ -1,0 +1,13 @@
+# Playground usage telemetry (schema 1)
+
+On by default at the user's request. One file per Java JVM (launcher and child instrument windows share a session), or per interactive Python shell. Files are created automatically in `telemetry/sessions/`, intentionally eligible for Git. Use normal IDEA commit and push on your existing branch. No copying files, switching branches, automatic Git operations, separate upload process or credentials. Close applications before committing for complete records. The repository is public: dates, usage patterns and Git author metadata can be public. For opt-out create an empty ignored `.telemetry-off` in the repository root or set `FORBANTEARNY_TELEMETRY=0` before launching.
+
+## Recorded data
+
+Session UUID, UTC date, elapsed relative time; instrument opens/closes; approximately ten-second incremental usage buckets (also flushed on close and shutdown); shown/focused/active milliseconds, fixed control categories, allowlisted button labels and named Python operations, success/failure counts and duration. Active time means focused with a keyboard/mouse interaction in the previous 30 seconds, not a measure of enjoyment. No keys, typed text, mouse coordinates, slider values, file names or paths, device names, corpus contents, microphone samples, request/response bodies, exception details or API keys. Unknown identifiers are reduced to generic labels. No persistent device or user ID. Dialogs excluded. Explicit button action counts and input counts are separate; some programmatic actions may be counted, automatic renders and initialization may appear as ordinary operations. Known periodic mic/mixer/corpus polling is classified separately. Native toys get UI engagement, not detailed algorithm outcomes; future toys should use shared Theme.frame and PythonToy or add explicit fixed-ID instrumentation. Unknown instruments are labeled unclassified until registered. CLI records recognized command IDs, not text or arguments.
+
+The file is incrementally appended by a background Java writer, capped at 2 MiB; abrupt termination may lose the last bucket or footer. I/O failure disables telemetry. Python CLI writes one bounded line per command. No data is transmitted by the app itself. A completed file can be read after your next ordinary commit/push.
+
+## Ingest
+
+Read `telemetry/sessions/*.jsonl` from the branch the user pushed. `python -m forbantearny.playground.telemetry` aggregates the local files into JSON (no CLI options). Deduplicates session IDs, distinguishes incomplete sessions and tolerates partial tail lines. Compare opens, actions, focused time, active time, repeated visits and failures; do not infer disinterest solely from lack of interaction or a missing log. No dependencies added.

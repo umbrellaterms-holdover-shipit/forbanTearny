@@ -601,3 +601,9 @@ Desktop.ini
 !/.idea/modules.xml
 !/.idea/misc.xml
 !/.run/*.run.xml
+
+# Optional local telemetry opt-out; session JSONL files intentionally tracked.
+/.telemetry-off
+!/telemetry/
+!/telemetry/sessions/
+!/telemetry/sessions/*.jsonl

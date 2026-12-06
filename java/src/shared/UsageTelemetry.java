@@ -1,0 +1,181 @@
+package shared;
+
+import javax.swing.*;
+import javax.swing.text.JTextComponent;
+import java.awt.*;
+import java.awt.event.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+// Only fixed identifiers and counts. No text, paths, control values or request payloads.
+public final class UsageTelemetry {
+    private static final Map<String,String> IDS=Map.ofEntries(
+        Map.entry("forbanTearny / Playground","launcher"),
+        Map.entry("File Byte Explorer","file-bytes"),
+        Map.entry("Resource Inspector","resources"),
+        Map.entry("FileChannel Playground","file-channel"),
+        Map.entry("Keflex Playground","keflex"),
+        Map.entry("Genetics Playground","genetics"),
+        Map.entry("Randomness Laboratory","randomness"),
+        Map.entry("File Creature / Pond","file-creature"),
+        Map.entry("WAV Inspector","wav-inspector"),
+        Map.entry("Audio Transform Lab","audio-transform"),
+        Map.entry("Audio Device Lab","audio-devices"),
+        Map.entry("Keflex Embedding Lab","keflex-embedding"),
+        Map.entry("Oscillator Playground","oscillator"),
+        Map.entry("Tone Mixer","tone-mixer"),
+        Map.entry("Spectrum & Pitch","spectrum-pitch"),
+        Map.entry("Wavelet Laboratory","wavelets"),
+        Map.entry("Centroid Trail","centroid"),
+        Map.entry("Sample Composition","composition"),
+        Map.entry("Corpus / Text Repository","corpus")
+    );
+    private static final Set<String> BUTTONS=Set.of("Open instrument","Open file","Open file...","Open file…","Sample","Samples","Refresh","Inspect","Connect","Choose Python...","Disconnect","Devices","Listen","Stop mic","Use mic clip","Capture to A","Capture to B","Match mic pitch","Mix mic + tones","Audition mic mix","Open WAV…","Save new WAV…","Apply from source","Restore","Scan devices","Record","Play ≤10 s","Analyze","Use sample","Clip A…","Clip B…","Crossfade","Audition result / 12%","Render next block","Rewind phase","Audition at 12%","Save WAV…","Add voice","Remove selected","Apply targets","Step","Reset offline phase","Start live / 60 s max","Apply volume","Stop","Audition 1 s","Parent A…","Parent B…","Soil / mask…","Breed","Flip bits","Save offspring…","Rewind original","Ingest","Draw randoms","Draw bits","Round trip","Inspect another root...","Add folder / file...","Stop scan","Rescan","Forget source","Search","Sample words","Compare","Run","Reset","Clear","Mutate","Cross","Release","Sibling","Clear pond","Start","Pause","Genome");
+    private static final Set<String> OPS=Set.of("audition","bits","breed","centroid","close","compare","corpus-passage","corpus-search","corpus-words","describe","devices","embeddings","forget","hello","histogram","info","ingest","instances","join","load","mic-analyze","mic-devices","mic-info","mic-mix","mic-mix-play","mic-preview","mic-start","mic-stop","mic-use","models","monitor","mutate","open","passage","paths","peek","play","preview","progress","put","random","record","remove","render","replace","reset","reset-phase","rewind","root","roundtrip","sample","save","scan","search","set-root","shutdown","spectrum","start","stats","step","stop","tokens","transform","wavelets","words");
+    private static final Map<Window,Stats> windows=new IdentityHashMap<>();
+    private static final ThreadLocal<Stats> context=new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> poll=ThreadLocal.withInitial(()->false);
+    private static final long start=System.nanoTime();
+    private static final ThreadPoolExecutor writer=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,
+        new ArrayBlockingQueue<>(128),r->{Thread t=new Thread(r,"usage-writer");t.setDaemon(true);return t;});
+    private static Path file;
+    private static volatile boolean enabled;
+    private static boolean initialized,finished;
+    private static int next,ticks;
+    private static long last,bytes;
+    private static javax.swing.Timer timer;
+    private static AWTEventListener listener;
+    private UsageTelemetry(){}
+    private static long elapsed(){return Math.max(0,(System.nanoTime()-start)/1_000_000);}
+    static String buttonId(String name){return name!=null&&BUTTONS.contains(name)?name:"other-button";}
+    static String operationId(String name){return name!=null&&OPS.contains(name)?name:"other-operation";}
+    static String instrumentId(String name){return name==null?"unclassified":IDS.getOrDefault(name,"unclassified");}
+    private static synchronized void init(){
+        if(initialized)return;initialized=true;
+        try{
+            Path root=PythonWorker.projectRoot();
+            if("0".equals(System.getenv("FORBANTEARNY_TELEMETRY"))||Files.exists(root.resolve(".telemetry-off")))return;
+            Path dir=root.resolve("telemetry/sessions");Files.createDirectories(dir);
+            String id=UUID.randomUUID().toString(),day=LocalDate.now(ZoneOffset.UTC).toString();
+            file=dir.resolve(day+"-java-"+id+".jsonl");Files.createFile(file);enabled=true;
+            emit(Map.of("event","session_start","schema",1,"session",id,"client","java","utc_day",day));
+            listener=UsageTelemetry::input;
+            Toolkit.getDefaultToolkit().addAWTEventListener(listener,AWTEvent.MOUSE_EVENT_MASK|AWTEvent.MOUSE_MOTION_EVENT_MASK|AWTEvent.MOUSE_WHEEL_EVENT_MASK|AWTEvent.KEY_EVENT_MASK);
+            last=System.nanoTime();
+            timer=new javax.swing.Timer(1000,e->tick());timer.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(UsageTelemetry::finish,"usage-close"));
+        }catch(Exception e){enabled=false;System.err.println("Usage telemetry unavailable.");}
+    }
+    private static void emit(Map<String,?> data){
+        if(!enabled)return;
+        String line=Json.write(data)+"\n";
+        try{writer.execute(()->{
+            if(!enabled)return;
+            try{
+                byte[] raw=line.getBytes(StandardCharsets.UTF_8);
+                if(bytes+raw.length>2*1024*1024){
+                    Files.writeString(file,"{\"event\":\"session_truncated\"}\n",StandardCharsets.UTF_8,StandardOpenOption.APPEND);
+                    enabled=false;return;
+                }
+                Files.write(file,raw,StandardOpenOption.APPEND);bytes+=raw.length;
+            }catch(IOException e){enabled=false;System.err.println("Usage telemetry write failed.");}
+        });}catch(RejectedExecutionException e){enabled=false;}
+    }
+    public static synchronized void register(JFrame frame){
+        init();if(!enabled||finished||windows.containsKey(frame))return;
+        Stats s=new Stats(++next,instrumentId(frame.getTitle()));windows.put(frame,s);
+        emit(Map.of("event","window_open","instrument",s.instrument,"window",s.id,"at_ms",elapsed()));
+        attach(frame.getContentPane(),s);
+        frame.addWindowListener(new WindowAdapter(){@Override public void windowClosed(WindowEvent e){closed(frame);}});
+        if(timer!=null&&!timer.isRunning()){last=System.nanoTime();timer.start();}
+    }
+    private static void attach(Component c,Stats s){
+        if(c instanceof AbstractButton b){
+            String key=buttonId(b.getText());
+            b.addActionListener(e->s.action(key));
+        }
+        if(c instanceof Container p)for(Component child:p.getComponents())attach(child,s);
+    }
+    private static synchronized Stats get(Window w){return windows.get(w);}
+    private static void input(AWTEvent event){
+        if(!(event.getSource() instanceof Component c))return;
+        Stats s=get(c instanceof Window w?w:SwingUtilities.getWindowAncestor(c));if(s==null)return;
+        String kind=null;
+        if(event instanceof MouseEvent m){
+            if(m.getID()==MouseEvent.MOUSE_PRESSED)kind="press";
+            else if(m.getID()==MouseEvent.MOUSE_DRAGGED)kind="drag";
+            else if(m.getID()==MouseEvent.MOUSE_WHEEL)kind="wheel";
+        }else if(event instanceof KeyEvent k&&k.getID()==KeyEvent.KEY_PRESSED)kind="key";
+        if(kind!=null)s.input(kind+":"+control(c));
+    }
+    private static String control(Component c){
+        for(Component p=c;p!=null&&!(p instanceof Window);p=p.getParent()){
+            if(p instanceof JSpinner)return "spinner";if(p instanceof JComboBox)return "choice";
+            if(p instanceof JSlider)return "slider";if(p instanceof JCheckBox||p instanceof JRadioButton)return "toggle";
+            if(p instanceof AbstractButton)return "button";if(p instanceof JTable)return "table";
+            if(p instanceof JList)return "list";if(p instanceof JTextComponent)return "text-control";
+            if(p instanceof JTabbedPane)return "tab";if(p instanceof JScrollBar)return "scroll";
+        }return "canvas";
+    }
+    private static synchronized void tick(){
+        long now=System.nanoTime(),ms=Math.max(0,Math.min(2000,(now-last)/1_000_000));last=now;
+        windows.forEach((w,s)->s.time(w.isShowing(),w.isFocused(),now,ms));
+        if(++ticks%10==0)windows.values().forEach(UsageTelemetry::flush);
+    }
+    private static void flush(Stats s){
+        Map<String,Object> r=s.drain();if(r!=null){r.put("event","window_interval");r.put("at_ms",elapsed());emit(r);}
+    }
+    private static synchronized void closed(Window w){
+        Stats s=windows.remove(w);if(s==null)return;s.closed=true;flush(s);
+        emit(Map.of("event","window_close","instrument",s.instrument,"window",s.id,"at_ms",elapsed()));
+        if(windows.isEmpty()&&timer!=null)timer.stop();
+    }
+    private static synchronized void finish(){
+        if(file==null||finished)return;finished=true;
+        windows.values().forEach(UsageTelemetry::flush);
+        emit(Map.of("event","session_end","at_ms",elapsed(),"open_windows",windows.size()));
+        writer.shutdown();
+        try{writer.awaitTermination(3,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+    }
+    public static <T> T job(JFrame frame,String label,Callable<T> task)throws Exception{
+        Stats s=get(frame);Stats prior=context.get();boolean priorPoll=poll.get();
+        context.set(s);poll.set(Set.of("Reading microphone...","Reading live meter...","Reading scan progress...").contains(label));
+        try{return task.call();}catch(Exception e){if(s!=null)s.error();throw e;}
+        finally{context.set(prior);poll.set(priorPoll);}
+    }
+    public static void operation(String name,boolean ok,long ms){
+        Stats s=context.get();if(s!=null)s.operation((poll.get()?"background:":"ordinary:")+operationId(name),ok,ms);
+    }
+    static final class Stats{
+        final int id;final String instrument;
+        long shown,focused,active,lastInput=-1,errors;
+        volatile boolean closed;
+        final Map<String,Long> inputs=new TreeMap<>(),actions=new TreeMap<>();
+        final Map<String,long[]> ops=new TreeMap<>();
+        Stats(int id,String instrument){this.id=id;this.instrument=instrument;}
+        synchronized void input(String key){if(!closed){lastInput=System.nanoTime();inputs.merge(key,1L,Long::sum);}}
+        synchronized void action(String key){if(!closed)actions.merge(key,1L,Long::sum);}
+        synchronized void error(){if(!closed)errors++;}
+        synchronized void time(boolean visible,boolean focus,long now,long ms){
+            if(visible)shown+=ms;
+            if(visible&&focus){focused+=ms;if(lastInput>=0&&now-lastInput<=30_000_000_000L)active+=ms;}
+        }
+        synchronized void operation(String name,boolean ok,long ms){
+            if(closed)return;long[] a=ops.computeIfAbsent(name,k->new long[3]);a[0]++;if(!ok)a[1]++;a[2]+=Math.max(0,ms);
+        }
+        synchronized Map<String,Object> drain(){
+            if(shown==0&&focused==0&&active==0&&errors==0&&inputs.isEmpty()&&actions.isEmpty()&&ops.isEmpty())return null;
+            Map<String,Object> r=new LinkedHashMap<>();
+            r.put("window",id);r.put("instrument",instrument);r.put("shown_ms",shown);r.put("focused_ms",focused);r.put("active_ms",active);
+            r.put("input_counts",new TreeMap<>(inputs));r.put("action_counts",new TreeMap<>(actions));r.put("job_errors",errors);
+            Map<String,Object> o=new TreeMap<>();
+            ops.forEach((k,v)->o.put(k,Map.of("calls",v[0],"failures",v[1],"duration_ms",v[2])));
+            r.put("operations",o);
+            shown=focused=active=errors=0;inputs.clear();actions.clear();ops.clear();return r;
+        }
+    }
+}

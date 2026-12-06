@@ -135,3 +135,7 @@ Priority order: playable real capabilities, then reuse discovered through actual
 ### Cross-cutting audio input requirement (2026-12-06)
 
 Every sound instrument must support microphone input using the shared opt-in capture lifecycle, alongside file/synthetic inputs where applicable. For analysis provide live rolling views and freeze; for synthesis provide meaningful microphone-derived control or mix input; for speech provide capture and streaming where supported. Device selection, explicit start/stop, bounded memory, cleanup on disconnect/close, no implicit mic-to-speaker monitoring, no downloads.
+
+### Cross-cutting telemetry requirement
+
+Every instrument uses shared session telemetry (Theme.frame plus PythonToy where applicable). Add stable non-user-data instrument IDs and named actions for new toys. Preserve the normal branch/commit workflow: session JSONL files are generated directly under telemetry/sessions/. Never log raw input, file names, paths, contents, audio, keys, secrets or exception messages. No automated Git branch switching or uploads.

@@ -70,6 +70,7 @@ public final class Theme {
         Component bottom=layout.getLayoutComponent(BorderLayout.SOUTH);
         if(bottom instanceof JLabel label){label.setForeground(MUTED);label.setBorder(BorderFactory.createEmptyBorder(10,2,0,2));}
         polish(root);
+        UsageTelemetry.register(f);
     }
     private static void polish(Component c){
         if(c instanceof JTable t){t.setRowHeight(29);t.setShowVerticalLines(false);t.setIntercellSpacing(new Dimension(0,1));}

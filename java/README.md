@@ -72,3 +72,7 @@ All dedicated sound instruments now have a common MIC panel. Connect, choose Dev
 ## File Creature: continuous world and actions
 
 File Creature: fixed 1000 × 1000 m periodic world (flat torus, not true spherical geometry), camera pan via middle/Shift-drag and wheel zoom; wrapped motion, rendering, hit testing, impulses and crossing midpoint. Direct left-drag holds a creature until release. Right-click places food; selected Eat seeks nearest food, contact consumes and briefly nourishes the creature. Make sound produces a visible call, excites nearby creatures and explicitly auditions PCM; audio device availability varies. Add random file selects an eligible direct child of a user-selected folder using reservoir sampling, remembers folder for this session, and samples a real genome region up to 256 MiB. No recursive or whole-drive scanning. Added regression source for wrap, hold/drag, actions and random selection; compilation/UI/audio not yet verified.
+
+## Usage telemetry
+
+All existing instruments using Theme.frame write per-session usage logs automatically to repository-root telemetry/sessions/. Launcher children share a file, standalone JVMs have separate files. Commit/push normally (no separate branch or manual file copying). Public repo; logs contain coarse usage, not file/text/audio content. See docs/PLAYGROUND-TELEMETRY.md. Opt out with .telemetry-off in the root before launch.

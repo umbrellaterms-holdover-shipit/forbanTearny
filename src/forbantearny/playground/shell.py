@@ -179,20 +179,38 @@ def enable_completion(session):
 
 
 def main():
+    from time import monotonic
+    from .telemetry import Session
     session = make_session()
+    telemetry = Session()
     if sys.stdin.isatty():
         enable_completion(session)
     print("forbanTearny Playground | help, capabilities, exit")
-    while session["running"]:
-        try:
-            line = input(f"{session['current'] or 'forban'} > ")
-            result = execute(session, line)
-            if result is not None:
-                print(result if isinstance(result, str) else json.dumps(result, indent=2, ensure_ascii=False))
-        except EOFError:
-            execute(session, "exit")
-            print()
-        except KeyboardInterrupt:
-            print("\nInterrupted; session remains open.")
-        except Exception as error:
-            print(f"Error: {error}")
+    try:
+        while session["running"]:
+            try:
+                line = input(f"{session['current'] or 'forban'} > ")
+                cap = current_capability(session)
+                began = monotonic()
+                op = None
+                ok = False
+                try:
+                    words = split_command(line)
+                    op = words[0] if words else None
+                    result = execute(session, line)
+                    ok = True
+                    if result is not None:
+                        print(result if isinstance(result, str) else json.dumps(result, indent=2, ensure_ascii=False))
+                finally:
+                    if op is not None:
+                        selected = current_capability(session) if ok and op in ("use","switch") else cap
+                        telemetry.command(selected,op,ok,round((monotonic()-began)*1000))
+            except EOFError:
+                execute(session, "exit")
+                print()
+            except KeyboardInterrupt:
+                print("\nInterrupted; session remains open.")
+            except Exception as error:
+                print(f"Error: {error}")
+    finally:
+        telemetry.close()
