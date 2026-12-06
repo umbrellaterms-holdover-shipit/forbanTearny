@@ -17,11 +17,12 @@ public final class Playground {
             grid.add(tile("04 / RANDOMNESS","Keflex Playground","Turn file material into a living bitstream.",KeflexPlayground::show));
             grid.add(tile("05 / INHERITANCE","Genetics Playground","Breed files and inspect the offspring.",GeneticsPlayground::show));
             grid.add(tile("06 / DISTRIBUTIONS","Randomness Laboratory","Compare distributions and temporal patterns.",RandomnessLaboratory::show));
+            grid.add(tile("07 / MORPHOGENESIS","File Creature","Grow, poke and mutate a file-derived organism.",FileCreaturePlayground::show));
             content.add(grid,BorderLayout.CENTER);
-            content.add(Theme.caption("6 instruments  /  Local-first  /  Independent applications"),BorderLayout.SOUTH);
+            content.add(Theme.caption("7 instruments  /  Local-first  /  Independent applications"),BorderLayout.SOUTH);
             frame.setContentPane(content);
             Theme.frame(frame,"forbanTearny","A cabinet of computational curiosities.");
-            frame.setSize(800,530);frame.setMinimumSize(new Dimension(610,440));frame.setLocationByPlatform(true);frame.setVisible(true);
+            frame.setSize(800,660);frame.setMinimumSize(new Dimension(610,440));frame.setLocationByPlatform(true);frame.setVisible(true);
         });
     }
     static JPanel tile(String category,String title,String detail,Runnable launch){
