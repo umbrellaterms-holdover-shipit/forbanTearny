@@ -20,3 +20,7 @@ For changes outside Playground, follow the relevant project documentation, inclu
 ## Experience-led development
 
 Follow the three workstreams and decision rules in [PLAYGROUND-PLAN.md](docs/PLAYGROUND-PLAN.md#experience-led-development-revision-after-build-10). Before choosing work, read new committed telemetry, available verified feedback, user instructions and outstanding defects. Prioritize explicit user requests and shared blockers while preserving exploration of neglected capabilities. Distinguish observations from hypotheses; never interpret missing telemetry as disinterest or optimize for time spent. For significant changes record evidence/rationale, revision, verification and intended follow-up in the progress or linked decision ledger. Reuse the user's existing feedback collection system once its source is verified; do not invent a second one or require the user to evaluate every toy. Keep existing normal Git workflow. No artificial engagement mechanics or fabricated sessions.
+
+## Worker-ant jobs
+
+Use the committed [job board](jobs/board.json) and [worker-ant plan](docs/WORKER-ANTS.md) for delegated work. A job is an objective with explicit acceptance, scope and dependencies. Mechanical operations need no LLM; use the existing bounded inference and mutation contracts for future model jobs. Never let an ant push main or enlarge its authority; integration and review remain separate. Respect all existing telemetry and privacy requirements.

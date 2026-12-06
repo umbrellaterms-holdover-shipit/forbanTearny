@@ -607,3 +607,6 @@ Desktop.ini
 !/telemetry/
 !/telemetry/sessions/
 !/telemetry/sessions/*.jsonl
+
+# Worker ant local receipts and diagnostic data
+/.worker-ants/

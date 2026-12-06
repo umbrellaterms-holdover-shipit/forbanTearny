@@ -190,3 +190,7 @@ Every sound instrument must support microphone input using the shared opt-in cap
 ### Cross-cutting telemetry requirement
 
 The mandatory telemetry acceptance checklist above applies to every build and parallel workstream. It is a completion gate, not optional polish.
+
+### Worker-ant execution
+
+The experience-led workstreams now have a committed job board at jobs/board.json. See [WORKER-ANTS.md](WORKER-ANTS.md) for the phased implementation, existing source machinery, model tiers, mechanical tools, and review boundary. Planner sets jobs, ants execute bounded work, integrator verifies candidate changes. Preserve the numbered capability roadmap. Initial mechanical workers are local-only; paid/model code execution is not yet implemented.

@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "jobs": [
+    {
+      "id": "audit-idea",
+      "lane": "stabilization",
+      "kind": "idea-audit",
+      "objective": "Inventory standalone IDEA run configurations and check source entry points",
+      "acceptance": [
+        "Report application configs and missing source/main declarations; no changes"
+      ],
+      "depends_on": [],
+      "scope": [
+        ".run",
+        "java/src",
+        "java/tests"
+      ]
+    },
+    {
+      "id": "audit-telemetry",
+      "lane": "stabilization",
+      "kind": "telemetry-audit",
+      "objective": "Summarize committed usage sessions without exposing content",
+      "acceptance": [
+        "Report session and incomplete/malformed counts, per-instrument usage; empty data is unknown"
+      ],
+      "depends_on": [],
+      "scope": [
+        "telemetry/sessions"
+      ]
+    },
+    {
+      "id": "audit-java",
+      "lane": "stabilization",
+      "kind": "java-compile",
+      "objective": "Compile Java production and test sources with the installed JDK",
+      "acceptance": [
+        "Use --release 17 and -proc:none in temporary output; report pass/fail or unavailable; do not execute tests"
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src",
+        "java/tests"
+      ]
+    },
+    {
+      "id": "revision-attribution",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Add clean/dirty/unknown and commit attribution to telemetry headers",
+      "acceptance": [
+        "Keep schema-1 compatibility; do not record paths/diffs; no expensive Git on EDT; verify privacy and old sessions"
+      ],
+      "depends_on": [
+        "audit-telemetry"
+      ],
+      "scope": [
+        "java/src/shared/UsageTelemetry.java",
+        "src/forbantearny/playground/telemetry.py",
+        "java/tests/UsageTelemetryTest.java",
+        "tests/test_playground_telemetry.py",
+        "docs/PLAYGROUND-TELEMETRY.md"
+      ]
+    },
+    {
+      "id": "feedback-discovery",
+      "lane": "cultivation",
+      "kind": "research",
+      "objective": "Locate and verify existing feedback system before integration",
+      "acceptance": [
+        "Identify exact source/ref/schema or mark unavailable; no invented feedback store and no private text in public repo"
+      ],
+      "depends_on": [],
+      "scope": [
+        "docs",
+        "src",
+        "java/src"
+      ]
+    },
+    {
+      "id": "speech-local",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Implement Build 11 local speech instruments using existing speech adapters",
+      "acceptance": [
+        "Independent IDEA launches; microphone capture/streaming as applicable; model presence checks; no downloads; required telemetry; tests"
+      ],
+      "depends_on": [
+        "audit-java"
+      ],
+      "scope": [
+        "src/forbantearny/speech",
+        "src/forbantearny/playground",
+        "java/src/toys",
+        "java/src/shared",
+        "java/src/Playground.java",
+        ".run",
+        "tests",
+        "java/tests",
+        "docs"
+      ]
+    },
+    {
+      "id": "telemetry-review",
+      "lane": "cultivation",
+      "kind": "research",
+      "objective": "Review real usage evidence and propose one testable improvement",
+      "acceptance": [
+        "Separate observation and hypothesis; no ranking without sessions; no user labor or engagement optimization"
+      ],
+      "depends_on": [
+        "audit-telemetry"
+      ],
+      "scope": [
+        "telemetry/sessions",
+        "docs"
+      ]
+    }
+  ]
+}
