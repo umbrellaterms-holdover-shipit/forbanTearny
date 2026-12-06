@@ -95,3 +95,7 @@ File Creature: fixed 1000 × 1000 m periodic world (flat torus, not true spheric
 ## Cross-cutting — usage telemetry
 
 Implemented per-session Java and CLI JSONL files directly in telemetry/sessions/ (normal branch and normal commit/push). No separate upload branch, file copying, or automatic Git operations. Shared Theme frame registration records existing instruments, user interaction categories, approximate active/focused/shown time, allowlisted button counts, and worker operation outcomes; known polling separated. Local-only until the user's next commit/push. No content payloads, paths, raw keys, audio or secrets. Opt-out flag and bounded file size. Offline summary module and tests authored. Compilation/runtime/Windows not verified in this operation. Build 11 pending.
+
+## File Creature visual pass
+
+File Creature visual pass: local pond-specific typography and grouped command dock, cached periodic water texture, subtle plankton and caustics, organic tapered translucent tissue, pearl-like radial organ shading, soft halos, distinct gold food and violet calls, screen-space selected-creature card, minimap with wrapped viewport and compact controls. View culling reduces repeated offscreen creature drawing. No external art or dependencies, no simulation or generation rule changes. Visual and frame-rate behavior on Windows remains unverified.

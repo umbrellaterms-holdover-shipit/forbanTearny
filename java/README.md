@@ -76,3 +76,7 @@ File Creature: fixed 1000 × 1000 m periodic world (flat torus, not true spheric
 ## Usage telemetry
 
 All existing instruments using Theme.frame write per-session usage logs automatically to repository-root telemetry/sessions/. Launcher children share a file, standalone JVMs have separate files. Commit/push normally (no separate branch or manual file copying). Public repo; logs contain coarse usage, not file/text/audio content. See docs/PLAYGROUND-TELEMETRY.md. Opt out with .telemetry-off in the root before launch.
+
+## File Creature visual pass
+
+File Creature visual pass: local pond-specific typography and grouped command dock, cached periodic water texture, subtle plankton and caustics, organic tapered translucent tissue, pearl-like radial organ shading, soft halos, distinct gold food and violet calls, screen-space selected-creature card, minimap with wrapped viewport and compact controls. View culling reduces repeated offscreen creature drawing. No external art or dependencies, no simulation or generation rule changes. Visual and frame-rate behavior on Windows remains unverified.
