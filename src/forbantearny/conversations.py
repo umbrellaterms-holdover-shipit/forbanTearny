@@ -415,3 +415,65 @@ def conversations_to_workbook(conversations: Iterable[Conversation], output_path
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     write_workbook(out, ((c.title or 'Conversation', rows(c)) for c in conversations))
+
+
+def iter_export_messages(obj):
+    """Normalize one native ChatGPT or Claude conversation's visible text.
+
+    Yield (conversation ID, title, message ID, role, text). ChatGPT includes
+    visible messages from all branches; Claude uses its chat_messages list.
+    Never index system/tool records, hidden nodes, attachments or thinking blocks.
+    """
+    if not isinstance(obj, dict):
+        raise ValueError("Expected a conversation object")
+    if isinstance(obj.get("mapping"), dict):
+        cid = str(obj.get("conversation_id") or obj.get("id") or "conversation")
+        title = str(obj.get("title") or "Untitled")
+        for node_id, node in obj["mapping"].items():
+            if not isinstance(node, dict):
+                continue
+            msg = node.get("message")
+            if not isinstance(msg, dict):
+                continue
+            role = (msg.get("author") or {}).get("role")
+            metadata = msg.get("metadata") or {}
+            if role not in ("user", "assistant") or metadata.get("is_visually_hidden_from_conversation"):
+                continue
+            if msg.get("recipient") not in (None, "all"):
+                continue
+            content = msg.get("content")
+            if isinstance(content, dict):
+                if content.get("content_type", "text") not in ("text", "multimodal_text"):
+                    continue
+                if isinstance(content.get("parts"), list):
+                    content = {"parts": [p if isinstance(p, str) else p["text"]
+                                         for p in content["parts"]
+                                         if isinstance(p, str) or
+                                         (isinstance(p, dict) and p.get("type", "text") == "text"
+                                          and isinstance(p.get("text"), str))]}
+            text, _ = _extract_text(content)
+            if text.strip():
+                yield cid, title, str(msg.get("id") or node_id), role, text
+    elif isinstance(obj.get("chat_messages"), list):
+        cid = str(obj.get("uuid") or obj.get("id") or "conversation")
+        title = str(obj.get("name") or obj.get("title") or "Untitled")
+        for i, msg in enumerate(obj["chat_messages"]):
+            if not isinstance(msg, dict):
+                continue
+            role = {"human": "user", "user": "user", "assistant": "assistant"}.get(msg.get("sender"))
+            if role is None:
+                continue
+            content = msg.get("content")
+            if isinstance(content, list):
+                blocks = [b["text"] for b in content if isinstance(b, dict)
+                          and b.get("type") == "text" and isinstance(b.get("text"), str)]
+                text = "\n".join(blocks) if blocks else ""
+                # Some exports have a legacy text field and an empty content list.
+                if not content and isinstance(msg.get("text"), str):
+                    text = msg["text"]
+            else:
+                text, _ = _extract_text(msg.get("text") or content)
+            if text.strip():
+                yield cid, title, str(msg.get("uuid") or msg.get("id") or i), role, text
+    else:
+        raise ValueError("Unrecognized ChatGPT/Claude conversation record")
