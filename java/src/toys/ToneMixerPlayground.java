@@ -54,6 +54,19 @@ public final class ToneMixerPlayground {
         table.putClientProperty("terminateEditOnFocusLost",Boolean.TRUE);
         voices.addRow(new Object[]{"a",220,.25,.25});voices.addRow(new Object[]{"b",330,.75,.20});
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
+        shared.MicrophonePanel mic=new shared.MicrophonePanel(toy);
+        ToneScope micScope=new ToneScope();JLabel micTitle=Theme.caption("Microphone reference / frozen mix");
+        JSlider micGain=new JSlider(0,100,25);micGain.setPreferredSize(new Dimension(100,24));
+        mic.captureBar().add(new JLabel("Mic gain"));mic.captureBar().add(micGain);
+        mic.liveView(()->new Object[]{"mic-preview",mic.seconds()},v->{micScope.data(v.get("audio"));micTitle.setText("Live microphone reference");});
+        mic.button("Mix mic + tones",()->{
+            if(!toy.ready())return;
+            try{List<Object> rows=targets();double sec=mic.seconds(),g=micGain.getValue()/100.0;
+                toy.use("Mixing captured mic with tones...",()->{var p=toy.worker();p.call("toy","replace",rows);return p.call("toy","mic-mix",sec,g);},v->{mic.pauseView();micScope.data(((Map<?,?>)v).get("audio"));micTitle.setText("Frozen microphone + oscillator mix");});
+            }catch(RuntimeException ex){toy.status.setText("Invalid voice: "+ex.getMessage());}
+        });
+        mic.button("Audition mic mix",()->toy.use("Auditioning frozen mix...",()->toy.worker().call("toy","mic-mix-play","default",.12),v->toy.status.setText("Audition complete.")));
+        top.add(mic);
         JPanel edits=Theme.row();edits.add(Theme.action("Add voice",()->{if(voices.getRowCount()<12)voices.addRow(new Object[]{"voice"+next++,440,.5,.15});}));
         edits.add(Theme.action("Remove selected",()->{int i=table.getSelectedRow();if(i>=0)voices.removeRow(i);}));
         edits.add(Theme.action("Apply targets",()->send("info")));
@@ -69,13 +82,14 @@ public final class ToneMixerPlayground {
         controls.add(Theme.action("Stop",()->toy.use("Stopping live audio...",()->toy.worker().call("toy","stop"),v->display((Map<?,?>)v))));
         controls.add(Theme.action("Audition 1 s",()->send("preview",1,"default",volume.getValue()/100.0)));
         top.add(controls);
-        JPanel card=Theme.card();card.add(meters,BorderLayout.NORTH);card.add(scope,BorderLayout.CENTER);
+        JPanel card=Theme.card();card.add(meters,BorderLayout.NORTH);JPanel scopes=new JPanel(new GridLayout(2,1,6,6));scopes.add(scope);
+        JPanel ref=new JPanel(new BorderLayout());ref.add(micTitle,BorderLayout.NORTH);ref.add(micScope,BorderLayout.CENTER);scopes.add(ref);card.add(scopes,BorderLayout.CENTER);
         JSplitPane split=new JSplitPane(JSplitPane.VERTICAL_SPLIT,new JScrollPane(table),card);split.setResizeWeight(.38);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(split,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
         toy.onConnected(()->send("step",duration.getValue()));
         toy.frame.addWindowListener(new WindowAdapter(){@Override public void windowClosed(WindowEvent e){poll.stop();}});
         poll.start();
         Theme.frame(toy.frame,"Tone mixer / layers","Independent oscillators with phase continuity, amplitude ramps and stereo panning.");
-        toy.frame.setSize(1120,670);toy.frame.setMinimumSize(new Dimension(920,520));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1120,850);toy.frame.setMinimumSize(new Dimension(920,520));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
     }
 }

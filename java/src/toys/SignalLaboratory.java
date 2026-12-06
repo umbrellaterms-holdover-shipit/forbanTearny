@@ -62,6 +62,14 @@ final class SignalLaboratory {
     private void add(JPanel p,String name,JComponent field){p.add(new JLabel(name));p.add(field);}
     private void build(){
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
+        shared.MicrophonePanel mic=new shared.MicrophonePanel(toy);
+        mic.liveView(()->{
+            Object[] a=args();
+            Object[] q=new Object[a.length+1];q[0]="mic-analyze";q[1]=op();
+            System.arraycopy(a,1,q,2,a.length-1);return q;
+        },v->{if(v.get("view") instanceof Map<?,?> m)display(m);});
+        mic.button("Use mic clip",()->mic.capture("a",v->{start.setValue(0.0);analyze(null);}));
+        top.add(mic);
         JPanel source=Theme.row();source.add(sample);source.add(Theme.action("Use sample",()->analyze("sample",sample.getSelectedItem())));
         source.add(Theme.action("Open WAV…",()->{if(!toy.ready())return;JFileChooser c=new JFileChooser();if(c.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION)analyze("load",c.getSelectedFile().getAbsolutePath());}));
         add(source,"Channel",channel);add(source,"Start s",start);add(source,"Frames",frames);top.add(source);
@@ -74,7 +82,7 @@ final class SignalLaboratory {
         toy.onConnected(()->analyze(null));
         Theme.frame(toy.frame,switch(mode){case SPECTRUM->"Spectrum / pitch";case WAVELETS->"Wavelet / time and frequency";case CENTROID->"Sidewinder / angular moment";},
             switch(mode){case SPECTRUM->"Hann FFT and normalized autocorrelation, not the same measurement.";case WAVELETS->"Explore a Morlet scalogram. Brightness is relative to this capture.";case CENTROID->"Wrap sound around a circle and follow its center of mass.";});
-        toy.frame.setSize(1100,680);toy.frame.setMinimumSize(new Dimension(870,490));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1100,780);toy.frame.setMinimumSize(new Dimension(870,490));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
     }
     private final class Plot extends JPanel{
         Map<?,?> data=Map.of();

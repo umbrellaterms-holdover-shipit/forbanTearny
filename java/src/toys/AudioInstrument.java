@@ -91,6 +91,11 @@ final class AudioInstrument {
     }
     private void build(){
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
+        shared.MicrophonePanel mic=new shared.MicrophonePanel(toy);
+        mic.liveView(()->new Object[]{"mic-analyze","audio",mode==Mode.TRANSFORM?gain.getValue()/100.0:1.0,mode==Mode.TRANSFORM&&mono.isSelected()?"mono":"keep",mode==Mode.TRANSFORM?rates.getSelectedItem():"original",mic.seconds()},
+            v->{if(v.get("view") instanceof Map<?,?> m)display(m);});
+        mic.button("Use mic clip",()->mic.capture("a",v->{start.setValue(0.0);display((Map<?,?>)v);}));
+        top.add(mic);
         JPanel files=Theme.row();files.add(Theme.action("Sample",()->action("sample")));
         files.add(Theme.action("Open WAV…",this::open));files.add(Theme.action("Save new WAV…",this::save));
         files.add(new JLabel("Start (s)"));files.add(start);files.add(new JLabel("Window (s)"));files.add(span);
@@ -128,7 +133,7 @@ final class AudioInstrument {
         toy.onConnected(this::inspect);
         Theme.frame(toy.frame,switch(mode){case WAV->"Audio / WAV inspector";case TRANSFORM->"Audio / transform lab";case DEVICES->"Audio / device lab";},
             switch(mode){case WAV->"Inspect PCM16 samples, channel levels and waveforms.";case TRANSFORM->"Change gain, channels and sample rate without changing the original.";case DEVICES->"Choose real devices, record a bounded clip, and monitor it.";});
-        toy.frame.setSize(1120,690);toy.frame.setMinimumSize(new Dimension(850,550));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1120,790);toy.frame.setMinimumSize(new Dimension(850,550));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
     }
     private static final class WavePanel extends JPanel{
         private final String title;private Map<?,?> data=Map.of();

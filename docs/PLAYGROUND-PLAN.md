@@ -131,3 +131,7 @@ The milestone table is a roadmap, not an exhaustive enumeration of individual to
 One milestone at a time by default; use flat milestone numbers. Every completed build commits working source, focused tests, updated capability catalogue and progress ledger with exact checks performed, results, blockers, remaining manual checks and next milestone. Preserve existing archive/changelog rules; a documentation-only plan commit is not a numbered archive release. Do not invent version numbers, successful runs or integration results. No dependencies downloaded in CI or local scripts without explicit approval; use already available runtime or report the limitation.
 
 Priority order: playable real capabilities, then reuse discovered through actual consumers, then polish. The point is to make the next project cheaper and the present experiment more interesting.
+
+### Cross-cutting audio input requirement (2026-12-06)
+
+Every sound instrument must support microphone input using the shared opt-in capture lifecycle, alongside file/synthetic inputs where applicable. For analysis provide live rolling views and freeze; for synthesis provide meaningful microphone-derived control or mix input; for speech provide capture and streaming where supported. Device selection, explicit start/stop, bounded memory, cleanup on disconnect/close, no implicit mic-to-speaker monitoring, no downloads.

@@ -148,7 +148,7 @@ def completions(session, line):
         candidates = set(GLOBAL)
         capability = current_capability(session)
         if capability:
-            candidates.update(CAPABILITIES[capability]["operations"])
+            candidates.update(describe(capability)[capability]["operations"])
         prefix = parts[0] if parts else ""
     elif parts[0] in ("use", "help") and len(parts) <= 2:
         candidates = CAPABILITIES

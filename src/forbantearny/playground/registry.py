@@ -231,11 +231,40 @@ CAPABILITIES = {
 }
 
 
+from . import mic_adapter as mic
+
+
+MIC_OPERATIONS = {
+    "mic-devices": operation(mic.devices, (), "List local input devices"),
+    "mic-start": operation(mic.start, ("device?", "rate?", "channels?"), "Start explicit rolling input", "hardware-input"),
+    "mic-stop": operation(mic.stop, (), "Stop input, retain last clip", "hardware-input"),
+    "mic-info": operation(mic.info, (), "Inspect input state"),
+    "mic-preview": operation(mic.preview, ("seconds?",), "Inspect recent waveform and pitch"),
+}
+MIC_USE = operation(mic.use, ("seconds?", "role?"), "Freeze captured audio as source", "session")
+MIC_ANALYZE = operation(mic.analyze, ("kind",), "Analyze live input with instrument-specific parameters")
+MIC_MIX = operation(mic.mix, ("seconds?", "mic_gain?"), "Mix captured mic with tone targets", "session")
+MIC_MIX_PLAY = operation(mic.mix_play, ("device?", "volume?"), "Audition frozen mic mix", "hardware-output")
+
+
+def operations_for(capability):
+    operations = dict(CAPABILITIES[capability]["operations"])
+    if capability in mic.GROUPS:
+        operations.update(MIC_OPERATIONS)
+        if capability in ("audio","signal","composition"):
+            operations["mic-use"] = MIC_USE
+        if capability in ("audio","signal"):
+            operations["mic-analyze"] = MIC_ANALYZE
+        if capability == "tone-mixer":
+            operations.update({"mic-mix":MIC_MIX,"mic-mix-play":MIC_MIX_PLAY})
+    return operations
+
+
 def describe(capability=None):
     names = CAPABILITIES if capability is None else {capability: CAPABILITIES[capability]}
     return {name: {"description": spec["description"], "requires": spec["requires"],
                    "operations": {op: {k: v for k, v in meta.items() if k != "fn"}
-                                  for op, meta in spec["operations"].items()}}
+                                  for op, meta in operations_for(name).items()}}
             for name, spec in names.items()}
 
 
@@ -253,6 +282,9 @@ def new_instance(session, capability, name):
 
 
 def cleanup_instance(instance):
+    if "microphone" in instance:
+        instance["microphone"].stop()
+        del instance["microphone"]
     cleanup = CAPABILITIES[instance["capability"]].get("cleanup")
     if cleanup:
         cleanup(instance["state"])
@@ -278,11 +310,15 @@ def invoke(session, name, op, args):
     if name not in session:
         raise ValueError(f"Unknown instance: {name}")
     instance = session[name]
-    operations = CAPABILITIES[instance["capability"]]["operations"]
+    operations = operations_for(instance["capability"])
     if op not in operations:
         raise ValueError(f"Unknown operation: {op}")
     meta = operations[op]
+    if op == "mic-analyze":
+        if not args or len(args) > 8:
+            raise ValueError("Expected analysis kind and parameters")
+        return meta["fn"](instance,*args)
     required = sum(not p.endswith("?") for p in meta["params"])
     if not required <= len(args) <= len(meta["params"]):
         raise ValueError("Usage: " + " ".join((op, *meta["params"])))
-    return meta["fn"](instance["state"], *args)
+    return meta["fn"](instance if op.startswith("mic-") else instance["state"], *args)

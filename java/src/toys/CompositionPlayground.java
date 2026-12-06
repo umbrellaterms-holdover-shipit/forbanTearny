@@ -21,6 +21,10 @@ public final class CompositionPlayground {
     private void load(String role){if(!toy.ready())return;JFileChooser c=new JFileChooser();if(c.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION)call("load",role,c.getSelectedFile().getAbsolutePath());}
     private void build(){
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
+        shared.MicrophonePanel mic=new shared.MicrophonePanel(toy);
+        java.util.function.Consumer<Object> captured=v->{Map<?,?> m=(Map<?,?>)v;tracks.data=m;tracks.repaint();readout.setText("Microphone clip captured; crossfade when ready.");};
+        mic.button("Capture to A",()->mic.capture("a",captured));mic.button("Capture to B",()->mic.capture("b",captured));
+        top.add(mic);
         JPanel row=Theme.row();row.add(Theme.action("Clip A…",()->load("a")));row.add(Theme.action("Clip B…",()->load("b")));row.add(Theme.action("Samples",()->call("sample")));row.add(new JLabel("Overlap ms"));row.add(overlap);row.add(mode);
         row.add(Theme.action("Crossfade",()->call("join",overlap.getValue(),mode.getSelectedItem())));top.add(row);
         JPanel actions=Theme.row();actions.add(Theme.action("Audition result / 12%",()->toy.use("Playing result...",()->toy.worker().call("toy","audition"),v->toy.status.setText("Preview complete."))));
@@ -28,7 +32,7 @@ public final class CompositionPlayground {
         JPanel card=Theme.card();card.add(readout,BorderLayout.NORTH);card.add(tracks,BorderLayout.CENTER);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(card,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
         toy.onConnected(()->call("info"));Theme.frame(toy.frame,"Composition / crossfade","Join two clips with the original equal-power crossfade. Strict keeps channel/rate; mono converts both to A's rate.");
-        toy.frame.setSize(1040,650);toy.frame.setMinimumSize(new Dimension(800,490));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1040,750);toy.frame.setMinimumSize(new Dimension(800,490));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
     }
     private static final class Tracks extends JPanel{
         Map<?,?> data=Map.of();

@@ -34,6 +34,17 @@ public final class OscillatorPlayground {
     private void build(){
         debounce.setRepeats(false);
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
+        shared.MicrophonePanel mic=new shared.MicrophonePanel(toy);
+        ToneScope reference=new ToneScope();
+        JLabel detected=Theme.caption("Microphone pitch reference");
+        final double[] pitch={Double.NaN};
+        mic.liveView(()->new Object[]{"mic-preview",mic.seconds()},v->{
+            reference.data(v.get("audio"));Object hz=v.get("pitch_hz");
+            pitch[0]=hz instanceof Number n?n.doubleValue():Double.NaN;
+            detected.setText("Mic pitch: "+(Double.isFinite(pitch[0])?String.format(java.util.Locale.ROOT,"%.2f Hz",pitch[0]):"unresolved"));
+        });
+        mic.button("Match mic pitch",()->{if(Double.isFinite(pitch[0])){left.setValue(pitch[0]);right.setValue(pitch[0]);render();}else toy.status.setText("No resolved microphone pitch yet.");});
+        top.add(mic);
         JPanel controls=Theme.row();controls.add(new JLabel("Left Hz"));controls.add(left);controls.add(new JLabel("Right Hz"));controls.add(right);
         controls.add(new JLabel("Seconds"));controls.add(seconds);controls.add(loop);top.add(controls);
         JPanel mix=Theme.row();pan.setPreferredSize(new Dimension(145,26));amp.setPreferredSize(new Dimension(130,26));
@@ -55,9 +66,11 @@ public final class OscillatorPlayground {
                 toy.use("Saving...",()->toy.worker().call("toy","save",path),v->toy.status.setText("Saved "+((Map<?,?>)v).get("saved")));
             }
         }));top.add(actions);
-        JPanel card=Theme.card();card.add(readout,BorderLayout.NORTH);card.add(scope,BorderLayout.CENTER);
+        JPanel card=Theme.card();card.add(readout,BorderLayout.NORTH);JPanel scopes=new JPanel(new GridLayout(2,1,6,6));scopes.add(scope);
+        JPanel ref=new JPanel(new BorderLayout());ref.add(detected,BorderLayout.NORTH);ref.add(reference,BorderLayout.CENTER);scopes.add(ref);
+        card.add(scopes,BorderLayout.CENTER);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(card,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
         toy.onConnected(this::render);Theme.frame(toy.frame,"Oscillator / stereo","Two frequencies, one stereo field. Inspect phase, pan and seamless loops.");
-        toy.frame.setSize(1000,560);toy.frame.setMinimumSize(new Dimension(810,450));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1000,760);toy.frame.setMinimumSize(new Dimension(810,450));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
     }
 }
