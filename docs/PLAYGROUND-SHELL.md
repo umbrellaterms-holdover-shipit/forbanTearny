@@ -1,0 +1,35 @@
+# Interactive Playground shell (Build 3)
+
+From the existing forbanTearny checkout, select the existing Python virtual environment in IDEA, and run module `forbantearny.playground` with the repository root as working directory. Or use that already activated environment:
+
+```powershell
+python -m forbantearny.playground
+```
+
+If the package is not already installed, use `$env:PYTHONPATH = "src"` from the repository root instead of reinstalling dependencies. No argparse, new environment, download or network call.
+
+```
+forban > capabilities
+forban > use bytes sample
+sample > info
+sample > peek 0 64
+sample > histogram 0 128
+sample > use bytes other
+other > load "C:\My Folder\poem.txt"
+other > switch sample
+sample > instances
+sample > reset
+sample > back
+forban > use config
+config > paths
+config > models
+config > use language
+language > tokens "The river flows."
+language > exit
+```
+
+Quotes preserve spaces; backslashes stay literal. Double a matching quote inside a quoted value to include it. `help` is contextual; `help bytes` works from the root. `use` creates or switches, `switch` selects, `back` keeps state, `close` discards it. Up to 32 instances; byte files are capped at 16 MiB each. For real-world large files close unused instances. All state is memory-only. No commands execute files or reveal API keys. Model checks only inspect availability. Tab completion is available where stdlib readline exists (typically not standard Windows Python); no new dependency is required. No history file. Ctrl+C is cooperative, not a guarantee of interruption for future native calls.
+
+The registry has callable operations, parameter/effect metadata, and instance lifecycle independent of terminal parsing. Build 4 can use this directly for JSON requests, without scraping stdout. This build intentionally exposes only three capability groups, not the entire catalogue. Java worker and richer shell controls follow.
+
+Tests: with existing environment and package available, `python -m unittest discover -s tests -p test_playground_shell.py`. For Windows manually try the example, a path with spaces/backslashes, Ctrl+C and EOF. No actual model/device usage is required.

@@ -127,3 +127,5 @@ Build 1 baseline, 2026-12-06. 102 stable initial capability IDs; grouped candida
 ## Implemented toy ledger
 
 - file-bytes — Build 2: `java/src/capabilities/ByteMaterial.java`, `java/src/toys/FileByteExplorer.java`. Native JDK 17+, no external dependencies. Inputs: selected file or built-in sample, range/window; outputs: unsigned byte counts and hex/ASCII preview. Tested with `java/tests/ByteMaterialTest.java`; see progress for GUI limitations. Current consumer: standalone toy and optional Playground launcher. Read limit 16 MiB; no changes to source file. Not a replacement for existing genome hashing or ingestion.
+
+- config/resources, file-bytes, tokenizers — Build 3: interactive Python access via `src/forbantearny/playground/registry.py` and `shell.py`. Existing config/model-inventory/language functions are called directly. Byte adapter is a separate bounded Python implementation for the CLI, not a port of Keflex. Named instances persist for the session only. Focused tests authored; execution pending (see progress). GUI Resource Inspector is still Build 4.

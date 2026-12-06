@@ -1,0 +1,156 @@
+"""Callable capability operations, independent of the terminal and future worker."""
+from collections import Counter
+from pathlib import Path
+import re
+
+MAX_BYTES = 16 * 1024 * 1024
+RESOURCE_NAMES = ("assets", "models", "data", "runtime", "ipc", "workspace", "cache", "secrets")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
+
+
+def config_root(state):
+    from forbantearny.config import project_root
+    return str(project_root(state.get("root")))
+
+
+def set_root(state, path):
+    from forbantearny.config import project_root
+    root = project_root(path)
+    if not root.is_dir():
+        raise ValueError("Root must be an existing directory")
+    state["root"] = str(root)
+    return str(root)
+
+
+def resource_paths(state):
+    from forbantearny.config import resource_path
+    return {name: str(resource_path(name, root=state.get("root"))) for name in RESOURCE_NAMES}
+
+
+def model_inventory(state):
+    from forbantearny.resources import model_inventory as inventory
+    return inventory(root=state.get("root"))
+
+
+def sample_bytes(state):
+    data = b"A small machine made of words and numbers.\n"
+    state["data"] = (data * 100)[:2048] + bytes(range(256)) * 4 + bytes(1024)
+    state["source"] = "built-in sample"
+    return byte_info(state)
+
+
+def load_bytes(state, path):
+    with Path(path).expanduser().open("rb") as file:
+        data = file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ValueError("File exceeds 16 MiB limit")
+    state.update(data=data, source=str(path))
+    return byte_info(state)
+
+
+def byte_info(state):
+    return {"source": state["source"], "bytes": len(state["data"])}
+
+
+def byte_histogram(state, offset=0, length=None):
+    data = state["data"]
+    offset = int(offset)
+    length = len(data) - offset if length is None else int(length)
+    if not 0 <= offset <= len(data) or not 0 <= length <= len(data) - offset:
+        raise ValueError("Range outside the loaded bytes")
+    counts = Counter(data[offset:offset + length])
+    return {"offset": offset, "length": length,
+            "counts": {f"{value:02X}": counts[value] for value in sorted(counts)}}
+
+
+def byte_peek(state, offset=0, length=32):
+    data = state["data"]
+    offset, length = int(offset), int(length)
+    if not 0 <= offset <= len(data) or not 0 <= length <= 4096:
+        raise ValueError("Invalid offset or length (maximum preview: 4096)")
+    chunk = data[offset:offset + length]
+    return {"offset": offset, "length": len(chunk), "hex": chunk.hex(" "),
+            "ascii": "".join(chr(v) if 32 <= v < 127 else "." for v in chunk)}
+
+
+def tokenize(state, text):
+    from forbantearny.language import search_tokens, index_tokens, corpus_tokens
+    return {"search": list(search_tokens(text)), "index": list(index_tokens(text)),
+            "corpus": list(corpus_tokens(text))}
+
+
+def byte_state():
+    state = {}
+    sample_bytes(state)
+    return state
+
+
+# Operation metadata is the single source for help, validation and dispatch.
+# A trailing ? denotes an optional positional parameter. Conversion occurs in
+# the operation, so the same functions accept JSON numbers or shell strings.
+def operation(fn, params, description, effect="read", result="JSON"):
+    return {"fn": fn, "params": params, "description": description,
+            "effect": effect, "result": result}
+
+
+CAPABILITIES = {
+    "config": {"description": "Inspect project and local resource paths",
+               "factory": dict, "requires": "stdlib", "operations": {
+                   "root": operation(config_root, (), "Show effective project root"),
+                   "set-root": operation(set_root, ("path",), "Set this instance's project root", "session"),
+                   "paths": operation(resource_paths, (), "Resolve configured resource paths"),
+                   "models": operation(model_inventory, (), "Check local model presence; no model loading"),
+               }},
+    "bytes": {"description": "Inspect local file bytes and distributions",
+              "factory": byte_state, "requires": "stdlib; explicit file for load", "operations": {
+                  "sample": operation(sample_bytes, (), "Load the synthetic sample", "session"),
+                  "load": operation(load_bytes, ("path",), "Read a local file, at most 16 MiB", "local-read"),
+                  "info": operation(byte_info, (), "Show source and size"),
+                  "histogram": operation(byte_histogram, ("offset?", "length?"), "Count byte values in a range"),
+                  "peek": operation(byte_peek, ("offset?", "length?"), "Preview hex and printable ASCII"),
+              }},
+    "language": {"description": "Compare existing tokenization policies",
+                 "factory": dict, "requires": "existing forbantearny.language", "operations": {
+                     "tokens": operation(tokenize, ("text",), "Compare search, index and corpus tokens"),
+                 }},
+}
+
+
+def describe(capability=None):
+    names = CAPABILITIES if capability is None else {capability: CAPABILITIES[capability]}
+    return {name: {"description": spec["description"], "requires": spec["requires"],
+                   "operations": {op: {k: v for k, v in meta.items() if k != "fn"}
+                                  for op, meta in spec["operations"].items()}}
+            for name, spec in names.items()}
+
+
+def new_instance(session, capability, name):
+    if capability not in CAPABILITIES:
+        raise ValueError(f"Unknown capability: {capability}")
+    if not isinstance(name, str) or not NAME.fullmatch(name):
+        raise ValueError("Use a name of 1–64 letters, digits, dots, underscores or hyphens")
+    if name in session:
+        raise ValueError(f"Instance already exists: {name}")
+    if len(session) >= 32:
+        raise ValueError("Session limit: 32 instances")
+    session[name] = {"capability": capability, "state": CAPABILITIES[capability]["factory"]()}
+    return session[name]
+
+
+def reset_instance(session, name):
+    instance = session[name]
+    instance["state"] = CAPABILITIES[instance["capability"]]["factory"]()
+
+
+def invoke(session, name, op, args):
+    if name not in session:
+        raise ValueError(f"Unknown instance: {name}")
+    instance = session[name]
+    operations = CAPABILITIES[instance["capability"]]["operations"]
+    if op not in operations:
+        raise ValueError(f"Unknown operation: {op}")
+    meta = operations[op]
+    required = sum(not p.endswith("?") for p in meta["params"])
+    if not required <= len(args) <= len(meta["params"]):
+        raise ValueError("Usage: " + " ".join((op, *meta["params"])))
+    return meta["fn"](instance["state"], *args)
