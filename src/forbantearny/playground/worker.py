@@ -10,12 +10,12 @@ MAX_RESPONSE = 1048576
 
 
 def dispatch(instances, request):
-    from .registry import describe, invoke, new_instance, reset_instance, close_instance, close_all
     if request.get("version") != VERSION:
         raise ValueError("Unsupported protocol version")
     action = request.get("action")
     if action == "hello":
         return {"version": VERSION, "python": sys.version.split()[0], "executable": sys.executable}
+    from .registry import describe, invoke, new_instance, reset_instance, close_instance, close_all
     if action == "describe":
         return describe(request.get("capability"))
     if action == "instances":
@@ -45,8 +45,9 @@ def serve(reader, writer):
     try:
         _serve(instances, reader, writer)
     finally:
-        from .registry import close_all
-        close_all(instances)
+        if instances:
+            from .registry import close_all
+            close_all(instances)
 
 
 def _serve(instances, reader, writer):

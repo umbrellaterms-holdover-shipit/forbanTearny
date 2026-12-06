@@ -12,6 +12,22 @@ class WorkerTest(unittest.TestCase):
         serve(io.BytesIO(requests), output)
         return [json.loads(line) for line in output.getvalue().splitlines()]
 
+    def test_corpus_connect(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(os.environ, {"FORBANTEARNY_TEXT_REPOSITORY": str(Path(folder) / "index.sqlite3")}):
+                replies = self.session(
+                    {"action": "hello"},
+                    {"action": "open", "capability": "corpus", "name": "toy"},
+                    {"action": "invoke", "name": "toy", "operation": "stats"},
+                    {"action": "shutdown"},
+                )
+        self.assertTrue(all(reply["ok"] for reply in replies), replies)
+        self.assertEqual(replies[2]["result"]["files"], 0)
+
     def test_lifecycle_and_errors(self):
         replies = self.session(
             {"action": "hello"},

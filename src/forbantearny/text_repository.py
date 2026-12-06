@@ -17,7 +17,7 @@ MAX_FILE = 256 * 1024 * 1024
 CHUNK = 6000
 MAX_EXPORT_MEMBER = 8 * 1024 ** 3
 MAX_CONVERSATION_CHARS = 64 * 1024 ** 2
-EXPORT_NAME = re.compile(r'conversations(?:[-_]\d+)?\.json
+EXPORT_NAME = re.compile(r'conversations(?:[-_]\d+)?\.json$', re.IGNORECASE)
 EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".org", ".text", ".csv", ".tsv",
               ".json", ".jsonl", ".xml", ".html", ".htm", ".log", ".zip", ".docx",
               ".py", ".java", ".js", ".ts", ".c", ".cpp", ".h", ".sql", ".tex"}
