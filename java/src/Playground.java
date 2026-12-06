@@ -1,30 +1,33 @@
 import javax.swing.*;
 import java.awt.*;
-import toys.FileByteExplorer;
-import toys.ResourceInspector;
-import toys.IpcPlayground;
-import toys.KeflexPlayground;
+import shared.Theme;
+import toys.*;
 
 public final class Playground {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            JFrame frame = new JFrame("forbanTearny Playground");
+            Theme.install();
+            JFrame frame=new JFrame("forbanTearny / Playground");
             frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-            JPanel panel = new JPanel(new BorderLayout(8, 8));
-            panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-            panel.add(new JLabel("Pick something to play with."), BorderLayout.NORTH);
-            JButton bytes = new JButton("File Byte Explorer");
-            bytes.addActionListener(e -> FileByteExplorer.show());
-            JPanel toys = new JPanel(new GridLayout(0, 1, 4, 4));
-            toys.add(bytes);
-            JButton resources = new JButton("Resource Inspector");
-            resources.addActionListener(e -> ResourceInspector.show()); toys.add(resources);
-            JButton ipc = new JButton("FileChannel Playground");
-            ipc.addActionListener(e -> IpcPlayground.show()); toys.add(ipc);
-            JButton keflex = new JButton("Keflex Playground");
-            keflex.addActionListener(e -> KeflexPlayground.show()); toys.add(keflex);
-            panel.add(toys, BorderLayout.CENTER);
-            frame.setContentPane(panel); frame.pack(); frame.setLocationByPlatform(true); frame.setVisible(true);
+            JPanel content=new JPanel(new BorderLayout(12,12));
+            JPanel grid=new JPanel(new GridLayout(0,2,12,12));
+            grid.add(tile("01 / MATERIAL","File Byte Explorer","Look inside files, byte by byte.",FileByteExplorer::show));
+            grid.add(tile("02 / ENVIRONMENT","Resource Inspector","Discover the machinery already installed.",ResourceInspector::show));
+            grid.add(tile("03 / TRANSPORT","FileChannel Playground","Follow a message through its lifecycle.",IpcPlayground::show));
+            grid.add(tile("04 / RANDOMNESS","Keflex Playground","Turn file material into a living bitstream.",KeflexPlayground::show));
+            grid.add(tile("05 / INHERITANCE","Genetics Playground","Breed files and inspect the offspring.",GeneticsPlayground::show));
+            content.add(grid,BorderLayout.CENTER);
+            content.add(Theme.caption("5 instruments  /  Local-first  /  Independent applications"),BorderLayout.SOUTH);
+            frame.setContentPane(content);
+            Theme.frame(frame,"forbanTearny","A cabinet of computational curiosities.");
+            frame.setSize(800,530);frame.setMinimumSize(new Dimension(610,440));frame.setLocationByPlatform(true);frame.setVisible(true);
         });
+    }
+    static JPanel tile(String category,String title,String detail,Runnable launch){
+        JPanel tile=Theme.card();JLabel tag=Theme.caption(category);tag.setForeground(Theme.ACCENT);
+        JPanel labels=new JPanel(new GridLayout(0,1,0,5));labels.setOpaque(false);
+        labels.add(tag);JLabel name=new JLabel(title);name.setFont(name.getFont().deriveFont(Font.BOLD,17f));labels.add(name);
+        labels.add(Theme.caption(detail));tile.add(labels,BorderLayout.CENTER);
+        tile.add(Theme.action("Open instrument",launch),BorderLayout.SOUTH);return tile;
     }
 }

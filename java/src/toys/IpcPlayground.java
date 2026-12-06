@@ -8,6 +8,7 @@ import java.util.Map;
 public final class IpcPlayground {
     public static void main(String[] args){SwingUtilities.invokeLater(IpcPlayground::show);}
     public static void show(){
+        shared.Theme.install();
         PythonToy toy=new PythonToy("FileChannel Playground","ipc");
         JTextField message=new JTextField("Hello, little machine.",35);
         JTextArea trace=new JTextArea(14,65);trace.setEditable(false);trace.setFont(new Font(Font.MONOSPACED,Font.PLAIN,13));
@@ -24,6 +25,7 @@ public final class IpcPlayground {
         JPanel top=new JPanel(new BorderLayout());top.add(toy.connectionBar(),BorderLayout.NORTH);
         JPanel row=new JPanel(new FlowLayout(FlowLayout.LEFT));row.add(message);row.add(send);top.add(row,BorderLayout.SOUTH);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(new JScrollPane(trace),BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
+        shared.Theme.frame(toy.frame,"FileChannel / transport","Watch a message move through a bounded local queue.");
         toy.frame.pack();toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
     }
 }

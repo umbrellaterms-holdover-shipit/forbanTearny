@@ -12,9 +12,9 @@ import java.util.function.Consumer;
 public final class PythonToy {
     public final JFrame frame;
     public final JLabel status=new JLabel("Not connected. Choose Connect to use an existing Python environment.");
-    private final JButton connect=new JButton("Connect");
-    private final JButton select=new JButton("Choose Python...");
-    private final JButton stop=new JButton("Disconnect");
+    private final JButton connect=Theme.action("Connect",()->{});
+    private final JButton select=Theme.action("Choose Python...",()->{});
+    private final JButton stop=Theme.action("Disconnect",()->{});
     private final String capability;
     private volatile PythonWorker worker;
     private volatile boolean disposed;

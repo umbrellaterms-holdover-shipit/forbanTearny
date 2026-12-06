@@ -19,7 +19,7 @@ public final class KeflexPlayground {
     private final Bars draws = new Bars("Last random() batch (20 bins: 0–1)");
 
     public static void main(String[] args) { SwingUtilities.invokeLater(KeflexPlayground::show); }
-    public static void show() { new KeflexPlayground().build(); }
+    public static void show() { shared.Theme.install(); new KeflexPlayground().build(); }
 
     private Object startOffset() { return clock.isSelected() ? "clock" : offset.getValue(); }
 
@@ -95,6 +95,7 @@ public final class KeflexPlayground {
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, plots, detail); split.setResizeWeight(.52);
         toy.frame.add(top, BorderLayout.NORTH); toy.frame.add(split, BorderLayout.CENTER); toy.frame.add(toy.status, BorderLayout.SOUTH);
         toy.onConnected(() -> change("info"));
+        shared.Theme.frame(toy.frame,"Keflex / byte stream","Ingest text, inspect the genome, and draw from its evolving stream.");
         toy.frame.setSize(1050, 650); toy.frame.setMinimumSize(new Dimension(770, 460)); toy.frame.setLocationByPlatform(true); toy.frame.setVisible(true);
     }
 

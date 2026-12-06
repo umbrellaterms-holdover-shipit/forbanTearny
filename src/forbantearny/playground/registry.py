@@ -115,9 +115,19 @@ def ipc_roundtrip(state, text):
 
 
 from . import keflex_adapter as keflex
+from . import genetics_adapter as genetics
 
 
 CAPABILITIES = {
+    "genetics": {"description": "File crossover, inheritance masks and bit mutation",
+                 "factory": genetics.create, "requires": "existing NumPy", "operations": {
+                     "load": operation(genetics.load, ("role", "path"), "Load a, b or mask", "local-read"),
+                     "sample": operation(genetics.sample, (), "Restore sample parents", "session"),
+                     "info": operation(genetics.info, ("offset?",), "Inspect 64 bytes of each strand"),
+                     "breed": operation(genetics.breed, ("mode?", "seed?", "share?"), "Use file or seeded random mask", "session"),
+                     "mutate": operation(genetics.mutate, ("count?", "seed?"), "Flip distinct seeded bit positions", "session"),
+                     "save": operation(genetics.save, ("path",), "Exclusively create a .bin file", "local-write"),
+                 }},
     "keflex": {"description": "Real file-derived Keflex byte stream and ingestion",
                "factory": keflex.create, "requires": "existing NumPy", "operations": {
                    "sample": operation(keflex.sample, ("offset?",), "Load built-in text; offset integer or clock", "session"),

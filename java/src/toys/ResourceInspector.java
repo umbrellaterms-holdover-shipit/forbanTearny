@@ -9,6 +9,7 @@ import java.util.Map;
 public final class ResourceInspector {
     public static void main(String[] args){SwingUtilities.invokeLater(ResourceInspector::show);}
     public static void show(){
+        shared.Theme.install();
         PythonToy toy=new PythonToy("Resource Inspector","config");
         DefaultTableModel paths=new DefaultTableModel(new Object[]{"Resource","Resolved local path"},0){
             @Override public boolean isCellEditable(int r,int c){return false;}
@@ -45,6 +46,7 @@ public final class ResourceInspector {
         JPanel top=new JPanel(new BorderLayout());top.add(buttons,BorderLayout.NORTH);top.add(root,BorderLayout.SOUTH);
         JTabbedPane tabs=new JTabbedPane();tabs.addTab("Paths",new JScrollPane(pt));tabs.addTab("Models",new JScrollPane(mt));
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(tabs,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
+        shared.Theme.frame(toy.frame,"Resources / inventory","Local paths and model presence, without loading models.");
         toy.frame.setSize(900,480);toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
     }
 }

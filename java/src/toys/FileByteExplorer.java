@@ -34,7 +34,7 @@ public final class FileByteExplorer {
     };
 
     public static void main(String[] args) { SwingUtilities.invokeLater(FileByteExplorer::show); }
-    public static void show() { new FileByteExplorer().build(); }
+    public static void show() { shared.Theme.install(); new FileByteExplorer().build(); }
 
     private void build() {
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -57,7 +57,7 @@ public final class FileByteExplorer {
         open.addActionListener(e -> choose()); reset.addActionListener(e -> install(ByteMaterial.sample(), "Built-in sample"));
         offset.addChangeListener(e -> refresh()); window.addActionListener(e -> refresh()); local.addActionListener(e -> refresh());
         window.setSelectedItem(256); install(data, name);
-        frame.pack(); frame.setMinimumSize(new Dimension(640, 400)); frame.setLocationByPlatform(true); frame.setVisible(true);
+        shared.Theme.frame(frame,"File / byte explorer","Inspect byte distributions and hexadecimal regions."); frame.pack(); frame.setMinimumSize(new Dimension(640, 400)); frame.setLocationByPlatform(true); frame.setVisible(true);
     }
 
     private void choose() {
