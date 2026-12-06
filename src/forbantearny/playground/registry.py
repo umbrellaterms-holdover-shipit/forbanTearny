@@ -114,7 +114,20 @@ def ipc_roundtrip(state, text):
                 "after": channel.inspect(), "received": received, "bytes": len(payload)}
 
 
+from . import keflex_adapter as keflex
+
+
 CAPABILITIES = {
+    "keflex": {"description": "Real file-derived Keflex byte stream and ingestion",
+               "factory": keflex.create, "requires": "existing NumPy", "operations": {
+                   "sample": operation(keflex.sample, ("offset?",), "Load built-in text; offset integer or clock", "session"),
+                   "load": operation(keflex.load, ("path", "offset?"), "Load 1–1048576 bytes; offset integer or clock", "local-read"),
+                   "info": operation(keflex.info, (), "Inspect genome, byte pointer and buffer"),
+                   "ingest": operation(keflex.ingest, ("text",), "Ingest text through original Keflex", "session"),
+                   "random": operation(keflex.random_values, ("count?",), "Draw 1–2048 random floats", "session"),
+                   "bits": operation(keflex.bits, ("count?",), "Read 1–256 bits", "session"),
+                   "rewind": operation(keflex.rewind, (), "Restore original material and initial offset", "session"),
+               }},
     "ipc": {"description": "Explicit local FileChannel round trip",
             "factory": dict, "requires": "stdlib; temporary local directory", "operations": {
                 "roundtrip": operation(ipc_roundtrip, ("text",), "Publish, claim and acknowledge UTF-8 bytes", "temporary-write"),

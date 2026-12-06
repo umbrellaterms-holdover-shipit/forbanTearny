@@ -26,3 +26,9 @@ Check File > Project Structure:
 If the project opens without a module after pulling, import java/Playground.iml as above. If the green run arrow is absent, confirm that the Java plugin is enabled and the file is under the Java source root. If compilation fails, use the first actual compiler error to diagnose it; this metadata change does not establish runtime compatibility. The Byte Explorer is native and requires no Python, so it is the simplest first launch check.
 
 The shared run configurations now live under the repository root .run/ rather than java/.run/. Local Python environment discovery still uses the repository root, with no installation or downloads. The project intentionally does not hardcode an SDK registry name or machine-specific path.
+
+## Build 5 — Keflex Playground
+
+Launch Keflex Playground in the root IDEA project, or from Playground. Connect to the existing Python environment with NumPy. Starts with built-in text at byte offset zero. Select a fixed byte offset or Clock offset before loading a sample or file. Ingest text, draw random() values or a chosen number of bits, inspect genome bins, SHA-256, prefix, byte pointer and buffered bits. Rewind original restores the original file bytes and exact captured starting offset, including a clock-selected offset. The clock checkbox affects the next load, not the running genome. Generic CLI reset instead returns to the default built-in sample.
+
+This calls the existing Python Keflex (waves/chaos/keflex.py), including pickle serialization during text ingestion, rotation, XOR and buffered little-endian bit consumption. No deserialization. Does not claim equivalence with Java variants or cryptographic randomness. Read-only files up to 1 MiB; no changes to originals. Input text at most 8192 UTF-8 bytes. Histograms show actual latest batch, not cumulative randomness quality. Missing NumPy is reported by the worker, not automatically installed.

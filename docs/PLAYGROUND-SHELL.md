@@ -35,3 +35,18 @@ The registry has callable operations, parameter/effect metadata, and instance li
 Tests: with existing environment and package available, `python -m unittest discover -s tests -p test_playground_shell.py`. For Windows manually try the example, a path with spaces/backslashes, Ctrl+C and EOF. No actual model/device usage is required.
 
 Build 4 adds `use ipc` then `roundtrip "hello"` for a real disposable FileChannel roundtrip. The Java worker shares this registry. See PLAYGROUND-WORKER.md.
+
+Build 5 adds the actual Keflex. Example:
+
+```
+forban > use keflex
+keflex > sample 0
+keflex > info
+keflex > ingest "water"
+keflex > random 12
+keflex > bits 32
+keflex > rewind
+keflex > load "C:\My Folder\poem.txt" clock
+```
+
+Clock mode selects the starting byte using the original constructor; rewind repeats that captured offset and restores the original material. No automatic file changes or downloads.
