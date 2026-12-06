@@ -23,6 +23,11 @@ public final class FileCreaturePlayground {
     final JLabel status=Theme.caption(""),summary=Theme.caption("");
     final ArrayList<FilePond.Swimmer> creatures=new ArrayList<>();
     final ArrayList<Ring> rings=new ArrayList<>();
+    final ArrayList<FilePond.Food> food=new ArrayList<>();
+    Path randomFolder;
+    double cameraX=500,cameraY=500,zoom=1;
+    FilePond.Swimmer grabbed;
+    static final double WORLD=FilePond.WORLD;
     final Random random=new Random();
     final Pond canvas=new Pond();
     final Timer clock=new Timer(16,e->tick());
@@ -37,17 +42,23 @@ public final class FileCreaturePlayground {
     record Ring(double x,double y,int age){}
     public static void main(String[] args){SwingUtilities.invokeLater(FileCreaturePlayground::show);}
     public static void show(){Theme.install();new FileCreaturePlayground().build();}
-    double width(){return Math.max(300,canvas.getWidth());}
-    double height(){return Math.max(200,canvas.getHeight());}
+    double width(){return WORLD;}
+    double height(){return WORLD;}
+    double wrap(double v){return FilePond.wrap(v,WORLD);}
+    double delta(double a,double b){return FilePond.delta(a,b,WORLD);}
+    double scale(){return Math.max(.15,Math.max(canvas.getWidth(),canvas.getHeight())/WORLD*zoom);}
+    double worldX(double x){return wrap(cameraX+(x-canvas.getWidth()/2.0)/scale());}
+    double worldY(double y){return wrap(cameraY+(y-canvas.getHeight()/2.0)/scale());}
     void add(FilePond.Genome genome,double x,double y){
         if(creatures.size()>=CAP){status.setText("Pond full. Release a creature or clear the pond.");return;}
-        var s=new FilePond.Swimmer(genome,Math.max(30,Math.min(width()-30,x)),Math.max(30,Math.min(height()-30,y)),random.nextDouble()*Math.PI*2);
+        var s=new FilePond.Swimmer(genome,wrap(x),wrap(y),random.nextDouble()*Math.PI*2);
         creatures.add(s);selected=s;organ=0;ripple(s.x,s.y,.35);refresh();canvas.repaint();
     }
     void starters(){
-        creatures.clear();rings.clear();firstParent=null;selected=null;
+        creatures.clear();rings.clear();food.clear();grabbed=null;firstParent=null;selected=null;cameraX=cameraY=500;zoom=1;
         for(int i=0;i<4;i++)add(FilePond.sample(i),width()*(.27+(i%2)*.45),height()*(.28+(i/2)*.43));
-        status.setText("Four pondlings. Stir the water, double-click to hatch a mutant.");
+        for(int i=0;i<8;i++)food.add(new FilePond.Food(150+random.nextDouble()*700,150+random.nextDouble()*700));
+        status.setText("Four pondlings. Drag a creature, right-click to place food, or middle-drag to explore.");
     }
     void open(List<Path> paths,Long exact){
         if(loading||paths.isEmpty())return;int room=CAP-creatures.size();
@@ -68,7 +79,7 @@ public final class FileCreaturePlayground {
             }
             protected void done(){
                 loading=false;if(closed)return;
-                try{var genomes=get();for(var g:genomes)add(g,width()*(.25+random.nextDouble()*.5),height()*(.25+random.nextDouble()*.5));
+                try{var genomes=get();for(var g:genomes)add(g,cameraX+(random.nextDouble()-.5)*220,cameraY+(random.nextDouble()-.5)*220);
                     status.setText(errors.isEmpty()?"Hatched "+genomes.size()+" creature(s)"+(paths.size()>requested.size()?"; pond capacity reached.":"."):String.join(" | ",errors));
                 }catch(Exception e){status.setText("Load failed: "+e.getMessage());}
             }
@@ -81,6 +92,36 @@ public final class FileCreaturePlayground {
             for(File file:files)paths.add(file.toPath());if(paths.isEmpty()&&chooser.getSelectedFile()!=null)paths.add(chooser.getSelectedFile().toPath());open(paths,null);
         }
     }
+    void chooseRandomFolder(){
+        JFileChooser chooser=new JFileChooser();chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if(randomFolder!=null)chooser.setCurrentDirectory(randomFolder.toFile());
+        if(chooser.showOpenDialog(frame)==JFileChooser.APPROVE_OPTION){randomFolder=chooser.getSelectedFile().toPath();randomFile();}
+    }
+    void randomFile(){
+        if(randomFolder==null){chooseRandomFolder();return;}
+        if(loading)return;if(creatures.size()>=CAP){status.setText("Pond full. Release a creature first.");return;}
+        Path folder=randomFolder;loading=true;status.setText("Choosing a random file in "+folder.getFileName()+"…");
+        new SwingWorker<FilePond.Genome,Void>(){
+            protected FilePond.Genome doInBackground()throws Exception{Path path=FilePond.randomFile(folder,random);return FilePond.read(path,random.nextLong(Files.size(path)));}
+            protected void done(){loading=false;if(closed)return;try{var g=get();add(g,cameraX+(random.nextDouble()-.5)*180,cameraY+(random.nextDouble()-.5)*180);status.setText("Hatched random file: "+g.name());}
+                catch(Exception e){status.setText("Random file: "+(e.getCause()==null?e.getMessage():e.getCause().getMessage()));}}
+        }.execute();
+    }
+    void placeFood(double x,double y){if(food.size()>=128)food.remove(0);food.add(new FilePond.Food(x,y));canvas.repaint();}
+    void eat(){
+        if(selected==null)return;var s=selected;
+        if(food.isEmpty())placeFood(s.px(0)+35,s.py(0));
+        FilePond.Food nearest=null;double best=Double.MAX_VALUE;
+        for(var f:food){double d=FilePond.distance(s.px(0),s.py(0),f.x,f.y);if(d<best){best=d;nearest=f;}}
+        s.target=nearest;status.setText("Creature is heading to food. You can also drag it onto a pellet.");
+        if(nearest!=null&&s.reaches(nearest))consume(s,nearest);
+    }
+    void consume(FilePond.Swimmer s,FilePond.Food f){
+        if(!food.remove(f))return;
+        for(var other:creatures)if(other.target==f)other.target=null;
+        s.eat();if(rings.size()>=48)rings.remove(0);rings.add(new Ring(f.x,f.y,0));
+        if(s==selected){status.setText(s.genome.name()+" ate! "+s.meals+" meal(s).");refresh();}
+    }
     void mutant(){
         if(selected==null)return;
         var s=selected;add(s.genome.mutate(random,s.motion.energy.length*4),s.x+35,s.y-30);
@@ -91,7 +132,7 @@ public final class FileCreaturePlayground {
         if(firstParent==null){firstParent=selected;status.setText("Choose a second creature, then press Cross again.");canvas.repaint();return;}
         if(firstParent==selected){status.setText("Choose a different creature.");return;}
         var a=firstParent;var b=selected;firstParent=null;
-        add(FilePond.Genome.cross(a.genome,b.genome,random),(a.x+b.x)/2,(a.y+b.y)/2);
+        add(FilePond.Genome.cross(a.genome,b.genome,random),wrap(a.x+delta(a.x,b.x)/2),wrap(a.y+delta(a.y,b.y)/2));
         if(selected!=b)status.setText("Hybrid hatched. Random bit mask selects between the two parent regions.");
     }
     void sibling(){
@@ -100,7 +141,7 @@ public final class FileCreaturePlayground {
         else mutant();
     }
     void release(){
-        if(selected!=null){if(firstParent==selected)firstParent=null;creatures.remove(selected);selected=creatures.isEmpty()?null:creatures.get(creatures.size()-1);organ=0;refresh();canvas.repaint();}
+        if(selected!=null){if(firstParent==selected)firstParent=null;if(grabbed==selected){grabbed.release();grabbed=null;}creatures.remove(selected);selected=creatures.isEmpty()?null:creatures.get(creatures.size()-1);organ=0;refresh();canvas.repaint();}
     }
     void ripple(double x,double y,double force){
         if(rings.size()>=48)rings.remove(0);rings.add(new Ring(x,y,0));
@@ -109,13 +150,14 @@ public final class FileCreaturePlayground {
     void tick(){
         if(!paused.isSelected()){
             waterTime+=.016;
-            for(var s:creatures)s.step(width(),height(),current.getValue()/100.0);
+            for(var s:creatures){s.step(WORLD,WORLD,current.getValue()/100.0);
+                for(int i=food.size()-1;i>=0;i--){var f=food.get(i);if(s.reaches(f)){consume(s,f);break;}}}
             for(int i=rings.size()-1;i>=0;i--){Ring r=rings.get(i);if(r.age>=38)rings.remove(i);else rings.set(i,new Ring(r.x,r.y,r.age+1));}
         }
         canvas.repaint();
     }
     void refresh(){
-        summary.setText(creatures.size()+" / "+CAP+" creatures"+(selected==null?"":"   •   "+selected.genome.name()+"   •   "+selected.motion.energy.length+" organs"));
+        summary.setText(creatures.size()+" / "+CAP+" creatures"+(selected==null?"":"   •   "+selected.genome.name()+"   •   "+selected.motion.energy.length+" organs   •   "+selected.meals+" meals"));
         if(selected==null){details.setText("No creature selected.");for(JButton b:bits)b.setEnabled(false);return;}
         var g=selected.genome;byte[] data=g.bytes();var o=selected.motion.body.organs().get(organ);
         int at=FileCreature.address(o,field.getSelectedIndex(),data.length),v=data[at]&255;
@@ -134,7 +176,10 @@ public final class FileCreaturePlayground {
         if(input!=null)try{open(List.of(selected.genome.source()),Long.parseLong(input.trim()));}catch(NumberFormatException e){status.setText("Enter an integer byte offset.");}
     }
     void audition(){
-        if(selected==null||auditioning)return;auditioning=true;var snapshot=selected.motion.copy();int index=organ;
+        if(selected==null)return;var caller=selected;caller.call();
+        if(rings.size()>=48)rings.remove(0);rings.add(new Ring(wrap(caller.px(0)),wrap(caller.py(0)),0));
+        for(var s:creatures)if(s!=caller&&FilePond.distance(s.x,s.y,caller.x,caller.y)<165)s.motion.poke(0);
+        if(auditioning)return;auditioning=true;var snapshot=caller.motion.copy();int index=organ;
         new SwingWorker<Clip,Void>(){
             protected Clip doInBackground()throws Exception{byte[] data=snapshot.audition(index);Clip c=AudioSystem.getClip();
                 try{c.open(new AudioFormat(24000,16,1,true,false),data,0,data.length);return c;}catch(Exception e){c.close();throw e;}}
@@ -147,12 +192,12 @@ public final class FileCreaturePlayground {
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));
         JPanel row=Theme.row();
-        row.add(Theme.action("Drop / open files",this::choose));row.add(Theme.action("Hatch mutant",this::mutant));
+        row.add(Theme.action("Open files",this::choose));row.add(Theme.action("Add random file",this::randomFile));row.add(Theme.action("Hatch mutant",this::mutant));
         row.add(Theme.action("New sibling",this::sibling));row.add(Theme.action("Cross",this::cross));
-        row.add(Theme.action("Listen",this::audition));row.add(Theme.action("Release",this::release));top.add(row);
+        row.add(Theme.action("Eat",this::eat));row.add(Theme.action("Make sound",this::audition));row.add(Theme.action("Release",this::release));top.add(row);
         JPanel second=Theme.row();second.add(new JLabel("Current"));current.setPreferredSize(new Dimension(120,26));second.add(current);
-        second.add(paused);second.add(inspect);second.add(Theme.action("Starter pond",this::starters));
-        second.add(Theme.action("Clear",()->{creatures.clear();rings.clear();selected=firstParent=null;refresh();}));
+        second.add(paused);second.add(inspect);second.add(Theme.action("Random folder…",this::chooseRandomFolder));second.add(Theme.action("Starter pond",this::starters));
+        second.add(Theme.action("Clear",()->{creatures.clear();rings.clear();food.clear();grabbed=null;selected=firstParent=null;refresh();}));
         second.add(summary);top.add(second);
         JPanel tools=new JPanel();tools.setLayout(new BoxLayout(tools,BoxLayout.Y_AXIS));
         tools.add(Theme.caption("Selected organ / hatch a one-bit variant"));tools.add(field);field.addActionListener(e->refresh());
@@ -164,7 +209,7 @@ public final class FileCreaturePlayground {
         JPanel center=new JPanel(new BorderLayout(8,0));center.add(canvas,BorderLayout.CENTER);center.add(lab,BorderLayout.EAST);
         inspect.addActionListener(e->{lab.setVisible(inspect.isSelected());center.revalidate();center.repaint();});
         frame.add(top,BorderLayout.NORTH);frame.add(center,BorderLayout.CENTER);frame.add(status,BorderLayout.SOUTH);
-        Theme.frame(frame,"File Creature / Pond","A little world made of files. Stir, hatch, cross, and see what happens.");
+        Theme.frame(frame,"File Creature / Pond","A 1,000 m looping world. Drag, feed, listen, and hatch.");
         frame.setSize(1150,730);frame.setMinimumSize(new Dimension(820,510));frame.setLocationByPlatform(true);
         frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){closed=true;clock.stop();if(clip!=null)clip.close();}});
         canvas.setTransferHandler(new TransferHandler(){
@@ -182,31 +227,67 @@ public final class FileCreaturePlayground {
         Pond(){
             setBackground(new Color(7,24,32));setMinimumSize(new Dimension(320,240));
             MouseAdapter mouse=new MouseAdapter(){
+                double grabDX,grabDY;int lastX,lastY,downX,downY;boolean panning,dragged;
                 public void mousePressed(MouseEvent e){
-                    for(int i=creatures.size()-1;i>=0;i--){var s=creatures.get(i);int hit=s.hit(e.getX(),e.getY());
-                        if(hit>=0){selected=s;organ=hit;s.motion.poke(hit);ripple(e.getX(),e.getY(),.65);refresh();if(e.getClickCount()==2)mutant();repaint();return;}}
-                    ripple(e.getX(),e.getY(),2.5);repaint();
+                    lastX=downX=e.getX();lastY=downY=e.getY();dragged=false;
+                    double x=worldX(e.getX()),y=worldY(e.getY());
+                    if(SwingUtilities.isMiddleMouseButton(e)||e.isShiftDown()){panning=true;return;}
+                    if(SwingUtilities.isRightMouseButton(e)){placeFood(x,y);return;}
+                    if(!SwingUtilities.isLeftMouseButton(e))return;
+                    for(int i=creatures.size()-1;i>=0;i--){var s=creatures.get(i);int hit=s.hit(x,y);
+                        if(hit>=0){selected=s;organ=hit;s.motion.poke(hit);grabbed=s;s.grab();
+                            grabDX=delta(x,s.x);grabDY=delta(y,s.y);refresh();repaint();return;}}
+                    ripple(x,y,2.5);repaint();
                 }
-                public void mouseDragged(MouseEvent e){long now=System.nanoTime();if(now-lastWake>55_000_000L){lastWake=now;ripple(e.getX(),e.getY(),1.3);repaint();}}
+                public void mouseDragged(MouseEvent e){
+                    if(Math.hypot(e.getX()-downX,e.getY()-downY)>3)dragged=true;
+                    if(panning){cameraX=wrap(cameraX-(e.getX()-lastX)/scale());cameraY=wrap(cameraY-(e.getY()-lastY)/scale());}
+                    else if(grabbed!=null){grabbed.drag(worldX(e.getX())+grabDX,worldY(e.getY())+grabDY);}
+                    else if((e.getModifiersEx()&MouseEvent.BUTTON1_DOWN_MASK)!=0){long now=System.nanoTime();if(now-lastWake>55_000_000L){lastWake=now;ripple(worldX(e.getX()),worldY(e.getY()),1.3);}}
+                    lastX=e.getX();lastY=e.getY();repaint();
+                }
+                public void mouseReleased(MouseEvent e){
+                    if(grabbed!=null){var s=grabbed;s.release();grabbed=null;
+                        if(!dragged&&e.getClickCount()==2)mutant();}
+                    panning=false;repaint();
+                }
+                public void mouseWheelMoved(MouseWheelEvent e){
+                    double x=worldX(e.getX()),y=worldY(e.getY());
+                    zoom=Math.max(1,Math.min(6,zoom*Math.pow(1.15,-e.getPreciseWheelRotation())));
+                    cameraX=wrap(x-(e.getX()-getWidth()/2.0)/scale());cameraY=wrap(y-(e.getY()-getHeight()/2.0)/scale());repaint();
+                }
             };
-            addMouseListener(mouse);addMouseMotionListener(mouse);
+            addMouseListener(mouse);addMouseMotionListener(mouse);addMouseWheelListener(mouse);
         }
         protected void paintComponent(Graphics g){
             super.paintComponent(g);Graphics2D p=(Graphics2D)g.create();
             p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             int w=getWidth(),h=getHeight();if(w<1||h<1){p.dispose();return;}
             p.setPaint(new GradientPaint(0,0,new Color(10,37,47),w,h,new Color(5,18,29)));p.fillRect(0,0,w,h);
-            for(int i=0;i<85;i++){double x=(i*137.13+Math.sin(waterTime*.25+i)*12)%w,y=(i*71.83+waterTime*(1+i%3))%h;
-                p.setColor(new Color(87,157,160,25+i%4*9));p.fill(new Ellipse2D.Double(x,y,2+i%2,2+i%2));}
-            for(Ring ring:rings){double r=ring.age*4+4;int alpha=Math.max(0,115-ring.age*3);
-                p.setColor(new Color(94,220,209,alpha));p.setStroke(new BasicStroke(1.3f));p.draw(new Ellipse2D.Double(ring.x-r,ring.y-r,2*r,2*r));}
-            for(var s:creatures)drawCreature(p,s);
-            p.setColor(new Color(173,209,215));p.drawString("Drag through water to stir  ·  click to poke  ·  double-click to hatch a mutant",15,23);
+            Graphics2D world=(Graphics2D)p.create();
+            world.translate(w/2.0,h/2.0);world.scale(scale(),scale());world.translate(-cameraX,-cameraY);
+            // Draw neighboring periodic images so whole bodies, food and ripples cross seams continuously.
+            for(int tx=-1;tx<=1;tx++)for(int ty=-1;ty<=1;ty++){
+                Graphics2D tile=(Graphics2D)world.create();tile.translate(tx*WORLD,ty*WORLD);
+                for(int i=0;i<85;i++){double x=wrap(i*137.13+Math.sin(waterTime*.25+i)*12),y=wrap(i*71.83+waterTime*(1+i%3));
+                    tile.setColor(new Color(87,157,160,25+i%4*9));tile.fill(new Ellipse2D.Double(x,y,2+i%2,2+i%2));}
+                for(var f:food){tile.setColor(new Color(255,194,101,42));tile.fill(new Ellipse2D.Double(f.x-9,f.y-9,18,18));
+                    tile.setColor(new Color(255,218,145));tile.fill(new Ellipse2D.Double(f.x-4,f.y-4,8,8));}
+                for(Ring ring:rings){double r=ring.age*4+4;int alpha=Math.max(0,115-ring.age*3);
+                    tile.setColor(new Color(94,220,209,alpha));tile.setStroke(new BasicStroke(1.3f));tile.draw(new Ellipse2D.Double(ring.x-r,ring.y-r,2*r,2*r));}
+                for(var s:creatures)drawCreature(tile,s);
+                tile.dispose();
+            }
+            world.dispose();
+            p.setColor(new Color(173,209,215));p.drawString("Drag creature • right-click food • middle/Shift-drag travel • wheel zoom",15,23);
+            p.drawString(String.format(Locale.ROOT,"Looping world  1,000 × 1,000 m  |  camera %.0f, %.0f m  |  %.1f×",cameraX,cameraY,zoom),15,h-14);
             if(creatures.isEmpty()){p.setFont(p.getFont().deriveFont(Font.BOLD,23f));p.drawString("Drop a file into the water",Math.max(15,w/2-140),h/2);}
             p.dispose();
         }
         void drawCreature(Graphics2D p,FilePond.Swimmer s){
             var nodes=s.motion.body.organs();Color tone=Color.getHSBColor(s.hue,.46f,.95f);
+            if(s.callGlow>0){double r=12+80*(1-s.callGlow);p.setColor(new Color(190,165,255,(int)(s.callGlow*180)));p.setStroke(new BasicStroke(2));p.draw(new Ellipse2D.Double(s.px(0)-r,s.py(0)-r,2*r,2*r));}
+            if(s.nourishment>0){double r=16+6*s.nourishment;p.setColor(new Color(255,205,115,(int)(s.nourishment*100)));p.fill(new Ellipse2D.Double(s.px(0)-r,s.py(0)-r,2*r,2*r));}
             for(int i=1;i<nodes.size();i++){var o=nodes.get(i);int parent=o.parent();float thickness=(float)(2+o.thickness()*.26);
                 double x=s.px(i),y=s.py(i),px=s.px(parent),py=s.py(parent);
                 var line=new Line2D.Double(px,py,x,y);

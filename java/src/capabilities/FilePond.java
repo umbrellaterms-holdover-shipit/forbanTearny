@@ -9,7 +9,15 @@ import java.util.Random;
 public final class FilePond {
     public static final long MAX_FILE_BYTES=256L*1024*1024;
     public static final int WINDOW_BYTES=FileCreature.MAX_NODES*4;
+    public static final double WORLD=1000;
     private FilePond(){}
+    public static double wrap(double v,double period){return v-period*Math.floor(v/period);}
+    public static double delta(double from,double to,double period){return wrap(to-from+period/2,period)-period/2;}
+    public static double distance(double ax,double ay,double bx,double by){return Math.hypot(delta(ax,bx,WORLD),delta(ay,by,WORLD));}
+    public static final class Food {
+        public final double x,y;
+        public Food(double x,double y){this.x=wrap(x,WORLD);this.y=wrap(y,WORLD);}
+    }
     public record Genome(String name,Path source,long size,long start,byte[] bytes){
         public Genome {
             if(size<1||size>MAX_FILE_BYTES||start<0||start>=size||bytes.length!=Math.min(size,WINDOW_BYTES))
@@ -41,6 +49,19 @@ public final class FilePond {
             return new Genome("Hybrid",null,n,0,result);
         }
     }
+    /** Uniform reservoir choice among eligible regular files in an explicitly selected folder. */
+    public static Path randomFile(Path folder,Random random)throws IOException{
+        Path chosen=null;long count=0;
+        try(var entries=java.nio.file.Files.newDirectoryStream(folder)){
+            for(Path path:entries){try{
+                if(!java.nio.file.Files.isRegularFile(path,java.nio.file.LinkOption.NOFOLLOW_LINKS))continue;
+                long n=java.nio.file.Files.size(path);if(n<1||n>MAX_FILE_BYTES)continue;
+                if(random.nextLong(++count)==0)chosen=path;
+            }catch(IOException|SecurityException ignored){}}
+        }
+        if(chosen==null)throw new IOException("No nonempty files up to 256 MiB in selected folder");
+        return chosen;
+    }
     public static Genome read(Path path,long offset)throws IOException{
         try(RandomAccessFile file=new RandomAccessFile(path.toFile(),"r")){
             long size=file.length();
@@ -69,9 +90,13 @@ public final class FilePond {
         public final double scale;
         public final double[] localX,localY,oldX,oldY;
         public double x,y,vx,vy,angle,spin,age;
+        public int meals;
+        public double nourishment,callGlow;
+        public boolean held;
+        public Food target;
         public final float hue;
         public Swimmer(Genome genome,double x,double y,double angle){
-            this.genome=genome;this.x=x;this.y=y;this.angle=angle;
+            this.genome=genome;this.x=wrap(x,WORLD);this.y=wrap(y,WORLD);this.angle=angle;
             motion=new FileCreature.Motion(FileCreature.grow(genome.bytes,0,FileCreature.MAX_NODES));
             motion.alive=true;motion.pose();
             int n=motion.energy.length;localX=new double[n];localY=new double[n];oldX=new double[n];oldY=new double[n];
@@ -92,21 +117,28 @@ public final class FilePond {
         public double py(int i){return y+Math.sin(angle)*localX[i]+Math.cos(angle)*localY[i];}
         public int hit(double mx,double my){
             int best=-1;double distance=17;
-            for(int i=0;i<localX.length;i++){double d=Math.hypot(px(i)-mx,py(i)-my);if(d<distance){best=i;distance=d;}}
+            for(int i=0;i<localX.length;i++){double d=distance(px(i),py(i),mx,my);if(d<distance){best=i;distance=d;}}
             return best;
         }
         public void ripple(double mx,double my,double strength){
-            double dx=x-mx,dy=y-my,d=Math.hypot(dx,dy);
+            double dx=delta(mx,x,WORLD),dy=delta(my,y,WORLD),d=Math.hypot(dx,dy);
             if(d>165)return;
             double force=strength*(1-d/165);
             if(d<1){dx=Math.cos(angle);dy=Math.sin(angle);d=1;}
             vx+=force*dx/d;vy+=force*dy/d;spin+=force*.018*Math.sin(angle-Math.atan2(dy,dx));
             int near=0;double best=Double.MAX_VALUE;
-            for(int i=0;i<localX.length;i++){double dd=Math.hypot(px(i)-mx,py(i)-my);if(dd<best){best=dd;near=i;}}
+            for(int i=0;i<localX.length;i++){double dd=distance(px(i),py(i),mx,my);if(dd<best){best=dd;near=i;}}
             motion.energy[near]=Math.max(motion.energy[near],Math.min(1,force*.65));
         }
+        public void grab(){held=true;vx=vy=spin=0;}
+        public void drag(double nx,double ny){x=wrap(nx,WORLD);y=wrap(ny,WORLD);}
+        public void release(){held=false;}
+        public void eat(){meals++;nourishment=1;target=null;motion.poke(0);}
+        public void call(){callGlow=1;motion.poke(0);}
+        public boolean reaches(Food food){return distance(px(0),py(0),food.x,food.y)<14;}
         public void step(double width,double height,double current){
             age+=1.0/60;
+            nourishment=Math.max(0,nourishment-.002);callGlow=Math.max(0,callGlow-.018);
             System.arraycopy(localX,0,oldX,0,localX.length);System.arraycopy(localY,0,oldY,0,localY.length);
             motion.step();geometry();
             double fx=0,fy=0,torque=0,weight=0,inertia=1;
@@ -119,18 +151,20 @@ public final class FilePond {
                 fx+=ax;fy+=ay;torque+=localX[i]*ay-localY[i]*ax;
                 inertia+=w*(localX[i]*localX[i]+localY[i]*localY[i]);weight+=w;
             }
+            if(held)return;
             double c=Math.cos(angle),s=Math.sin(angle);
             vx=vx*.965+(c*fx-s*fy)/Math.max(1,weight)*1.3;
             vy=vy*.965+(s*fx+c*fy)/Math.max(1,weight)*1.3;
             spin=spin*.94+torque/inertia*.65;
-            // A visible circulating current: environment, not file-derived propulsion.
-            vx+=current*.028*Math.sin(y*.013+age*.2);
-            vy+=current*.028*Math.cos(x*.012-age*.17);
+            // Periodic environmental current, continuous across the world seam.
+            vx+=current*.028*Math.sin(y/WORLD*2*Math.PI+age*.2);
+            vy+=current*.028*Math.cos(x/WORLD*2*Math.PI-age*.17);
+            if(target!=null){double dx=delta(px(0),target.x,WORLD),dy=delta(py(0),target.y,WORLD),d=Math.max(1,Math.hypot(dx,dy));
+                vx+=.16*dx/d;vy+=.16*dy/d;}
+            if(nourishment>0){vx+=nourishment*.008*Math.cos(angle);vy+=nourishment*.008*Math.sin(angle);}
             double speed=Math.hypot(vx,vy);if(speed>5){vx*=5/speed;vy*=5/speed;}
             spin=Math.max(-.09,Math.min(.09,spin));angle+=spin;x+=vx;y+=vy;
-            double margin=20;
-            if(x<margin){x=margin;vx=Math.abs(vx)*.65;}if(x>width-margin){x=Math.max(margin,width-margin);vx=-Math.abs(vx)*.65;}
-            if(y<margin){y=margin;vy=Math.abs(vy)*.65;}if(y>height-margin){y=Math.max(margin,height-margin);vy=-Math.abs(vy)*.65;}
+            x=wrap(x,WORLD);y=wrap(y,WORLD);
         }
     }
 }

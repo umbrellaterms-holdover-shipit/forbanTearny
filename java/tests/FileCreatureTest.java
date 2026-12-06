@@ -32,6 +32,17 @@ public final class FileCreatureTest {
             try(var f=new java.io.RandomAccessFile(p.toFile(),"rw")){f.setLength(capabilities.FilePond.MAX_FILE_BYTES+1);}
             boolean rejected=false;try{capabilities.FilePond.read(p,0);}catch(java.io.IOException e){rejected=true;}check(rejected,"oversize rejected");
         }finally{java.nio.file.Files.deleteIfExists(p);}
+        check(capabilities.FilePond.wrap(1001,1000)==1&&capabilities.FilePond.wrap(-1,1000)==999,"world wraps");
+        check(capabilities.FilePond.delta(999,1,1000)==2,"shortest seam displacement");
+        var s=new capabilities.FilePond.Swimmer(capabilities.FilePond.sample(1),999,100,0);
+        s.grab();s.drag(1002,-2);s.step(1000,1000,1);
+        check(s.x==2&&s.y==998,"held drag wraps and ignores current");s.release();
+        s.eat();s.call();check(s.meals==1&&s.nourishment==1&&s.callGlow==1,"actions");
+        var folder=java.nio.file.Files.createTempDirectory("pond-random");
+        try{var valid=folder.resolve("one.bin");java.nio.file.Files.write(valid,new byte[]{1});java.nio.file.Files.createFile(folder.resolve("empty"));
+            check(capabilities.FilePond.randomFile(folder,new java.util.Random(2)).equals(valid),"random eligible file");
+            java.nio.file.Files.delete(valid);java.nio.file.Files.delete(folder.resolve("empty"));
+        }finally{java.nio.file.Files.deleteIfExists(folder);}
         System.out.println("FileCreatureTest passed");
     }
 }
