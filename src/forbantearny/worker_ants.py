@@ -184,8 +184,15 @@ def java_compile(root):
     files=sorted(p for base in ("java/src","java/tests") for p in (root/base).rglob("*.java"))
     if not files:
         return "blocked",{"reason":"no-java-sources"}
-    # Fixed tool invocation; no model-supplied commands, annotation processors,
-    # build scripts, tests or external dependencies.
+    # Fixed tool invocation; use only the project-local, already installed jars.
+    # No downloads, model-supplied commands, processors or build scripts.
+    lib=root/"lib"
+    if (root/"java/src/genefallnative/GenefallNative.java").is_file():
+        required=("lwjgl.jar","lwjgl-glfw.jar","lwjgl-opengl.jar")
+        joml=any(p.is_file() and not any(s in p.name for s in ("sources","javadoc","primitives"))
+                 for p in lib.glob("joml-*.jar"))
+        if not joml or any(not (lib/name).is_file() for name in required):
+            return "blocked",{"reason":"project-local-graphics-jars-missing"}
     with tempfile.TemporaryDirectory(prefix="ant-javac-") as tmp:
         dest=Path(tmp)
         args=dest/"sources.txt"
@@ -194,7 +201,7 @@ def java_compile(root):
         args.write_text("\n".join(quote(p.resolve()) for p in files),encoding="utf-8")
         try:
             p=subprocess.run([javac,"--release","17","-proc:none","-encoding","UTF-8",
-                              "-d",str(dest/"classes"),"@"+str(args)],cwd=root,
+                              "-classpath",str(lib/"*"),"-d",str(dest/"classes"),"@"+str(args)],cwd=root,
                              capture_output=True,timeout=120)
         except (OSError,subprocess.TimeoutExpired):
             return "blocked",{"reason":"compiler-unavailable-or-timeout"}

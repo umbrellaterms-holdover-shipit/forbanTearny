@@ -610,3 +610,6 @@ Desktop.ini
 
 # Worker ant local receipts and diagnostic data
 /.worker-ants/
+
+# Machine-local copied Java runtime (user supplies this directory).
+/[Ll]ib/
