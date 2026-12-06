@@ -17,7 +17,7 @@ public final class Playground {
             grid.add(tile("04 / RANDOMNESS","Keflex Playground","Turn file material into a living bitstream.",KeflexPlayground::show));
             grid.add(tile("05 / INHERITANCE","Genetics Playground","Breed files and inspect the offspring.",GeneticsPlayground::show));
             grid.add(tile("06 / DISTRIBUTIONS","Randomness Laboratory","Compare distributions and temporal patterns.",RandomnessLaboratory::show));
-            grid.add(tile("07 / MORPHOGENESIS","File Creature","Grow, poke and mutate a file-derived organism.",FileCreaturePlayground::show));
+            grid.add(tile("07 / MORPHOGENESIS","File Creature","Stir a living pond of file-derived creatures.",FileCreaturePlayground::show));
             grid.add(tile("08 / AUDIO","WAV Inspector","Inspect sound as sample material.",WavInspector::show));
             grid.add(tile("09 / TRANSFORM","Audio Transform Lab","Gain, channels and resampling.",AudioTransformLab::show));
             grid.add(tile("10 / DEVICES","Audio Device Lab","Record and monitor local devices.",AudioDeviceLab::show));

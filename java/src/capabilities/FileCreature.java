@@ -69,6 +69,7 @@ public final class FileCreature {
         public final double[] energy,x,y;
         private final double[] next,heading;
         public double time;
+        public boolean alive;
         public Motion(Body body){
             this.body=body;int n=body.organs.size();
             energy=new double[n];next=new double[n];x=new double[n];y=new double[n];heading=new double[n];
@@ -92,8 +93,8 @@ public final class FileCreature {
                 Organ o=nodes.get(i),p=nodes.get(o.parent);
                 double spread=Math.toRadians(p.angle*160.0/63);
                 double turn=o.siblings==1?0:spread*(o.slot/(double)(o.siblings-1)-.5);
-                double wave=Math.sin(time*(.6+o.frequency*.4)*2*Math.PI+o.depth*.8);
-                double flex=o.contraction/15.0*energy[i]*wave;
+                double wave=Math.sin(time*(.35+o.frequency*.13)*2*Math.PI+o.depth*.8+(alive?o.slot*1.17+i*.11:0));
+                double flex=o.contraction/15.0*(alive?.36+.64*energy[i]:energy[i])*wave;
                 heading[i]=heading[o.parent]+turn+flex*.45;
                 double length=(16+o.length*3)*(1+flex*.18);
                 x[i]=x[o.parent]+Math.cos(heading[i])*length;
@@ -101,7 +102,7 @@ public final class FileCreature {
             }
         }
         public Motion copy(){
-            Motion m=new Motion(body);System.arraycopy(energy,0,m.energy,0,energy.length);m.time=time;m.pose();return m;
+            Motion m=new Motion(body);System.arraycopy(energy,0,m.energy,0,energy.length);m.time=time;m.alive=alive;m.pose();return m;
         }
         /** One second of explicitly triggered oscillator sonification of the current pulse.
          * Not a Ganglion neural graph or a recording of the room. */

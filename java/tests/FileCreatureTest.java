@@ -3,7 +3,7 @@ import java.util.Arrays;
 
 public final class FileCreatureTest {
     static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
-    public static void main(String[] args){
+    public static void main(String[] args) throws Exception {
         var bits=new FileCreature.Bits(new byte[]{(byte)0xaa,0x55},0);
         check(bits.next(2)==2&&bits.next(6)==42&&bits.next(8)==85&&bits.next(8)==170,"low-bit-first and wrap");
         var empty=FileCreature.grow(new byte[]{0},0,96);check(empty.organs().size()==1&&!empty.truncated(),"zero genome");
@@ -18,6 +18,20 @@ public final class FileCreatureTest {
         for(int i=0;i<10000;i++)m.step();
         check(Arrays.stream(m.energy).allMatch(v->Double.isFinite(v)&&v>=0&&v<=1),"bounded dynamics");
         byte[] pcm=m.audition(0);check(pcm.length==48000&&Arrays.mismatch(pcm,new byte[pcm.length])>=0,"audible pulse data");
+        var p=java.nio.file.Files.createTempFile("pond",".bin");
+        try{
+            try(var f=new java.io.RandomAccessFile(p.toFile(),"rw")){f.setLength(capabilities.FilePond.MAX_FILE_BYTES);f.seek(f.length()-1);f.write(0x83);f.seek(0);f.write(0x45);}
+            var genome=capabilities.FilePond.read(p,capabilities.FilePond.MAX_FILE_BYTES-1);
+            check(genome.bytes().length==384&&(genome.bytes()[0]&255)==0x83&&(genome.bytes()[1]&255)==0x45,"256 MiB region wraps without reading full file");
+            var swimmer=new capabilities.FilePond.Swimmer(capabilities.FilePond.sample(1),200,200,0);
+            swimmer.ripple(190,200,2);for(int i=0;i<180;i++)swimmer.step(500,500,.5);
+            check(Double.isFinite(swimmer.x)&&Double.isFinite(swimmer.y)&&Math.hypot(swimmer.x-200,swimmer.y-200)>1,"responsive moving swimmer");
+            var aGenome=capabilities.FilePond.sample(0);
+            check(!Arrays.equals(aGenome.bytes(),aGenome.mutate(new java.util.Random(3),8).bytes()),"mutant differs");
+            check(capabilities.FilePond.Genome.cross(aGenome,aGenome,new java.util.Random(2)).bytes().length==aGenome.bytes().length,"hybrid size");
+            try(var f=new java.io.RandomAccessFile(p.toFile(),"rw")){f.setLength(capabilities.FilePond.MAX_FILE_BYTES+1);}
+            boolean rejected=false;try{capabilities.FilePond.read(p,0);}catch(java.io.IOException e){rejected=true;}check(rejected,"oversize rejected");
+        }finally{java.nio.file.Files.deleteIfExists(p);}
         System.out.println("FileCreatureTest passed");
     }
 }
