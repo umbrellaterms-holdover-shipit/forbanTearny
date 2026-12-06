@@ -16,7 +16,10 @@ public final class FilePond {
     public static double distance(double ax,double ay,double bx,double by){return Math.hypot(delta(ax,bx,WORLD),delta(ay,by,WORLD));}
     public static final class Food {
         public final double x,y;
-        public Food(double x,double y){this.x=wrap(x,WORLD);this.y=wrap(y,WORLD);}
+        private final byte[] material;
+        public Food(double x,double y){this(x,y,new byte[]{0x43,0x6f,0x2d,0x58});}
+        public Food(double x,double y,byte[] material){if(material.length==0||material.length>WINDOW_BYTES)throw new IllegalArgumentException("Invalid food");this.x=wrap(x,WORLD);this.y=wrap(y,WORLD);this.material=material.clone();}
+        public byte[] material(){return material.clone();}
     }
     public record Genome(String name,Path source,long size,long start,byte[] bytes){
         public Genome {
@@ -38,6 +41,16 @@ public final class FilePond {
             for(int i=0;i<count;i++)FileCreature.flip(copy,random.nextInt(n),random.nextInt(8));
             if(java.util.Arrays.equals(copy,bytes))FileCreature.flip(copy,0,0);
             return new Genome(name+" ·",source,size,start,copy);
+        }
+        /** Raw-byte native Keflex ingestion: zero-pad, rotate right by read pointer, XOR.
+         * A derived region is no longer represented as an unchanged source-file region. */
+        public Genome ingest(byte[] other,int pointer){
+            if(other.length<1||other.length>WINDOW_BYTES)throw new IllegalArgumentException("Invalid meal");
+            int n=Math.max(bytes.length,other.length),shift=Math.floorMod(pointer,n);
+            byte[] result=new byte[n];
+            for(int i=0;i<bytes.length;i++)result[(i+shift)%n]=bytes[i];
+            for(int i=0;i<other.length;i++)result[i]^=other[i];
+            return new Genome(name.endsWith(" · fed")?name:name+" · fed",null,n,0,result);
         }
         public static Genome cross(Genome a,Genome b,Random random){
             int n=Math.max(a.bytes.length,b.bytes.length);
@@ -85,18 +98,22 @@ public final class FilePond {
         return new Genome("Pondling "+(variant+1),null,data.length,0,data);
     }
     public static final class Swimmer{
-        public final Genome genome;
-        public final FileCreature.Motion motion;
-        public final double scale;
-        public final double[] localX,localY,oldX,oldY;
+        public Genome genome;
+        public FileCreature.Motion motion;
+        public double scale;
+        public double[] localX,localY,oldX,oldY;
         public double x,y,vx,vy,angle,spin,age;
         public int meals;
         public double nourishment,callGlow;
         public boolean held;
-        public Food target;
-        public final float hue;
+        public int biteTicks;
+        public double nextBite,nextCall,nextWake;
+        public float hue;
         public Swimmer(Genome genome,double x,double y,double angle){
             this.genome=genome;this.x=wrap(x,WORLD);this.y=wrap(y,WORLD);this.angle=angle;
+            develop();nextBite=2+hue*5;nextCall=1+hue*7;nextWake=.15+hue*.8;
+        }
+        private void develop(){
             motion=new FileCreature.Motion(FileCreature.grow(genome.bytes,0,FileCreature.MAX_NODES));
             motion.alive=true;motion.pose();
             int n=motion.energy.length;localX=new double[n];localY=new double[n];oldX=new double[n];oldY=new double[n];
@@ -133,11 +150,14 @@ public final class FilePond {
         public void grab(){held=true;vx=vy=spin=0;}
         public void drag(double nx,double ny){x=wrap(nx,WORLD);y=wrap(ny,WORLD);}
         public void release(){held=false;}
-        public void eat(){meals++;nourishment=1;target=null;motion.poke(0);}
+        public void bite(){biteTicks=45;motion.poke(0);}
+        public void eat(){meals++;nourishment=1;biteTicks=0;motion.poke(0);}
+        public void ingest(byte[] material){genome=genome.ingest(material,motion.body.nextByte());develop();eat();nextBite=age+3+hue*4;}
+        public boolean canEat(Swimmer prey){return prey!=this&&!prey.held&&distance(px(0),py(0),prey.px(0),prey.py(0))<20;}
         public void call(){callGlow=1;motion.poke(0);}
         public boolean reaches(Food food){return distance(px(0),py(0),food.x,food.y)<14;}
         public void step(double width,double height,double current){
-            age+=1.0/60;
+            age+=1.0/60;if(biteTicks>0)biteTicks--;
             nourishment=Math.max(0,nourishment-.002);callGlow=Math.max(0,callGlow-.018);
             System.arraycopy(localX,0,oldX,0,localX.length);System.arraycopy(localY,0,oldY,0,localY.length);
             motion.step();geometry();
@@ -159,8 +179,6 @@ public final class FilePond {
             // Periodic environmental current, continuous across the world seam.
             vx+=current*.028*Math.sin(y/WORLD*2*Math.PI+age*.2);
             vy+=current*.028*Math.cos(x/WORLD*2*Math.PI-age*.17);
-            if(target!=null){double dx=delta(px(0),target.x,WORLD),dy=delta(py(0),target.y,WORLD),d=Math.max(1,Math.hypot(dx,dy));
-                vx+=.16*dx/d;vy+=.16*dy/d;}
             if(nourishment>0){vx+=nourishment*.008*Math.cos(angle);vy+=nourishment*.008*Math.sin(angle);}
             double speed=Math.hypot(vx,vy);if(speed>5){vx*=5/speed;vy*=5/speed;}
             spin=Math.max(-.09,Math.min(.09,spin));angle+=spin;x+=vx;y+=vy;

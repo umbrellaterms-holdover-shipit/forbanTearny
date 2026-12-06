@@ -43,6 +43,12 @@ public final class FileCreatureTest {
             check(capabilities.FilePond.randomFile(folder,new java.util.Random(2)).equals(valid),"random eligible file");
             java.nio.file.Files.delete(valid);java.nio.file.Files.delete(folder.resolve("empty"));
         }finally{java.nio.file.Files.deleteIfExists(folder);}
+        var eater=new capabilities.FilePond.Swimmer(new capabilities.FilePond.Genome("A",null,2,0,new byte[]{1,2}),999,50,0);
+        var meal=new byte[]{4,8,16};var ingested=eater.genome.ingest(meal,1);
+        check(Arrays.equals(ingested.bytes(),new byte[]{4,9,18}),"zero pad rotate xor");
+        eater.bite();check(eater.biteTicks>0,"eat is active action");eater.ingest(meal);check(eater.meals==1&&eater.biteTicks==0&&eater.genome.source()==null,"ingestion redevelops");
+        var near=capabilities.PondAudio.spatial(1,50,999,50);var far=capabilities.PondAudio.spatial(300,50,999,50);
+        check(near.gain()>far.gain()&&near.lowpass()>far.lowpass()&&near.pan()>0,"spatial audio seam, attenuation and filtering");
         System.out.println("FileCreatureTest passed");
     }
 }
