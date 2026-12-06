@@ -1,6 +1,8 @@
 import javax.swing.*;
 import java.awt.*;
 import toys.FileByteExplorer;
+import toys.ResourceInspector;
+import toys.IpcPlayground;
 
 public final class Playground {
     public static void main(String[] args) {
@@ -12,7 +14,13 @@ public final class Playground {
             panel.add(new JLabel("Pick something to play with."), BorderLayout.NORTH);
             JButton bytes = new JButton("File Byte Explorer");
             bytes.addActionListener(e -> FileByteExplorer.show());
-            panel.add(bytes, BorderLayout.CENTER);
+            JPanel toys = new JPanel(new GridLayout(0, 1, 4, 4));
+            toys.add(bytes);
+            JButton resources = new JButton("Resource Inspector");
+            resources.addActionListener(e -> ResourceInspector.show()); toys.add(resources);
+            JButton ipc = new JButton("FileChannel Playground");
+            ipc.addActionListener(e -> IpcPlayground.show()); toys.add(ipc);
+            panel.add(toys, BorderLayout.CENTER);
             frame.setContentPane(panel); frame.pack(); frame.setLocationByPlatform(true); frame.setVisible(true);
         });
     }

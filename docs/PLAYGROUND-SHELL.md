@@ -30,6 +30,8 @@ language > exit
 
 Quotes preserve spaces; backslashes stay literal. Double a matching quote inside a quoted value to include it. `help` is contextual; `help bytes` works from the root. `use` creates or switches, `switch` selects, `back` keeps state, `close` discards it. Up to 32 instances; byte files are capped at 16 MiB each. For real-world large files close unused instances. All state is memory-only. No commands execute files or reveal API keys. Model checks only inspect availability. Tab completion is available where stdlib readline exists (typically not standard Windows Python); no new dependency is required. No history file. Ctrl+C is cooperative, not a guarantee of interruption for future native calls.
 
-The registry has callable operations, parameter/effect metadata, and instance lifecycle independent of terminal parsing. Build 4 can use this directly for JSON requests, without scraping stdout. This build intentionally exposes only three capability groups, not the entire catalogue. Java worker and richer shell controls follow.
+The registry has callable operations, parameter/effect metadata, and instance lifecycle independent of terminal parsing. Build 4 can use this directly for JSON requests, without scraping stdout. Build 3 initially exposes three capability groups; Build 4 adds IPC. The entire catalogue is not yet exposed. Java worker and richer shell controls follow.
 
 Tests: with existing environment and package available, `python -m unittest discover -s tests -p test_playground_shell.py`. For Windows manually try the example, a path with spaces/backslashes, Ctrl+C and EOF. No actual model/device usage is required.
+
+Build 4 adds `use ipc` then `roundtrip "hello"` for a real disposable FileChannel roundtrip. The Java worker shares this registry. See PLAYGROUND-WORKER.md.

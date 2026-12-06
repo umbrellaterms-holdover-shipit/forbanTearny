@@ -93,7 +93,32 @@ def operation(fn, params, description, effect="read", result="JSON"):
             "effect": effect, "result": result}
 
 
+def ipc_roundtrip(state, text):
+    from tempfile import TemporaryDirectory
+    from forbantearny.ipc import FileChannel
+    if not isinstance(text, str):
+        raise ValueError("Message must be text")
+    payload = text.encode("utf-8")
+    if len(payload) > 4096:
+        raise ValueError("Message exceeds 4096 UTF-8 bytes")
+    with TemporaryDirectory(prefix="forban-ipc-") as root:
+        channel = FileChannel("toy", root=root, slots=2, block_size=4096)
+        before = channel.inspect()
+        channel.write(payload, timeout=0)
+        published = channel.inspect()
+        block = channel.read(timeout=0)
+        claimed = channel.inspect()
+        received = block.data.decode("utf-8")
+        block.ack()
+        return {"before": before, "published": published, "claimed": claimed,
+                "after": channel.inspect(), "received": received, "bytes": len(payload)}
+
+
 CAPABILITIES = {
+    "ipc": {"description": "Explicit local FileChannel round trip",
+            "factory": dict, "requires": "stdlib; temporary local directory", "operations": {
+                "roundtrip": operation(ipc_roundtrip, ("text",), "Publish, claim and acknowledge UTF-8 bytes", "temporary-write"),
+            }},
     "config": {"description": "Inspect project and local resource paths",
                "factory": dict, "requires": "stdlib", "operations": {
                    "root": operation(config_root, (), "Show effective project root"),

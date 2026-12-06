@@ -25,3 +25,11 @@ Status: implemented in src/forbantearny/playground/. Standard-library interactiv
 Validation: six focused regression cases authored (parser, session lifecycle, existing config and language operations, invalid commands/completion, direct registry invocation). Source inspected and static file shape checked before commit. Tests were not executed in this turn: the execution container has no checkout and cannot resolve GitHub; Windows/IDEA and real model inventory also remain unverified. Run the command in PLAYGROUND-SHELL.md locally. No claim of a passed test suite. Standard Windows Python may lack readline; completion gracefully unavailable. Byte state is bounded per instance, not a global memory budget.
 
 Next: Build 4, persistent Java/Python bridge. Address any regression failures first. Use the registry's describe/new_instance/invoke/reset functions directly.
+
+## Build 4 — persistent Java/Python bridge
+
+Status: implemented. JSON-lines worker (version, request IDs, structured errors, discovery and instance lifecycle), dependency-free Java JSON codec and persistent process client, interpreter discovery with explicit path override, 30-second request deadline, bounded frames and one active request per toy. Resource Inspector and FileChannel Playground independently runnable; launcher updated. Actual shared config/model inventory and FileChannel operations are used, not stubs. No downloads or paid calls. Disconnect kills the owned worker; outcome may be unknown and no retry occurs. GUI lifecycle and transport are local-only, not a security sandbox.
+
+Validation: reviewed Build 3 tokenizer/config source against its regression expectations, inspected IPC contract, authored Python worker regression and Java end-to-end test. Local container git clone/ls-remote failed (GitHub DNS unavailable); no repository checkout, no compilation or runtime test run in this turn. Do not report tests as passing. Windows interpreter selection, GUI, and shutdown behavior need real execution. Existing archive metadata untouched. The GUI IPC demo uses a disposable single-process producer/consumer; multi-process stress is not implemented here.
+
+Next: Build 5, Keflex. First execute the shell/worker tests when a checkout is available, fix any failures, then expose actual Python Keflex and its state via the worker and standalone Java toy.
