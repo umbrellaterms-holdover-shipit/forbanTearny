@@ -52,3 +52,5 @@ keflex > load "C:\My Folder\poem.txt" clock
 Clock mode selects the starting byte using the original constructor; rewind repeats that captured offset and restores the original material. No automatic file changes or downloads.
 
 Build 6: `use genetics`, `breed file`, `breed random 42 70`, `info 0`, `mutate 12 42`, `save "offspring.bin"`. Use `load a PATH`, `load b PATH` and `load mask PATH` for explicit inputs. Saving requires a new .bin path; no overwrite.
+
+Build 7: `use randomness`, `sample zero`, `compare 128 16 42 0`, `sample ramp`, `compare 1024 32 42 3 "water"`. Results include bounded raw draws, histogram counts and descriptive metrics from each fresh generator.

@@ -116,9 +116,17 @@ def ipc_roundtrip(state, text):
 
 from . import keflex_adapter as keflex
 from . import genetics_adapter as genetics
+from . import randomness_adapter as randomness
 
 
 CAPABILITIES = {
+    "randomness": {"description": "Compare file-derived and standard random streams",
+                   "factory": randomness.create, "requires": "existing NumPy for Keflex", "operations": {
+                       "info": operation(randomness.info, (), "Inspect source"),
+                       "load": operation(randomness.load, ("path",), "Read explicit genome file", "local-read"),
+                       "sample": operation(randomness.sample, ("kind?",), "Choose text, zero, ramp or alternating", "session"),
+                       "compare": operation(randomness.compare, ("count?", "bins?", "seed?", "offset?", "text?"), "Compare fresh streams and lag diagnostics"),
+                   }},
     "genetics": {"description": "File crossover, inheritance masks and bit mutation",
                  "factory": genetics.create, "requires": "existing NumPy", "operations": {
                      "load": operation(genetics.load, ("role", "path"), "Load a, b or mask", "local-read"),
