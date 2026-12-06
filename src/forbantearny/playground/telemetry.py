@@ -70,6 +70,18 @@ class Session:
         self._write({"event":"command","instrument":"cli:"+cap,"operation":op,
                      "ok":bool(ok),"duration_ms":max(0,int(duration_ms)),"at_ms":self.elapsed()})
 
+    def failure(self, capability, operation, exc):
+        from .registry import CAPABILITIES, describe
+        from .shell import GLOBAL
+        from .error_details import diagnostic
+        cap = capability if capability in CAPABILITIES else "root"
+        allowed = set(GLOBAL) | {"?","quit","parse"}
+        if cap != "root":
+            allowed.update(describe(cap)[cap]["operations"])
+        op = operation if operation in allowed else "unknown-command"
+        self._write({"event":"error","instrument":"cli:"+cap,"operation":op,
+                     "background":False,"count":1,"at_ms":self.elapsed(),**diagnostic(exc)})
+
     def close(self):
         self._write({"event":"session_end","at_ms":self.elapsed()})
         self.closed=True
@@ -81,6 +93,7 @@ def summarize(paths):
                                "actions":Counter(),"inputs":Counter(),"operations":Counter(),
                                "background_calls":0,"failures":0,"job_errors":0,"commands":0})
     seen=set()
+    errors=Counter()
     sessions=complete=malformed=0
     for path in paths:
         try:
@@ -103,11 +116,14 @@ def summarize(paths):
                         event=e.get("event")
                         if event=="session_end":
                             ended=True;continue
-                        if event not in ("window_open","window_interval","command"):continue
+                        if event not in ("window_open","window_interval","command","error"):continue
                         key=e.get("instrument")
                         if not isinstance(key,str) or len(key)>100:raise ValueError()
                         t=totals[key]
-                        if event=="window_open":t["opens"]+=1
+                        if event=="error":
+                            fingerprint=json.dumps({k:e.get(k) for k in ("instrument","operation","language","type","frames","background")},sort_keys=True)
+                            errors[fingerprint]+=max(0,int(e.get("count",1)))
+                        elif event=="window_open":t["opens"]+=1
                         elif event=="command":
                             t["commands"]+=1;t["operations"][e["operation"]]+=1
                             t["failures"]+=int(not e.get("ok",False))
@@ -127,7 +143,8 @@ def summarize(paths):
         except (OSError,ValueError,TypeError,UnicodeError):
             malformed+=1
     return {"sessions":sessions,"complete_sessions":complete,"incomplete_sessions":sessions-complete,
-            "malformed_records_or_files":malformed,"instruments":dict(sorted(totals.items()))}
+            "malformed_records_or_files":malformed,"instruments":dict(sorted(totals.items())),
+            "error_groups":[{**json.loads(k),"count":n} for k,n in errors.most_common()]}
 
 
 def main():

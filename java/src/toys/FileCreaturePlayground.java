@@ -89,14 +89,14 @@ public final class FileCreaturePlayground {
                     if(size<1||size>FilePond.MAX_FILE_BYTES)throw new java.io.IOException("File must contain 1 byte to 256 MiB");
                     long offset=exact==null?random.nextLong(size):exact;
                     result.add(FilePond.read(p,offset));
-                }catch(Exception ex){errors.add(p.getFileName()+": "+ex.getMessage());}
+                }catch(Exception ex){UsageTelemetry.reportFailure(frame,"pond-hatch-file",ex);errors.add(p.getFileName()+": "+ex.getMessage());}
                 return result;
             }
             protected void done(){
                 loading=false;if(closed)return;
                 try{var genomes=get();event("pond-hatch-file",false,!genomes.isEmpty());for(var g:genomes)add(g,cameraX+(random.nextDouble()-.5)*220,cameraY+(random.nextDouble()-.5)*220);
                     status.setText(errors.isEmpty()?"Hatched "+genomes.size()+" creature(s)"+(paths.size()>requested.size()?"; pond capacity reached.":"."):String.join(" | ",errors));
-                }catch(Exception e){event("pond-hatch-file",false,false);status.setText("Load failed: "+e.getMessage());}
+                }catch(Exception e){UsageTelemetry.reportFailure(frame,"pond-hatch-file",e);event("pond-hatch-file",false,false);status.setText("Load failed: "+e.getMessage());}
             }
         }.execute();
     }
@@ -119,7 +119,7 @@ public final class FileCreaturePlayground {
         new SwingWorker<FilePond.Genome,Void>(){
             protected FilePond.Genome doInBackground()throws Exception{Path path=FilePond.randomFile(folder,random);return FilePond.read(path,random.nextLong(Files.size(path)));}
             protected void done(){loading=false;if(closed)return;try{var g=get();event("pond-random-file",false,true);add(g,cameraX+(random.nextDouble()-.5)*180,cameraY+(random.nextDouble()-.5)*180);status.setText("Hatched random file: "+g.name());}
-                catch(Exception e){event("pond-random-file",false,false);status.setText("Random file: "+(e.getCause()==null?e.getMessage():e.getCause().getMessage()));}}
+                catch(Exception e){UsageTelemetry.reportFailure(frame,"pond-random-file",e);event("pond-random-file",false,false);status.setText("Random file: "+(e.getCause()==null?e.getMessage():e.getCause().getMessage()));}}
         }.execute();
     }
     void placeFood(double x,double y){if(food.size()>=128)food.remove(0);byte[] bytes=new byte[4];random.nextBytes(bytes);food.add(new FilePond.Food(x,y,bytes));event("pond-food",false,true);canvas.repaint();}
@@ -221,7 +221,7 @@ public final class FileCreaturePlayground {
     void exact(){
         if(selected==null||selected.genome.source()==null){status.setText("Select a creature hatched from a real file.");return;}
         String input=JOptionPane.showInputDialog(frame,"Start byte (0 to "+(selected.genome.size()-1)+")",Long.toString(selected.genome.start()));
-        if(input!=null)try{event("pond-exact-offset",false,true);open(List.of(selected.genome.source()),Long.parseLong(input.trim()));}catch(NumberFormatException e){status.setText("Enter an integer byte offset.");}
+        if(input!=null)try{event("pond-exact-offset",false,true);open(List.of(selected.genome.source()),Long.parseLong(input.trim()));}catch(NumberFormatException e){UsageTelemetry.reportFailure(frame,"pond-exact-offset",e);status.setText("Enter an integer byte offset.");}
     }
     void audition(){if(selected!=null)makeSound(selected,organ,false);}
     void makeSound(FilePond.Swimmer caller,int index,boolean background){
@@ -287,7 +287,7 @@ public final class FileCreaturePlayground {
                 try{Object data=s.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
                     if(data instanceof List<?> files){ArrayList<Path> paths=new ArrayList<>();for(Object o:files)if(o instanceof File f&&f.isFile())paths.add(f.toPath());
                         if(!paths.isEmpty()){open(paths,null);return true;}}
-                }catch(Exception e){status.setText("Drop failed: "+e.getMessage());}return false;
+                }catch(Exception e){UsageTelemetry.reportFailure(frame,"pond-drop",e);status.setText("Drop failed: "+e.getMessage());}return false;
             }
         });
         UsageTelemetry.register(frame);frame.setVisible(true);starters();clock.start();

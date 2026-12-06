@@ -60,6 +60,14 @@ public final class PythonWorker implements AutoCloseable {
     }
 
     public synchronized Object request(String action, Map<String,?> fields) throws IOException {
+        String operation="invoke".equals(action)&&fields.get("operation") instanceof String s?s:action;
+        try{
+            Object result=requestRaw(action,fields);
+            observeAsync(operation,result);
+            return result;
+        }catch(IOException|RuntimeException ex){UsageTelemetry.requestFailure(operation,ex);throw ex;}
+    }
+    private Object requestRaw(String action, Map<String,?> fields) throws IOException {
         if(closed)throw new IOException("Worker is closed");
         Map<String,Object> msg=new LinkedHashMap<>(fields);
         String id=Long.toString(++nextId);msg.put("version",1);msg.put("id",id);msg.put("action",action);
@@ -91,7 +99,7 @@ public final class PythonWorker implements AutoCloseable {
         if(!(parsed instanceof Map<?,?> m)||!id.equals(m.get("id")))throw new IOException("Invalid response id");
         if(Boolean.TRUE.equals(m.get("ok")))return m.get("result");
         if(Boolean.FALSE.equals(m.get("ok"))&&m.get("error") instanceof Map<?,?> error)
-            throw new RemoteError(error.get("type")+": "+error.get("message"));
+            throw new RemoteError(error.get("type")+": "+error.get("message"),error.get("diagnostic")!=null?error.get("diagnostic"):Map.of("type",String.valueOf(error.get("type"))));
         throw new IOException("Malformed response");
     }
 
@@ -106,7 +114,28 @@ public final class PythonWorker implements AutoCloseable {
         request("open",Map.of("capability",capability,"name",name));
     }
     public boolean alive(){return !closed&&process.isAlive();}
-    public static final class RemoteError extends IOException {RemoteError(String message){super(message);}}
+    public static final class RemoteError extends IOException {
+        final Map<String,Object> diagnostic;
+        RemoteError(String message){this(message,null);}
+        RemoteError(String message,Object detail){super(message);diagnostic=ErrorDetails.python(detail);}
+    }
+    private final Map<String,Object> lastAsync=new HashMap<>();
+    private void observeAsync(String operation,Object result){
+        if(!(result instanceof Map<?,?> m))return;
+        if(operation.startsWith("mic-")){
+            Map<?,?> mic=m.get("mic") instanceof Map<?,?> nested?nested:m;
+            if(mic.containsKey("error"))async("mic-stream",mic.get("error"),mic.get("diagnostic"));
+        }else if(m.containsKey("live")&&m.containsKey("error")){
+            async("tone-stream",m.get("error"),m.get("diagnostic"));
+        }else if(("scan".equals(operation)||"progress".equals(operation)||"stop".equals(operation))&&m.containsKey("running")){
+            async("corpus-scan","failed".equals(m.get("outcome"))?Boolean.TRUE:null,m.get("diagnostic"));
+        }
+    }
+    private void async(String stage,Object error,Object diagnostic){
+        if(error==null){lastAsync.remove(stage);return;}
+        Object safe=ErrorDetails.python(diagnostic);
+        if(!Objects.equals(lastAsync.put(stage,safe),safe))UsageTelemetry.asyncFailure(stage,safe);
+    }
 
     @Override public void close(){
         closed=true;process.destroyForcibly();io.shutdownNow();

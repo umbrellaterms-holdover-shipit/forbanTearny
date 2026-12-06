@@ -66,8 +66,10 @@ public final class PythonToy {
             @Override protected T doInBackground() throws Exception{return UsageTelemetry.job(frame,message,action);}
             @Override protected void done(){
                 busy=false;controls();if(disposed)return;
-                try{T value=get();status.setText("Ready");result.accept(value);}
-                catch(Exception ex){Throwable cause=ex.getCause()==null?ex:ex.getCause();status.setText("Error: "+cause.getMessage());}
+                try{
+                    T value=get();status.setText("Ready");
+                    try{result.accept(value);}catch(RuntimeException ex){UsageTelemetry.reportFailure(frame,"ui-result",ex);throw ex;}
+                }catch(Exception ex){Throwable cause=ex.getCause()==null?ex:ex.getCause();status.setText("Error: "+cause.getMessage());}
             }
         }.execute();
     }

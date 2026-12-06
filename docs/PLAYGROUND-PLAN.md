@@ -194,3 +194,7 @@ The mandatory telemetry acceptance checklist above applies to every build and pa
 ### Worker-ant execution
 
 The experience-led workstreams now have a committed job board at jobs/board.json. See [WORKER-ANTS.md](WORKER-ANTS.md) for the phased implementation, existing source machinery, model tiers, mechanical tools, and review boundary. Planner sets jobs, ants execute bounded work, integrator verifies candidate changes. Preserve the numbered capability roadmap. Initial mechanical workers are local-only; paid/model code execution is not yet implemented.
+
+### Mandatory error telemetry
+
+Every new or modified instrument, CLI and worker error path must include structured error telemetry when observable: stable operation ID, exception category, repository source location where available, background flag and occurrence count. Use UsageTelemetry/ErrorDetails and Python error_details. Never publish raw exception messages, external paths, user input or locals. Surface asynchronous status failures as well as thrown exceptions. Preserve bounds, opt-out, and older schema compatibility; add privacy and failure-path checks. Committed error groups are evidence for worker-ant repair jobs; do not require manual error transcription.

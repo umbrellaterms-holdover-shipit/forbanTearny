@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
+import java.util.List;
 import java.util.concurrent.*;
 
 // Only fixed identifiers and counts. No text, paths, control values or request payloads.
@@ -38,6 +39,7 @@ public final class UsageTelemetry {
     private static final Set<String> OPS=Set.of("audition","bits","breed","centroid","close","compare","corpus-passage","corpus-search","corpus-words","describe","devices","embeddings","forget","hello","histogram","info","ingest","instances","join","load","mic-analyze","mic-devices","mic-info","mic-mix","mic-mix-play","mic-preview","mic-start","mic-stop","mic-use","models","monitor","mutate","open","passage","paths","peek","play","preview","progress","put","random","record","remove","render","replace","reset","reset-phase","rewind","root","roundtrip","sample","save","scan","search","set-root","shutdown","spectrum","start","stats","step","stop","tokens","transform","wavelets","words","pond-bite","pond-ingest","pond-predation","pond-call","pond-audio","pond-audio-queue","pond-drag","pond-pan","pond-zoom","pond-poke","pond-stir","pond-food","pond-bit-flip","pond-exact-offset","pond-hatch-file","pond-random-file");
     private static final Map<Window,Stats> windows=new IdentityHashMap<>();
     private static final ThreadLocal<Stats> context=new ThreadLocal<>();
+    private static final ThreadLocal<Throwable> recordedFailure=new ThreadLocal<>();
     private static final ThreadLocal<Boolean> poll=ThreadLocal.withInitial(()->false);
     private static final long start=System.nanoTime();
     private static final ThreadPoolExecutor writer=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,
@@ -67,6 +69,12 @@ public final class UsageTelemetry {
             Toolkit.getDefaultToolkit().addAWTEventListener(listener,AWTEvent.MOUSE_EVENT_MASK|AWTEvent.MOUSE_MOTION_EVENT_MASK|AWTEvent.MOUSE_WHEEL_EVENT_MASK|AWTEvent.KEY_EVENT_MASK);
             last=System.nanoTime();
             timer=new javax.swing.Timer(1000,e->tick());timer.start();
+            Thread.UncaughtExceptionHandler previous=Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler((thread,error)->{
+                try{Window active=SwingUtilities.isEventDispatchThread()?KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow():null;
+                    failure(get(active),"uncaught",false,ErrorDetails.java(error));}
+                finally{if(previous!=null)previous.uncaughtException(thread,error);else error.printStackTrace(System.err);}
+            });
             Runtime.getRuntime().addShutdownHook(new Thread(UsageTelemetry::finish,"usage-close"));
         }catch(Exception e){enabled=false;System.err.println("Usage telemetry unavailable.");}
     }
@@ -124,10 +132,11 @@ public final class UsageTelemetry {
     private static synchronized void tick(){
         long now=System.nanoTime(),ms=Math.max(0,Math.min(2000,(now-last)/1_000_000));last=now;
         windows.forEach((w,s)->s.time(w.isShowing(),w.isFocused(),now,ms));
-        if(++ticks%10==0)windows.values().forEach(UsageTelemetry::flush);
+        if(++ticks%10==0){windows.values().forEach(UsageTelemetry::flush);flushGlobalFailures();}
     }
     private static void flush(Stats s){
         Map<String,Object> r=s.drain();if(r!=null){r.put("event","window_interval");r.put("at_ms",elapsed());emit(r);}
+        for(Map<String,Object> e:s.drainFailures())emit(e);
     }
     private static synchronized void closed(Window w){
         Stats s=windows.remove(w);if(s==null)return;s.closed=true;flush(s);
@@ -137,21 +146,53 @@ public final class UsageTelemetry {
     private static synchronized void finish(){
         if(file==null||finished)return;finished=true;
         windows.values().forEach(UsageTelemetry::flush);
+        flushGlobalFailures();
         emit(Map.of("event","session_end","at_ms",elapsed(),"open_windows",windows.size()));
         writer.shutdown();
         try{writer.awaitTermination(3,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
     }
     public static <T> T job(JFrame frame,String label,Callable<T> task)throws Exception{
         Stats s=get(frame);Stats prior=context.get();boolean priorPoll=poll.get();
-        context.set(s);poll.set(Set.of("Reading microphone...","Reading live meter...","Reading scan progress...").contains(label));
-        try{return task.call();}catch(Exception e){if(s!=null)s.error();throw e;}
-        finally{context.set(prior);poll.set(priorPoll);}
+        context.set(s);recordedFailure.remove();poll.set(Set.of("Reading microphone...","Reading live meter...","Reading scan progress...").contains(label));
+        try{return task.call();}catch(Exception e){
+            if(s!=null)s.error();
+            if(recordedFailure.get()!=e)failure(s,"job",poll.get(),ErrorDetails.java(e));
+            throw e;
+        }finally{recordedFailure.remove();context.set(prior);poll.set(priorPoll);}
     }
     public static void operation(String name,boolean ok,long ms){
         Stats s=context.get();if(s!=null)s.operation((poll.get()?"background:":"ordinary:")+operationId(name),ok,ms);
     }
     public static void nativeOperation(JFrame frame,String name,boolean background,boolean ok,long ms){
-        Stats s=get(frame);if(s!=null)s.operation((background?"background:":"ordinary:")+operationId(name),ok,ms);
+        Stats s=get(frame);if(s!=null){
+            s.operation((background?"background:":"ordinary:")+operationId(name),ok,ms);
+            if(!ok)failure(s,name,background,ErrorDetails.java(null));
+        }
+    }
+    private static final Set<String> FAILURE_STAGES=Set.of("job","ui-result","uncaught","file-read","mic-stream","tone-stream","corpus-scan","pond-drop");
+    private static final Stats global=new Stats(0,"unclassified");
+    private static String failureOp(String name){return name!=null&&FAILURE_STAGES.contains(name)?name:operationId(name);}
+    private static void failure(Stats s,String operation,boolean background,Map<String,Object> diagnostic){
+        if(!enabled)return;
+        if(s==null)s=global;
+        Map<String,Object> record=new LinkedHashMap<>(diagnostic);
+        record.put("operation",failureOp(operation));record.put("background",background);
+        // Immediately emit first sighting of each fingerprint; repeated errors
+        // are accumulated and flushed with the next interval.
+        Map<String,Object> first=s.failure(record);
+        if(first!=null)emit(first);
+    }
+    public static void requestFailure(String operation,Throwable error){
+        recordedFailure.set(error);failure(context.get(),operation,poll.get(),ErrorDetails.java(error));
+    }
+    public static void asyncFailure(String operation,Object diagnostic){
+        failure(context.get(),operation,true,ErrorDetails.python(diagnostic));
+    }
+    public static void reportFailure(JFrame frame,String operation,Throwable error){
+        failure(get(frame),operation,false,ErrorDetails.java(error));
+    }
+    private static void flushGlobalFailures(){
+        for(Map<String,Object> e:global.drainFailures())emit(e);
     }
     static final class Stats{
         final int id;final String instrument;
@@ -169,6 +210,28 @@ public final class UsageTelemetry {
         }
         synchronized void operation(String name,boolean ok,long ms){
             if(closed)return;long[] a=ops.computeIfAbsent(name,k->new long[3]);a[0]++;if(!ok)a[1]++;a[2]+=Math.max(0,ms);
+        }
+        final Map<String,Map<String,Object>> failures=new LinkedHashMap<>();
+        final Map<String,Long> repeated=new LinkedHashMap<>();
+        synchronized Map<String,Object> failure(Map<String,Object> detail){
+            String key=Json.write(detail);
+            if(failures.containsKey(key)){repeated.merge(key,1L,Long::sum);return null;}
+            if(failures.size()>=128){
+                key="overflow";
+                if(failures.containsKey(key)){repeated.merge(key,1L,Long::sum);return null;}
+                detail=Map.of("language","unknown","type","other-error","frames",List.of(),"operation","other-operation","background",false);
+            }
+            failures.put(key,detail);
+            return errorRecord(detail,1);
+        }
+        private Map<String,Object> errorRecord(Map<String,Object> detail,long count){
+            Map<String,Object> r=new LinkedHashMap<>(detail);
+            r.put("event","error");r.put("window",id);r.put("instrument",instrument);r.put("count",count);r.put("at_ms",elapsed());return r;
+        }
+        synchronized List<Map<String,Object>> drainFailures(){
+            List<Map<String,Object>> out=new ArrayList<>();
+            repeated.forEach((k,n)->out.add(errorRecord(failures.get(k),n)));
+            repeated.clear();return out;
         }
         synchronized Map<String,Object> drain(){
             if(shown==0&&focused==0&&active==0&&errors==0&&inputs.isEmpty()&&actions.isEmpty()&&ops.isEmpty())return null;

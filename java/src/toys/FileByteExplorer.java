@@ -69,7 +69,7 @@ public final class FileByteExplorer {
             @Override protected byte[] doInBackground() throws Exception { return ByteMaterial.read(path); }
             @Override protected void done() {
                 try { install(get(), path.getFileName().toString()); }
-                catch (Exception ex) { refresh(); JOptionPane.showMessageDialog(frame, ex.getCause() == null ? ex.toString() : ex.getCause().toString(), "Cannot read file", JOptionPane.ERROR_MESSAGE); }
+                catch (Exception ex) { shared.UsageTelemetry.reportFailure(frame,"file-read",ex); refresh(); JOptionPane.showMessageDialog(frame, ex.getCause() == null ? ex.toString() : ex.getCause().toString(), "Cannot read file", JOptionPane.ERROR_MESSAGE); }
                 finally { open.setEnabled(true); reset.setEnabled(true); }
             }
         }.execute();

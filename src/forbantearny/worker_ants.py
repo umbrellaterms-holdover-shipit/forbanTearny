@@ -163,6 +163,9 @@ def telemetry_audit(root):
     # Report only counts; detailed labels come from user-generated logs and are
     # not suitable for automatic publication without validation.
     result.pop("instruments",None)
+    groups=result.pop("error_groups",[])
+    result["error_group_count"]=len(groups)
+    result["error_occurrences"]=sum(g["count"] for g in groups)
     result.update(eligible_files=len(names),files_read=len(paths),
                   usage_observed=result["sessions"]>0)
     return "passed",result

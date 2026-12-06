@@ -24,3 +24,7 @@ Follow the three workstreams and decision rules in [PLAYGROUND-PLAN.md](docs/PLA
 ## Worker-ant jobs
 
 Use the committed [job board](jobs/board.json) and [worker-ant plan](docs/WORKER-ANTS.md) for delegated work. A job is an objective with explicit acceptance, scope and dependencies. Mechanical operations need no LLM; use the existing bounded inference and mutation contracts for future model jobs. Never let an ant push main or enlarge its authority; integration and review remain separate. Respect all existing telemetry and privacy requirements.
+
+## Error telemetry
+
+Errors must travel in the normal session JSONL files. Use shared structured diagnostics for caught exceptions, worker failures, native actions and asynchronous error statuses: stable operation/category/source-line metadata, never raw error strings or private content. Add tests and document uncovered paths. Worker ants should inspect committed error groups and propose reproducible repair jobs. Compile/startup errors before telemetry initialization still need separate build diagnostics.

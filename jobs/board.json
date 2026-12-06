@@ -115,6 +115,24 @@
         "telemetry/sessions",
         "docs"
       ]
+    },
+    {
+      "id": "review-error-groups",
+      "lane": "stabilization",
+      "kind": "research",
+      "objective": "Inspect committed structured error groups and propose bounded reproducible repairs",
+      "acceptance": [
+        "Cite observed source locations and counts; mark missing data unknown; require regression coverage and no raw private messages"
+      ],
+      "depends_on": [
+        "audit-telemetry"
+      ],
+      "scope": [
+        "telemetry/sessions",
+        "java/src",
+        "src/forbantearny/playground",
+        "docs"
+      ]
     }
   ]
 }

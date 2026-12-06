@@ -1,5 +1,6 @@
 """Oscillator and mix instruments backed by the existing Gensound primitives."""
 from threading import Event, Lock, Thread
+from .error_details import diagnostic
 from time import monotonic
 from pathlib import Path
 from .audio_adapter import number, integer, metrics, device_index
@@ -85,7 +86,7 @@ def save(state, path):
 def mixer():
     return {"targets":{"a":(220.,.25,.25),"b":(330.,.75,.20)},
             "previous":{}, "samples":None, "lock":Lock(),
-            "thread":None,"stop":None,"live":"stopped","error":None,
+            "thread":None,"stop":None,"live":"stopped","error":None,"diagnostic":None,
             "live_peak":[0.,0.],"blocks":0,"volume":.12}
 
 
@@ -134,7 +135,7 @@ def replace(state, rows):
 def mixer_info(state):
     with state["lock"]:
         targets = {k:list(v) for k,v in state["targets"].items()}
-        result = {"targets":targets, "live":state["live"],"error":state["error"],
+        result = {"targets":targets, "live":state["live"],"error":state["error"],"diagnostic":state["diagnostic"],
                   "live_peak":list(state["live_peak"]),"blocks":state["blocks"],
                   "volume":state["volume"]}
     result["phase_state"] = {k:list(v) for k,v in state["previous"].items()}
@@ -206,6 +207,7 @@ def _live_run(state, stop, device):
     except Exception as exc:
         with state["lock"]:
             state["error"] = str(exc)[:1000]
+            state["diagnostic"] = diagnostic(exc)
     finally:
         with state["lock"]:
             state["live"] = "stopped"
@@ -219,7 +221,7 @@ def start(state, device="default", volume=.12):
         if state["thread"] is not None and state["thread"].is_alive():
             raise ValueError("A live stream is already active")
         stop = Event()
-        state.update(stop=stop, live="starting", error=None, blocks=0, volume=volume)
+        state.update(stop=stop, live="starting", error=None, diagnostic=None, blocks=0, volume=volume)
         thread = Thread(target=_live_run,args=(state,stop,device),daemon=True,name="tone-monitor")
         state["thread"] = thread
         thread.start()

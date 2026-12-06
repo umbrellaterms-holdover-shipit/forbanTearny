@@ -1,5 +1,6 @@
 """Worker bridge for a shared text repository; scan jobs are cancellable."""
 from threading import Event, Thread, Lock
+from .error_details import diagnostic
 from forbantearny import text_repository as corpus
 
 
@@ -27,7 +28,7 @@ def start(state, root):
             corpus.scan(root, report=report, cancelled=state["cancel"].is_set)
             report(outcome="cancelled" if state["cancel"].is_set() else "complete")
         except Exception as exc:
-            report(outcome="failed", last_error=str(exc)[:500])
+            report(outcome="failed", last_error=str(exc)[:500], diagnostic=diagnostic(exc))
         finally:
             report(running=False)
     state["job"] = Thread(target=work, daemon=True, name="text-repository-scan")

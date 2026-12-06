@@ -201,6 +201,9 @@ def main():
                     ok = True
                     if result is not None:
                         print(result if isinstance(result, str) else json.dumps(result, indent=2, ensure_ascii=False))
+                except Exception as exc:
+                    telemetry.failure(cap,op or "parse",exc)
+                    raise
                 finally:
                     if op is not None:
                         selected = current_capability(session) if ok and op in ("use","switch") else cap

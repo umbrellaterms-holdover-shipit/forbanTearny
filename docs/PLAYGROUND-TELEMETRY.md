@@ -15,3 +15,9 @@ Read `telemetry/sessions/*.jsonl` from the branch the user pushed. `python -m fo
 ## Developer acceptance gate
 
 Before implementing or extending any Playground instrument or CLI capability, read the mandatory telemetry checklist in [PLAYGROUND-PLAN.md](PLAYGROUND-PLAN.md#mandatory-telemetry-acceptance-checklist). Update the stable ID and fixed action/operation allowlists, classify automated activity separately, cover custom interaction paths, and verify or explicitly document outstanding session/privacy checks. Shared UI registration alone is not sufficient evidence that a new feature is tracked. Keep generated session files in the normal Git workflow. Parallel contributors follow the same rules.
+
+## Structured error records (schema 1 compatible extension)
+
+Session JSONL includes event "error" with instrument/window, operation, background flag, elapsed time, language, allowlisted exception category, up to eight repository-code source identifiers and line numbers, and count. No raw messages, external paths, user input, locals, payloads, credentials or audio. Java emits first occurrences promptly and groups repeats; CLI writes errors at command boundaries. Java revalidates remote diagnostics. Native reported failures may lack a stack. Microphone, mixer and corpus terminal failures are recorded when observed by polling, with duplicate persistent statuses suppressed. Older sessions remain readable. The summary adds error_groups separately from existing failure counts; do not add the two together. Abrupt termination, unobserved background failures and errors before initialization remain limitations.
+
+All new error handling must use these shared diagnostics rather than only displaying errors. Errors travel with ordinary telemetry commits on the current branch. No automatic Git operations. Test privacy, source locations, and grouping.

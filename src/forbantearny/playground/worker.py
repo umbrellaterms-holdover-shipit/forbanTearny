@@ -2,6 +2,7 @@
 import contextlib
 import json
 import sys
+from .error_details import diagnostic
 
 VERSION = 1
 MAX_REQUEST = 65536
@@ -75,7 +76,7 @@ def _serve(instances, reader, writer):
                 raise ValueError("Response too large; operation may already have executed")
         except Exception as exc:
             response = {"id": request_id, "ok": False,
-                        "error": {"type": type(exc).__name__, "message": str(exc)[:2000]}}
+                        "error": {"type": type(exc).__name__, "message": str(exc)[:2000], "diagnostic": diagnostic(exc)}}
             encoded = json.dumps(response, ensure_ascii=True).encode("utf-8")
         writer.write(encoded + b"\n")
         writer.flush()

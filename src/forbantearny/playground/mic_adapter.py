@@ -3,6 +3,7 @@ from collections import deque
 from threading import Lock, Event, Thread
 from time import monotonic
 from . import audio_adapter as audio, signal_adapter as signal
+from .error_details import diagnostic
 
 MAX_SECONDS = 10
 SESSION_SECONDS = 300
@@ -20,6 +21,7 @@ class Microphone:
         self.stop_event = Event()
         self.status = "stopped"
         self.error = None
+        self.diagnostic = None
         self.overflows = 0
         self.total = 0
 
@@ -69,7 +71,7 @@ class Microphone:
 
     def info(self):
         with self.lock:
-            return {"status":self.status,"error":self.error,"rate":self.rate,
+            return {"status":self.status,"error":self.error,"diagnostic":self.diagnostic,"rate":self.rate,
                     "channels":self.channels,"seconds":self.frames/self.rate,
                     "frames":self.frames,"total":self.total,"overflows":self.overflows}
 
@@ -92,6 +94,7 @@ class Microphone:
         except Exception as exc:
             with self.lock:
                 self.error=str(exc)[:1000]
+                self.diagnostic=diagnostic(exc)
         finally:
             with self.lock:
                 self.status="stopped"
@@ -107,6 +110,7 @@ class Microphone:
             self.frames=self.total=self.overflows=0
             self.rate,self.channels=rate,channels
             self.status,self.error="starting",None
+            self.diagnostic=None
             self.stop_event=Event()
             self.thread=Thread(target=self._run,args=(device,),daemon=True,name="playground-microphone")
             self.thread.start()
