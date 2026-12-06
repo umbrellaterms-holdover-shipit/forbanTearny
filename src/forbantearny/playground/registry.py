@@ -154,6 +154,7 @@ CAPABILITIES = {
                    "load": operation(keflex.load, ("path", "offset?"), "Load 1–1048576 bytes; offset integer or clock", "local-read"),
                    "info": operation(keflex.info, (), "Inspect genome, byte pointer and buffer"),
                    "ingest": operation(keflex.ingest, ("text",), "Ingest text through original Keflex", "session"),
+                   "embeddings": operation(keflex.embeddings, ("text", "count?", "offset?", "metric?"), "Compare independent line embeddings and project their distances"),
                    "random": operation(keflex.random_values, ("count?",), "Draw 1–2048 random floats", "session"),
                    "bits": operation(keflex.bits, ("count?",), "Read 1–256 bits", "session"),
                    "rewind": operation(keflex.rewind, (), "Restore original material and initial offset", "session"),
