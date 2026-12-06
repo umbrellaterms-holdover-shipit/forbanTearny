@@ -6,7 +6,6 @@ import capabilities.PondAudio;
 import shared.UsageTelemetry;
 import shared.Theme;
 import javax.swing.*;
-import javax.sound.sampled.*;
 import java.awt.*;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.event.*;
@@ -38,15 +37,21 @@ public final class FileCreaturePlayground {
     final Pond canvas=new Pond();
     final Timer clock=new Timer(16,e->tick());
     final JCheckBox paused=new JCheckBox("Pause"),inspect=new JCheckBox("Genome"),autonomous=new JCheckBox("Autonomous",true),sound=new JCheckBox("Sound",true);
-    final PondAudio audio=new PondAudio(ok->SwingUtilities.invokeLater(()->{if(!closed){event("pond-audio",true,ok);if(!ok){sound.setSelected(false);audioDisabled();status.setText("Spatial audio device unavailable.");}}}));
-    void audioDisabled(){audio.enabled(false);}
+    final PondAudio audio=new PondAudio(this::audioStatus);
+    void audioStatus(boolean ok){
+        SwingUtilities.invokeLater(()->{
+            if(closed)return;
+            event("pond-audio",true,ok);
+            if(!ok){sound.setSelected(false);audio.enabled(false);status.setText("Spatial audio device unavailable.");}
+        });
+    }
     void event(String id,boolean background,boolean ok){UsageTelemetry.nativeOperation(frame,id,background,ok,0);}
     final JSlider current=new JSlider(0,100,45);
     final JPanel lab=Theme.card();
     final JTextArea details=new JTextArea(10,25);
     final JComboBox<String> field=new JComboBox<>(new String[]{"Branch / angle","Length / thickness","Muscle / rhythm","Conduct / decay"});
     final JButton[] bits=new JButton[8];
-    FilePond.Swimmer selected,firstParent;int organ;boolean loading,closed,auditioning;
+    FilePond.Swimmer selected,firstParent;int organ;boolean loading,closed;
     long lastWake;double waterTime;
     record Ring(double x,double y,int age,float hue,double power){}
     void wave(double x,double y,float hue,double power){if(rings.size()>=64)rings.remove(0);rings.add(new Ring(wrap(x),wrap(y),0,hue,power));}
