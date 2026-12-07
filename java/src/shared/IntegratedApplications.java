@@ -47,6 +47,17 @@ public final class IntegratedApplications {
         if(app!=App.CHATTERBOX)return null;
         return roots(app,source,oxygen).equals(app.sourceRoots)?"desktop/resources":"resources";
     }
+    public static synchronized Layout prepare(Path playground,App app,Path jdk)throws Exception{
+        Path base=localDir(playground);
+        Path adopted=base.resolve("applications").resolve(app.folder);
+        Path original=localDir(base.getParent().resolve(app.folder));
+        boolean exists=Files.isRegularFile(adopted.resolve("PLAYGROUND-SOURCE.txt"));
+        Path candidate=exists?adopted:original;
+        boolean oxygen=app==App.CHATTERBOX&&Files.isDirectory(candidate.resolve("oxygen/src"))
+                &&Files.isDirectory(candidate.resolve("oxygen/jvm-src"))&&Files.isDirectory(candidate.resolve("desktop/src"));
+        if(!exists)adopt(base,app,oxygen);
+        return resolve(base,app,jdk,oxygen);
+    }
     public static Layout resolve(Path playground,App app,Path jdk,boolean oxygen)throws IOException{
         Path base=localDir(playground);
         Path original=localDir(base.getParent().resolve(app.folder));
@@ -126,7 +137,7 @@ public final class IntegratedApplications {
     }
     static List<Path> resourceFiles(Layout layout)throws IOException{
         String dir=resources(layout.app,layout.sources,layout.oxygen);
-        return dir==null?List.of():files(layout.sources,List.of(dir),null);
+        return dir==null?List.of():files(layout.sources,List.of(dir),".css");
     }
     static String classpath(Collection<Path> paths){
         return String.join(File.pathSeparator,paths.stream().map(Path::toString).toList());
@@ -138,7 +149,7 @@ public final class IntegratedApplications {
     static List<String> compileArgs(Layout l,Path classes,List<Path> source,List<Path> jars){
         List<String> args=new ArrayList<>(List.of("-encoding","UTF-8","-proc:none","-d",classes.toString()));
         if(l.app!=App.CHATTERBOX)args.addAll(List.of("--release","17"));
-        if(!jars.isEmpty())args.addAll(List.of("-classpath",classpath(jars)));
+        args.addAll(List.of("-classpath",jars.isEmpty()?classes.toString():classpath(jars)));
         for(Path file:source)args.add(file.toString());
         return args;
     }
@@ -213,6 +224,7 @@ public final class IntegratedApplications {
         Path log=Files.createTempFile(l.cache,"run-",".log");
         Process process=new ProcessBuilder(launchArgs(l,classes,runtime)).directory(l.original.toFile())
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        process.getOutputStream().close();
         return new Launch(process,log,rebuilt,l.adopted);
     }
     /** Explicit local source adoption. No data, libraries, config, Git history or credentials copied.
@@ -222,7 +234,7 @@ public final class IntegratedApplications {
         List<String> sourceRoots=roots(app,original,oxygen);
         List<Path> paths=new ArrayList<>(files(original,sourceRoots,".java"));
         String resources=resources(app,original,oxygen);
-        if(resources!=null)paths.addAll(files(original,List.of(resources),null));
+        if(resources!=null)paths.addAll(files(original,List.of(resources),".css"));
         if(paths.isEmpty())throw new IOException("No source to adopt");
         Path parent=base.resolve("applications");Files.createDirectories(parent);
         Path target=parent.resolve(app.folder);
