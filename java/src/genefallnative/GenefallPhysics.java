@@ -1,7 +1,10 @@
 package genefallnative;
 
 import capabilities.Genefall;
-import capabilities.Genefall.*;
+import capabilities.Genefall.Chunk;
+import capabilities.Genefall.Key;
+import capabilities.Genefall.V;
+import capabilities.Genefall.Face;
 import com.github.stephengold.joltjni.*;
 import com.github.stephengold.joltjni.enumerate.*;
 import java.io.*;
