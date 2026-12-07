@@ -726,7 +726,7 @@ public final class AntColony {
         for(String path:required)ws.check(path,true);
         int max=Math.min(12,integer(job.raw(),"max_calls",16)),invalid=0,repairTurn=0,unchanged=0;
         String start=ws.changeFingerprint();
-        Map<String,Object> feedback=Map.of();
+        Map<String,Object> feedback=Map.of(),rejection=Map.of();String retryTarget=null;
         // Reuse existing checkpoint files, including candidates from legacy mode.
         // Compiler feedback is collected before choosing a repair destination.
         for(int i=0;i<max;i++){
@@ -738,13 +738,12 @@ public final class AntColony {
                 if("passed".equals(feedback.get("status")))return Map.of("summary","Native source compiled; behavioral acceptance pending","blocked",false);
                 if("blocked".equals(feedback.get("status")))return Map.of("summary","Compiler blocked: "+feedback.get("reason"),"blocked",true);
             }
-            String target=AntNativeSource.destination(required,missing,feedback,repairTurn);
-            if(repairing)repairTurn++;
+            String target=retryTarget!=null?retryTarget:AntNativeSource.destination(required,missing,feedback,repairTurn);
             boolean integrating=repairing||job.id().contains("integration")||job.id().contains("assemble")||job.id().contains("wire");
             byte[] current=ws.current(target);
             String hash=sha(current);
             List<Map<String,String>> messages;
-            try{messages=AntNativeSource.messages(job,ws,target,integrating,feedback);}
+            try{messages=AntNativeSource.messages(job,ws,target,integrating,feedback,rejection);}
             catch(IllegalArgumentException tooLarge){return Map.of("summary",tooLarge.getMessage(),"blocked",true);}
             AntInference.append(archive,Map.of("event","native_assignment","role",integrating?"integrator":"writer","destination",target,"turn",i+1));
             event(job.id(),"waiting-slot",(integrating?"Integration":"Writing")+" "+target+"; turn "+(i+1)+" of "+max);
@@ -756,14 +755,17 @@ public final class AntColony {
             try{source=AntNativeSource.source(target,response);}
             catch(IllegalArgumentException rejected){
                 String message=String.valueOf(rejected.getMessage());
-                AntInference.append(archive,Map.of("event","invalid_native_source","destination",target,"reason",message));
+                rejection=AntNativeSource.retryFeedback(target,response,message,outputTokens);retryTarget=target;
+                AntInference.append(archive,Map.of("event","invalid_native_source","destination",target,"reason",message,"feedback",rejection));
+                event(job.id(),"tool","Output rejected: "+message);
                 metric(job.id(),"tool_rejected");operations.accept("ant-tool-rejected",false);
                 // Full provider reply is already archived. Never replace a file
                 // with a truncated response or execute code from reasoning.
                 if(++invalid>=3)return Map.of("summary","Three unusable native source responses: "+message,"blocked",true);
                 continue;
             }
-            invalid=0;
+            invalid=0;rejection=Map.of();retryTarget=null;
+            if(repairing)repairTurn++;
             event(job.id(),"tool","Staging native source: "+target);
             if(ws.stageNativeSource(target,source,hash)){
                 verification.mutations++;metric(job.id(),"mutation_batches");unchanged=0;
