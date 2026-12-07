@@ -49,6 +49,7 @@ public final class AntColony {
     private volatile int limit=4;
     private volatile String state="idle",waitingReason="Colony not started";
     private String revision="unknown",model=DEFAULT_MODEL,compiler="";
+    private String checkoutStatus="Not checked";
     private boolean autoApply;
     private long sequence;
     private Thread supervisor;
@@ -106,15 +107,24 @@ public final class AntColony {
         List<Map<String,Object>> display=new ArrayList<>();
         for(Job j:board){
             Map<?,?> r=result(j);
-            display.add(Map.of("id",j.id(),"kind",j.kind(),"lane",j.lane(),"objective",j.objective(),
-                "status",String.valueOf(r.get("status")),"report",String.valueOf(r.get("report")==null?"":r.get("report")),"depends_on",j.dependencies(),"plan_ref",j.raw().get("plan_ref")));
+            Map<String,Object> row=new LinkedHashMap<>();
+            row.put("id",j.id());row.put("kind",j.kind());row.put("lane",j.lane());row.put("objective",j.objective());
+            row.put("status",String.valueOf(r.get("status")));row.put("report",String.valueOf(r.get("report")==null?"":r.get("report")));
+            row.put("depends_on",j.dependencies());row.put("plan_ref",j.raw().get("plan_ref"));
+            row.put("delivery",AntDelivery.inspect(root,attempts,r));display.add(row);
         }
-        synchronized(this){revision=rev;jobs=List.copyOf(display);}return board;
+        String gitStatus;
+        try{
+            byte[] dirty=git(root,"status","--porcelain","-z","--untracked-files=all","--","java/src","java/tests","docs",".run","src","tests");
+            long records=0;for(byte b:dirty)if(b==0)records++;
+            gitStatus=records==0?"Source checkout clean":records+" Git status records (including untracked)";
+        }catch(Exception e){gitStatus="Git status unavailable";}
+        synchronized(this){revision=rev;jobs=List.copyOf(display);checkoutStatus=gitStatus;}return board;
     }
     public synchronized Map<String,Object> snapshot(){
         Map<String,Object> s=new LinkedHashMap<>();
         s.put("state",state);s.put("waiting_reason",waitingReason);s.put("paused",paused);s.put("limit",limit);s.put("revision",revision);
-        s.put("jobs",jobs);s.put("active",active.values().stream().map(Map::copyOf).toList());
+        s.put("checkout_status",checkoutStatus);s.put("jobs",jobs);s.put("active",active.values().stream().map(Map::copyOf).toList());
         s.put("events",List.copyOf(events));s.put("model",model);s.put("apply",autoApply);
         var l=inference;s.put("paid_status",l==null||l.available()?"":l.unavailable());s.put("budget",l==null?Map.of("calls",0,"spent",0,"reserved",0,"unknown",0,"cap",0):l.metrics());
         return s;
@@ -248,6 +258,7 @@ public final class AntColony {
         Path folder=attempts.resolve(attempt),archive=inference.archive(attempt);
         synchronized(this){active.put(j.id(),new LinkedHashMap<>(Map.of("id",j.id(),"kind",j.kind(),"phase","starting","calls",0)));}
         String status="failed";Map<String,Object> report=new LinkedHashMap<>();
+        AntWorkspace workspace=null;
         try{
             Files.createDirectories(folder);
             AntInference.append(archive,Map.of("event","job_start","job",j.raw(),"revision",rev));
@@ -259,7 +270,7 @@ public final class AntColony {
                 };
                 status=text(r,"status");report.putAll(r);
             }else{
-                AntWorkspace ws=new AntWorkspace(root,rev,j.scope(),folder);
+                AntWorkspace ws=new AntWorkspace(root,rev,j.scope(),folder);workspace=ws;
                 boolean blocked;
                 if(j.kind().equals("remodel")){
                     event(j.id(),"mechanical","Explicit board actions");
@@ -269,7 +280,7 @@ public final class AntColony {
                 }else{
                     Map<?,?> outcome=modelJob(j,ws,archive);report.put("summary",outcome.get("summary"));blocked=Boolean.TRUE.equals(outcome.get("blocked"));
                 }
-                if(blocked||stop){ws.save();status="blocked";report.put("reason","Blocked or stopped; candidate retained");}
+                if(blocked||stop){var saved=ws.save();status="blocked";report.put("changed",saved.size());report.put("reason",stop?"Stopped; candidate retained":String.valueOf(report.getOrDefault("summary","Blocked; candidate retained")));}
                 else if(j.kind().equals("research")){status="reported";report.put("evidence",ws.evidence);}
                 else{
                     var manifest=ws.save();
@@ -295,7 +306,7 @@ public final class AntColony {
                                         if(integrated.containsKey("reason"))report.put("reason",integrated.get("reason"));
                                     }else report.put("reason","Board or revision changed; candidate retained");
                                 }
-                            }
+                            }else report.put("reason",!autoApply?"Run application disabled":!Boolean.TRUE.equals(j.raw().get("apply"))?"Job application not authorized":"Verification is structural only");
                         }
                     }
                 }
@@ -306,10 +317,19 @@ public final class AntColony {
             catch(Exception recovery){error(j.id(),recovery);report.put("recovery","failed");}
         }finally{
             try{
+                if(workspace!=null){
+                    try{
+                        var manifest=workspace.manifest();
+                        report.put("changed",manifest.size());
+                        report.put("changed_paths",manifest.stream().map(row->row.get("path")).toList());
+                        // Never overwrite an applied transaction journal or its backups.
+                        if(!Files.exists(folder.resolve("apply.json"))&&!manifest.isEmpty())workspace.save();
+                    }catch(Exception e){report.put("candidate_inspection","unavailable");error(j.id(),e);}
+                }
                 AntInference.append(archive,Map.of("event","job_result","status",status,"report",report));
                 receipt(j,attempt,rev,status,report);
             }catch(Exception e){error(j.id(),e);stop=true;}
-            operations.accept("ant-job",Set.of("applied","candidate","passed","reported").contains(status));
+            operations.accept("ant-job",Set.of("applied","passed","reported").contains(status));
             event(j.id(),status,String.valueOf(report.getOrDefault("reason","")));
             synchronized(this){active.remove(j.id());}
         }
@@ -465,7 +485,7 @@ public final class AntColony {
             }catch(IllegalArgumentException e){recent=Map.of("error","Invalid tool arguments","message",String.valueOf(e.getMessage()));operations.accept("ant-tool-rejected",false);}
             AntInference.append(archive,Map.of("event","turn_result","command",cmd,"result",recent));
             memory.record(cmd,recent);
-            boolean advanced=!before.equals(ws.changeFingerprint())||verification.newObservations>observations||"verify".equals(tool);
+            boolean advanced=!before.equals(ws.changeFingerprint())||verification.newObservations>observations;
             stalled=advanced?0:stalled+1;
             if(stalled>=3)return Map.of("summary","Three turns without new evidence or edits; checkpoint retained","blocked",true);
         }

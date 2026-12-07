@@ -213,6 +213,7 @@ The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable 
 
 | Work package (job ID) | Plan authority | Concrete deliverable |
 |---|---|---|
+| `genefall-2-paired-episode-helper` | Genefall Build 2 acceptance | Deliver exact paired episode comparison Java source and regression without inference |
 | `audit-idea` | Shared completion rule / stabilization | Mechanical IDEA entry-point check |
 | `audit-telemetry` | Mandatory telemetry / observation checkpoint | Mechanical local usage/error counts |
 | `audit-java` | Stabilization checkpoint | Mechanical full Java compile |
@@ -229,3 +230,14 @@ The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable 
 The five new milestone work packages above implement actual reusable capabilities and regression sources. These are first increments, not completed numbered builds: later instrument assembly must provide standalone themed GUI/IDEA launch, meaningful interaction, telemetry and catalogue coverage under the original completion rule. Build 11 still needs recognition and streaming; Build 12 still needs a tokenizer/sentence instrument and optional model support; Build 14 still needs the existing BM25/Boolean comparison UI and postings; Build 15 still needs archive and code-window interaction; Build 22 still needs graph layout and draggable visualization. Keep these remaining acceptance items on the plan. No artificial research job should replace an implementable milestone merely because an LLM is available.
 
 Previous feedback-discovery, speech-planning, telemetry-review and documentation-only jobs are retired from the active board; all local attempts and conversations remain intact. The known unresolved feedback integration remains in the observation checkpoint. Reissue only when it has a concrete task and evidence. New capability jobs are independent of one another and can stage in parallel; final compilation and guarded integration remain mandatory. Do not require a separate audit receipt to admit independent code work; the actual candidate and combined working tree must still compile. When a milestone is blocked, move to an independent plan work package instead of looping on the same audit. The planner reviews actual local results when available and commits the next packages, rather than making the user manage individual ants.
+
+## In-flight review and delivery-first sequence
+
+See [IN-FLIGHT-REVIEW.md](IN-FLIGHT-REVIEW.md) for current source revisions and allocation. Preserve existing active paid job definitions and their receipts; local outcomes remain unknown. Do not expand the paid queue merely because the current one has stalled. First obtain real staged and checkout-delivery evidence; the new deterministic Genefall comparison package demonstrates actual code movement through the same compiler/integration path with zero model calls. It is a partial acceptance component, not evidence of training improvement.
+
+Priority sequence:
+1. Stabilize delivery: distinguish paid requests, staged files, verified candidates and actual checkout matches; diagnose blocked receipts before paid retries. No automatic commit/push. Preserve all paid archives.
+2. Close Genefall 2.1: contact sensing, isolated fixed-step training, actual paired comparison, recovery and measured frame time. Existing owner handles live native loop; independent helper may run in colony. Persistence before ecology.
+3. Finish current numbered 11/12/14/15/22 packages into playable native instruments. When the real APIs are visible at a committed revision (or verified local snapshot chaining exists), delegate UI implementation, regression, run config and stable telemetry, with one shared launcher/telemetry integration owner. Do not mark algorithm-only packages complete.
+4. Cultivate native repository/search and usage/error integration. Native migration is implementation complete for existing desktop toys, not acceptance complete.
+5. Next extraction packages after delivery evidence: Overtone routing (24), Ganglion temporal Repeat (25/37), Agora parse-only source windows (32), Chatterbox durable execution/evidence (19/30/31/33). Reuse existing code, no competing app or runtime sibling dependency. Commit explicit work packages with source references when ready. Keep other numbered milestones intact.

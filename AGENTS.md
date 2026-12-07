@@ -56,3 +56,7 @@ Never derive compiler inputs from model-visible source lists: build verification
 ## Development-plan authority for ants
 
 Every active ant assignment must originate from a committed development plan. For the Playground, add a work-package row under docs/PLAYGROUND-PLAN.md#ant-work-packages and a matching jobs/board.json entry with plan_ref in the same commit. The native scheduler validates that reference. Preserve numbered milestones and all unmet acceptance requirements; the board is the executable subset of the plan, not a competing roadmap. Assign actual implementation and remodeling work, not perpetual research/audits. Read-only investigations should answer a specific blocker. Retire completed or superseded assignments from the active board without deleting local receipts or conversations. Mark an increment as partial until the full milestone completion rule passes.
+
+## Delivery-first allocation
+
+Read docs/IN-FLIGHT-REVIEW.md with the active plans. Count applied source and checked checkout content separately from calls, reports and candidates. Do not assume remote Git shows local progress. Preserve paid job definitions and attempts until evidence justifies retry. Prefer known deterministic code instructions where sufficient, delegate bounded actual implementation where reasoning is required. Finish playable milestone acceptance and Genefall interaction before adding speculative projects.

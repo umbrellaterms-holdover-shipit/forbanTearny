@@ -2,6 +2,36 @@
   "schema": 1,
   "jobs": [
     {
+      "id": "genefall-2-paired-episode-helper",
+      "lane": "stabilization",
+      "kind": "remodel",
+      "objective": "Deliver the paired baseline/champion episode comparison helper for Genefall Build 2 acceptance using exact planner-provided Java source. Exercise the real mechanical code-delivery path without paying for inference.",
+      "acceptance": [
+        "Create both specified Java sources, compile staged and combined working tree, apply to ordinary checkout; no Git commit or push",
+        "Match exact condition and repeat IDs, distinguish incomplete/unmatched and reject duplicates; no fabricated learning results",
+        "Test fixture is authored and compiled; behavioral execution and live physical integration remain separate."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenefallEpisodeComparison.java",
+        "java/tests/GenefallEpisodeComparisonTest.java"
+      ],
+      "apply": true,
+      "actions": [
+        {
+          "op": "create",
+          "path": "java/src/capabilities/GenefallEpisodeComparison.java",
+          "text": "package capabilities;\nimport java.util.*;\n\n/** Matched fixed-condition episode comparisons; never fabricates physical results. */\npublic final class GenefallEpisodeComparison {\n    private GenefallEpisodeComparison(){}\n    public record Episode(String condition,int repeat,double score,double progress,boolean completed){\n        public Episode{\n            if(condition==null||condition.isBlank()||condition.length()>128||repeat<0||\n                !Double.isFinite(score)||!Double.isFinite(progress))throw new IllegalArgumentException(\"Invalid episode\");\n        }\n    }\n    public record Pair(String condition,int repeat,double scoreDelta,double progressDelta){}\n    public record Summary(List<Pair> pairs,int unmatched,int incomplete,int improved){\n        public Summary{pairs=List.copyOf(pairs);}\n        public double meanScoreDelta(){return pairs.stream().mapToDouble(Pair::scoreDelta).average().orElse(Double.NaN);}\n    }\n    private record Key(String condition,int repeat){}\n    private static Map<Key,Episode> index(List<Episode> episodes){\n        if(episodes.size()>4096)throw new IllegalArgumentException(\"Episode cap\");\n        Map<Key,Episode> result=new HashMap<>();\n        for(Episode e:episodes)if(result.putIfAbsent(new Key(e.condition(),e.repeat()),e)!=null)\n            throw new IllegalArgumentException(\"Duplicate episode condition\");\n        return result;\n    }\n    public static Summary compare(List<Episode> baseline,List<Episode> champion){\n        Map<Key,Episode> a=index(baseline),b=index(champion);\n        Set<Key> keys=new TreeSet<>(Comparator.comparing(Key::condition).thenComparingInt(Key::repeat));\n        keys.addAll(a.keySet());keys.addAll(b.keySet());\n        List<Pair> pairs=new ArrayList<>();int unmatched=0,incomplete=0,improved=0;\n        for(Key k:keys){\n            Episode x=a.get(k),y=b.get(k);\n            if(x==null||y==null){unmatched++;continue;}\n            if(!x.completed()||!y.completed()){incomplete++;continue;}\n            double score=y.score()-x.score(),progress=y.progress()-x.progress();\n            if(!Double.isFinite(score)||!Double.isFinite(progress))throw new IllegalArgumentException(\"Episode delta overflow\");\n            pairs.add(new Pair(k.condition(),k.repeat(),score,progress));if(score>0)improved++;\n        }\n        return new Summary(pairs,unmatched,incomplete,improved);\n    }\n}\n"
+        },
+        {
+          "op": "create",
+          "path": "java/tests/GenefallEpisodeComparisonTest.java",
+          "text": "package capabilities;\nimport java.util.*;\npublic final class GenefallEpisodeComparisonTest {\n    public static void main(String[] args){\n        var a=new GenefallEpisodeComparison.Episode(\"fixture\",0,1,2,true);\n        var b=new GenefallEpisodeComparison.Episode(\"fixture\",0,3,4,true);\n        var missing=new GenefallEpisodeComparison.Episode(\"missing\",0,0,0,true);\n        var result=GenefallEpisodeComparison.compare(List.of(a,missing),List.of(b));\n        if(result.pairs().size()!=1||result.improved()!=1||result.unmatched()!=1||result.meanScoreDelta()!=2)throw new AssertionError();\n        var incomplete=new GenefallEpisodeComparison.Episode(\"fixture\",0,0,0,false);\n        if(GenefallEpisodeComparison.compare(List.of(a),List.of(incomplete)).incomplete()!=1)throw new AssertionError();\n        try{GenefallEpisodeComparison.compare(List.of(a,a),List.of(b));throw new AssertionError();}catch(IllegalArgumentException expected){}\n        System.out.println(\"GenefallEpisodeComparisonTest passed\");\n    }\n}\n"
+        }
+      ],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
       "id": "audit-idea",
       "lane": "stabilization",
       "kind": "idea-audit",

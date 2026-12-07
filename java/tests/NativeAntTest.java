@@ -84,6 +84,16 @@ public final class NativeAntTest {
             require(oldKey.equals(AntColony.instructionKey(instruction,"fixture",false)));
             try{AntColony.validatePlanReference(instruction,"## No package");throw new AssertionError("Unplanned job accepted");}
             catch(IllegalArgumentException expected){}
+            Path delivery=root.resolve("delivery");Files.createDirectories(delivery);
+            Path attemptDir=delivery.resolve("00000000-0000-0000-0000-000000000001");
+            AntWorkspace deliveryWs=new AntWorkspace(root,"fixture",List.of("docs"),attemptDir,Map.of());
+            deliveryWs.actions(List.of(Map.of("op","create","path","docs/delivered.md","text","fixture")),true);
+            deliveryWs.save();
+            Map<?,?> deliveryReceipt=Map.of("attempt",attemptDir.getFileName().toString(),"status","candidate");
+            require(num(AntDelivery.inspect(root,delivery,deliveryReceipt).get("staged"))==1);
+            require(num(AntDelivery.inspect(root,delivery,deliveryReceipt).get("matching_checkout"))==0);
+            deliveryWs.apply();
+            require(num(AntDelivery.inspect(root,delivery,deliveryReceipt).get("matching_checkout"))==1);
             require(AntInference.cost(Map.of("usage",Map.of("cost",.001)))==1000L);
             require(AntInference.cost(Map.of("usage",Map.of()))==null);
             Path log=root.resolve("telemetry/conversations/test.jsonl");

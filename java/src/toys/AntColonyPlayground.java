@@ -22,7 +22,7 @@ public final class AntColonyPlayground {
     private boolean changingCompiler;
     private CompilerDiscovery.Choice lastCompiler=CompilerDiscovery.AUTO;
     private final JLabel summary=Theme.caption("Reading local job board / Java native…");
-    private final DefaultTableModel rows=new DefaultTableModel(new Object[]{"Job","Kind","State","Objective"},0){
+    private final DefaultTableModel rows=new DefaultTableModel(new Object[]{"Job","Kind","State","Staged","In checkout","Objective"},0){
         @Override public boolean isCellEditable(int r,int c){return false;}
     };
     private final JTable table=new JTable(rows);
@@ -190,6 +190,13 @@ public final class AntColonyPlayground {
         summary.setText(String.format(Locale.ROOT,"%s%s  |  %d workers  /  %d thinking  /  limit %s  |  $%.4f charged  +  $%.4f reserved  /  $%.2f allowance  |  %d unknown charges",
             state.toUpperCase(Locale.ROOT),Boolean.TRUE.equals(m.get("paused"))?" (paused)":"",active.size(),thinking,m.get("limit"),
             number(b.get("spent"))/1e6,number(b.get("reserved"))/1e6,number(b.get("cap"))/1e6,number(b.get("unknown"))));
+        long staged=0,matching=0,appliedJobs=0;
+        for(Object o:list(m.get("jobs")))if(o instanceof Map<?,?> j){
+            if(j.get("delivery") instanceof Map<?,?> d){staged+=number(d.get("staged"));matching+=number(d.get("matching_checkout"));}
+            if("applied".equals(j.get("status")))appliedJobs++;
+        }
+        summary.setText(summary.getText()+"  |  "+appliedJobs+" applied jobs / "+matching+" of "+staged+" staged files match checkout");
+        summary.setToolTipText(text(m,"checkout_status")+"; ants never commit or push.");
         String selected=table.getSelectedRow()>=0?String.valueOf(rows.getValueAt(table.getSelectedRow(),0)):null;
         List<?> next=list(m.get("jobs"));
         if(!next.equals(jobs)){
@@ -197,7 +204,8 @@ public final class AntColonyPlayground {
             int idx=-1;
             for(Object o:jobs)if(o instanceof Map<?,?> j){
                 if(Objects.equals(selected,j.get("id")))idx=rows.getRowCount();
-                rows.addRow(new Object[]{j.get("id"),j.get("kind"),j.get("status"),j.get("objective")});
+                Map<?,?> d=j.get("delivery") instanceof Map<?,?> map?map:Map.of();
+                rows.addRow(new Object[]{j.get("id"),j.get("kind"),j.get("status"),d.get("staged"),d.get("matching_checkout"),j.get("objective")});
             }
             if(idx>=0)table.setRowSelectionInterval(idx,idx);
         }
@@ -212,7 +220,7 @@ public final class AntColonyPlayground {
     private void showReceipt(){
         int i=table.getSelectedRow();
         if(i<0||i>=jobs.size()){receipt.setText("");return;}
-        if(jobs.get(i) instanceof Map<?,?> j)receipt.setText("Plan: "+text(j,"plan_ref")+"\n\n"+text(j,"objective")+"\n\n"+text(j,"status")+"\n\n"+text(j,"report"));
+        if(jobs.get(i) instanceof Map<?,?> j)receipt.setText("Plan: "+text(j,"plan_ref")+"\n\n"+text(j,"objective")+"\n\n"+text(j,"status")+"\n\nDelivery: "+text(j,"delivery")+"\n\n"+text(j,"report"));
     }
     private static Color phase(String p){return switch(p){
         case "thinking"->Theme.VIOLET;case "verify"->new Color(244,188,92);
