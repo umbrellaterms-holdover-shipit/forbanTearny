@@ -1,0 +1,301 @@
+package capabilities;
+
+import shared.Json;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
+import java.nio.file.*;
+import java.security.*;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+
+import static java.nio.file.StandardOpenOption.*;
+
+/** A bounded, immutable Git-source workspace. No generated code execution. */
+public final class AntWorkspace {
+    static final int MAX_FILE=256_000, MAX_ACTIONS=64, MAX_STAGE=64*1024*1024;
+    static final Set<String> SUFFIX=Set.of(".py",".java",".md",".xml",".txt");
+    static final List<String> PREFIX=List.of("src/","java/src/","java/tests/","tests/","docs/",".run/","scripts/");
+    static final Set<String> PROTECTED=Set.of("src/forbantearny/ant_tools.py","src/forbantearny/ant_colony.py",
+        "src/forbantearny/worker_ants.py","src/forbantearny/playground/ant_adapter.py","java/src/toys/AntColonyPlayground.java",
+        "java/src/shared/RepositoryRoot.java");
+    final Path root,folder;
+    final String revision;
+    final List<String> scope;
+    final Map<String,String> files;
+    final Map<String,byte[]> originals=new HashMap<>(),changes=new LinkedHashMap<>();
+    final Set<String> evidence=new TreeSet<>();
+
+    public AntWorkspace(Path root,String revision,List<String> scope,Path folder)throws Exception{
+        this(root,revision,scope,folder,inventory(root,revision));
+    }
+    AntWorkspace(Path root,String revision,List<String> scope,Path folder,Map<String,String> files)throws IOException{
+        this.root=root.toRealPath();this.revision=revision;this.scope=List.copyOf(scope);this.folder=folder;this.files=Map.copyOf(files);
+        Files.createDirectories(folder);
+    }
+    static Map<?,?> map(Object o){if(o instanceof Map<?,?> m)return m;throw new IllegalArgumentException("Expected JSON object");}
+    static List<?> list(Object o){if(o instanceof List<?> l)return l;throw new IllegalArgumentException("Expected JSON array");}
+    static String text(Object o){if(o instanceof String s)return s;throw new IllegalArgumentException("Expected text");}
+    static String text(Map<?,?> m,String k){return text(m.get(k));}
+    static long num(Object o){return o instanceof Number n?n.longValue():0;}
+    static String sha(byte[] b){
+        if(b==null)return null;
+        try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(b));}
+        catch(NoSuchAlgorithmException e){throw new AssertionError(e);}
+    }
+    static String digestText(String s){return sha(s.getBytes(StandardCharsets.UTF_8));}
+    static String safe(String s){
+        if(s==null||!s.matches("[A-Za-z0-9_. /-]{1,240}")||PREFIX.stream().noneMatch(s::startsWith)
+            ||SUFFIX.stream().noneMatch(s.toLowerCase(Locale.ROOT)::endsWith))throw new IllegalArgumentException("Path outside source categories");
+        for(String p:s.split("/",-1)){
+            String lower=p.toLowerCase(Locale.ROOT),stem=p.split("\\.",-1)[0].toUpperCase(Locale.ROOT);
+            if(p.isEmpty()||p.equals(".")||p.equals("..")||p.endsWith(".")||p.endsWith(" ")||
+                stem.matches("CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]")||
+                lower.matches(".*(secret|credential|api.?key|password|token.?file|private).*"))
+                throw new IllegalArgumentException("Unsafe source path");
+        }
+        return s;
+    }
+    static Path path(Path root,String name)throws IOException{
+        safe(name);Path p=root;
+        for(String part:name.split("/")){
+            p=p.resolve(part);
+            if(Files.exists(p,LinkOption.NOFOLLOW_LINKS)){
+                var a=Files.readAttributes(p,java.nio.file.attribute.BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+                if(a.isSymbolicLink()||a.isOther()||!p.toRealPath().startsWith(root))throw new IOException("Link or reparse point denied");
+                if(a.isRegularFile()&&Files.getFileStore(p).supportsFileAttributeView("unix")){
+                    Object n=Files.getAttribute(p,"unix:nlink",LinkOption.NOFOLLOW_LINKS);
+                    if(n instanceof Number count&&count.longValue()>1)throw new IOException("Hardlinked file denied");
+                }
+            }
+        }
+        if(!p.normalize().startsWith(root))throw new IOException("Path escapes root");
+        return p;
+    }
+    String check(String p,boolean write)throws IOException{
+        safe(p);
+        if(scope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Outside job scope");
+        if(write&&(PROTECTED.contains(p)||p.startsWith("java/src/capabilities/Ant")||p.startsWith("src/forbantearny/llm/")||
+            p.startsWith("src/forbantearny/playground/error_details")||p.startsWith("java/src/shared/Json")))
+            throw new IllegalArgumentException("Worker infrastructure protected");
+        path(root,p);return p;
+    }
+    static byte[] bounded(Path p,int cap)throws IOException{
+        if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||Files.size(p)>cap)throw new IOException("Missing or oversized file");
+        try(InputStream in=Files.newInputStream(p)){byte[] b=in.readNBytes(cap+1);if(b.length>cap)throw new IOException("File too large");return b;}
+    }
+    static byte[] working(Path p)throws IOException{return Files.exists(p,LinkOption.NOFOLLOW_LINKS)?bounded(p,MAX_FILE):null;}
+    static String utf8(byte[] data)throws IOException{
+        try{return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(data)).toString();}
+        catch(java.nio.charset.CharacterCodingException e){throw new IOException("Not UTF-8 source",e);}
+    }
+    static void atomic(Path p,byte[] data)throws IOException{
+        Files.createDirectories(p.getParent());Path t=Files.createTempFile(p.getParent(),".ant-",".tmp");
+        try{
+            try(FileChannel c=FileChannel.open(t,WRITE,TRUNCATE_EXISTING)){var b=java.nio.ByteBuffer.wrap(data);while(b.hasRemaining())c.write(b);c.force(true);}
+            Files.move(t,p,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        }finally{Files.deleteIfExists(t);}
+    }
+    static void json(Path p,Object data)throws IOException{atomic(p,(Json.write(data)+"\n").getBytes(StandardCharsets.UTF_8));}
+    static Map<?,?> readJson(Path p)throws IOException{return map(Json.read(utf8(bounded(p,4*1024*1024))));}
+    record Command(int code,byte[] output){}
+    static Command command(Path root,List<String> argv,int seconds,int cap)throws Exception{
+        // Redirect to a temporary file: no pipe deadlock or unbounded Java heap use.
+        Path output=Files.createTempFile("ant-command-",".txt");
+        Process proc=null;
+        try{
+            ProcessBuilder pb=new ProcessBuilder(argv).directory(root.toFile()).redirectErrorStream(true).redirectOutput(output.toFile());
+            pb.environment().remove("OPENROUTER_API_KEY");pb.environment().remove("JAVA_TOOL_OPTIONS");
+            pb.environment().remove("JDK_JAVA_OPTIONS");pb.environment().remove("JDK_JAVAC_OPTIONS");
+            pb.environment().remove("_JAVA_OPTIONS");pb.environment().put("GIT_TERMINAL_PROMPT","0");
+            proc=pb.start();
+            proc.getOutputStream().close();
+            if(!proc.waitFor(seconds,TimeUnit.SECONDS))throw new IOException("Tool timed out");
+            return new Command(proc.exitValue(),bounded(output,cap));
+        }finally{if(proc!=null&&proc.isAlive())proc.destroyForcibly();Files.deleteIfExists(output);}
+    }
+    static byte[] git(Path root,String... args)throws Exception{
+        List<String> argv=new ArrayList<>(List.of("git","-c","core.quotepath=false"));argv.addAll(List.of(args));
+        Command c=command(root,argv,30,8*1024*1024);
+        if(c.code()!=0)throw new IOException("Git command failed");return c.output();
+    }
+    static String revision(Path root)throws Exception{
+        String rev=utf8(git(root,"rev-parse","HEAD")).trim();
+        if(!rev.matches("[0-9a-f]{40,64}"))throw new IOException("Local Git revision unavailable");return rev;
+    }
+    static Map<String,String> inventory(Path root,String rev)throws Exception{
+        Map<String,String> out=new TreeMap<>();
+        for(String row:utf8(git(root,"ls-tree","-rz",rev)).split("\\x00")){
+            int tab=row.indexOf('\t');if(tab<0)continue;
+            String[] meta=row.substring(0,tab).split(" ");String name=row.substring(tab+1);
+            if(meta.length!=3||!meta[1].equals("blob")||!Set.of("100644","100755").contains(meta[0]))continue;
+            try{out.put(safe(name),meta[2]);}catch(IllegalArgumentException ignored){}
+        }return out;
+    }
+    byte[] original(String name)throws Exception{
+        if(!originals.containsKey(name)){
+            byte[] data=null;String hash=files.get(name);
+            if(hash!=null){
+                if(!hash.matches("[0-9a-f]{40,64}")||Long.parseLong(utf8(git(root,"cat-file","-s",hash)).trim())>MAX_FILE)
+                    throw new IOException("Source exceeds cap");
+                data=git(root,"cat-file","blob",hash);utf8(data);
+            }
+            originals.put(name,data);
+        }return originals.get(name);
+    }
+    byte[] current(String name)throws Exception{check(name,false);return changes.containsKey(name)?changes.get(name):original(name);}
+    public List<String> names(String contains){
+        if(contains.length()>100)throw new IllegalArgumentException("Filter too long");
+        Set<String> names=new TreeSet<>(files.keySet());names.addAll(changes.keySet());
+        return names.stream().filter(p->scope.stream().anyMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))
+            .filter(p->p.toLowerCase(Locale.ROOT).contains(contains.toLowerCase(Locale.ROOT)))
+            .filter(p->!changes.containsKey(p)||changes.get(p)!=null).limit(400).toList();
+    }
+    public Map<String,Object> read(String name,int start,int count)throws Exception{
+        if(start<1||count<1||count>240)throw new IllegalArgumentException("Invalid source range");
+        byte[] raw=current(name);if(raw==null)throw new IOException("Source missing");
+        evidence.add(name);String[] lines=utf8(raw).split("(?<=\\n)",-1);
+        StringBuilder out=new StringBuilder();
+        for(int i=start-1;i<lines.length&&i<(long)start-1+count&&out.length()<16000;i++)out.append(lines[i]);
+        return Map.of("path",name,"sha256",sha(raw),"start",start,"lines",lines.length,"text",out.substring(0,Math.min(16000,out.length())));
+    }
+    public Map<String,Object> actions(List<?> actions,boolean trusted)throws Exception{
+        if(actions.isEmpty()||actions.size()>MAX_ACTIONS)throw new IllegalArgumentException("Action batch limit");
+        Map<String,byte[]> pending=new LinkedHashMap<>(changes);
+        for(Object obj:actions){
+            Map<?,?> a=map(obj);String op=text(a,"op"),name=check(text(a,"path"),true);
+            byte[] before=pending.containsKey(name)?pending.get(name):original(name);
+            if(Set.of("copy","move","replace").contains(op)){
+                if(before==null||!(trusted&&"auto".equals(a.get("sha256")))&&!Objects.equals(sha(before),a.get("sha256")))
+                    throw new IllegalArgumentException("Source hash mismatch");
+                evidence.add(name);
+            }
+            switch(op){
+                case "copy","move"->{
+                    String to=check(text(a,"to"),true);
+                    if(name.equalsIgnoreCase(to)||(pending.containsKey(to)?pending.get(to):original(to))!=null)throw new IllegalArgumentException("Destination exists");
+                    pending.put(to,before);if(op.equals("move"))pending.put(name,null);
+                }
+                case "replace"->{
+                    String source=utf8(before),old=text(a,"old"),replacement=text(a,"new");int at=source.indexOf(old);
+                    if(old.isEmpty()||at<0||source.indexOf(old,at+1)>=0)throw new IllegalArgumentException("Exact replacement must match once");
+                    pending.put(name,(source.substring(0,at)+replacement+source.substring(at+old.length())).getBytes(StandardCharsets.UTF_8));
+                }
+                case "create"->{if(before!=null)throw new IllegalArgumentException("Create target exists");pending.put(name,text(a,"text").getBytes(StandardCharsets.UTF_8));}
+                default->throw new IllegalArgumentException("Unknown action");
+            }
+            if(pending.size()>MAX_ACTIONS||pending.values().stream().anyMatch(b->b!=null&&b.length>MAX_FILE))throw new IllegalArgumentException("Mutation cap");
+        }
+        Set<String> names=new HashSet<>(files.keySet());names.addAll(pending.keySet());
+        names.removeIf(p->pending.containsKey(p)&&pending.get(p)==null);
+        if(names.stream().map(p->p.toLowerCase(Locale.ROOT)).distinct().count()!=names.size())throw new IllegalArgumentException("Case collision");
+        changes.clear();changes.putAll(pending);return Map.of("changed",new ArrayList<>(changes.keySet()),"count",changes.size());
+    }
+    List<Map<String,Object>> manifest()throws Exception{
+        List<Map<String,Object>> rows=new ArrayList<>();
+        for(String p:new TreeSet<>(changes.keySet())){
+            byte[] a=original(p),b=changes.get(p);if(Arrays.equals(a,b))continue;
+            Map<String,Object> row=new LinkedHashMap<>();row.put("path",p);row.put("before",sha(a));row.put("after",sha(b));rows.add(row);
+        }return rows;
+    }
+    public List<Map<String,Object>> save()throws Exception{
+        var rows=manifest();
+        for(var row:rows){
+            String p=text(row,"path");byte[] a=original(p),b=changes.get(p);
+            if(a!=null)atomic(folder.resolve("before").resolve(p),a);
+            if(b!=null)atomic(folder.resolve("after").resolve(p),b);
+        }
+        json(folder.resolve("manifest.json"),Map.of("revision",revision,"files",rows));return rows;
+    }
+    static byte[] normalize(byte[] b)throws IOException{return b==null?null:utf8(b).replace("\r\n","\n").getBytes(StandardCharsets.UTF_8);}
+    public int apply()throws Exception{
+        var rows=save();Set<String> checked=new HashSet<>(evidence);checked.addAll(changes.keySet());
+        for(String p:checked)if(!Arrays.equals(normalize(working(path(root,p))),normalize(original(p))))throw new IOException("Working tree conflict");
+        for(var row:rows){
+            String p=text(row,"path");byte[] a=working(path(root,p)),b=changes.get(p);
+            if(!Arrays.equals(normalize(a),normalize(original(p))))throw new IOException("Concurrent edit");
+            if(a!=null){atomic(folder.resolve("before").resolve(p),a);if(b!=null&&utf8(a).contains("\r\n"))b=utf8(b).replace("\r\n","\n").replace("\n","\r\n").getBytes(StandardCharsets.UTF_8);}
+            if(b!=null)atomic(folder.resolve("after").resolve(p),b);
+            changes.put(p,b);row.put("before",sha(a));row.put("after",sha(b));
+        }
+        Path journal=folder.resolve("apply.json");json(journal,Map.of("state","applying","files",rows));
+        for(var row:rows){
+            String p=text(row,"path");Path target=path(root,p);
+            if(!Objects.equals(sha(working(target)),row.get("before")))throw new IOException("Concurrent edit");
+            if(changes.get(p)==null)Files.delete(target);else atomic(target,changes.get(p));
+        }
+        json(journal,Map.of("state","applied","files",rows));return rows.size();
+    }
+    static boolean recover(Path root,Path folder)throws Exception{
+        Path journal=folder.resolve("apply.json");if(!Files.isRegularFile(journal))return true;
+        Map<?,?> record=readJson(journal);if(!"applying".equals(record.get("state")))return true;
+        List<?> rows=list(record.get("files"));
+        for(Object item:rows){
+            var row=map(item);String p=text(row,"path");String current=sha(working(path(root,p)));
+            if(!Objects.equals(current,row.get("before"))&&!Objects.equals(current,row.get("after")))return false;
+            if(row.get("before")!=null&&!Objects.equals(sha(bounded(folder.resolve("before").resolve(p),MAX_FILE)),row.get("before")))return false;
+        }
+        for(int i=rows.size()-1;i>=0;i--){
+            var row=map(rows.get(i));String p=text(row,"path");Path target=path(root,p);String current=sha(working(target));
+            if(Objects.equals(current,row.get("before")))continue;
+            if(!Objects.equals(current,row.get("after")))return false;
+            if(row.get("before")==null)Files.delete(target);else atomic(target,bounded(folder.resolve("before").resolve(p),MAX_FILE));
+        }
+        json(journal,Map.of("state","rolled-back","files",rows));return true;
+    }
+    static void removeTree(Path p)throws IOException{
+        try(var paths=Files.walk(p)){for(Path child:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(child);}
+    }
+    static String compiler(String configured){
+        if(configured!=null&&!configured.isBlank())return configured;
+        Path java=Path.of(System.getProperty("java.home"),"bin",System.getProperty("os.name").startsWith("Windows")?"javac.exe":"javac");
+        return Files.isRegularFile(java)?java.toString():"javac";
+    }
+    static Map<String,Object> compile(Path source,Path lib,Path diagnostics,String compiler)throws Exception{
+        Path stage=Files.createTempDirectory("ant-javac-");
+        try{
+            List<Path> sources=new ArrayList<>();
+            for(String dir:List.of("java/src","java/tests")){
+                Path p=source.resolve(dir);
+                if(Files.isDirectory(p))try(var paths=Files.walk(p)){sources.addAll(paths.filter(x->Files.isRegularFile(x,LinkOption.NOFOLLOW_LINKS)&&x.toString().endsWith(".java")).sorted().toList());}
+            }
+            if(sources.isEmpty())return Map.of("status","blocked","check","javac","reason","No Java sources");
+            if(Files.isRegularFile(source.resolve("java/src/genefallnative/GenefallNative.java"))&&
+                !Files.isRegularFile(lib.resolve("lwjgl.jar")))return Map.of("status","blocked","check","javac","reason","Local graphics jars missing");
+            List<String> lines=new ArrayList<>();
+            for(Path p:sources)lines.add("\""+p.toAbsolutePath().toString().replace('\\','/').replace("\"","\\\"")+"\"");
+            Path args=stage.resolve("sources.txt");Files.write(args,lines,StandardCharsets.UTF_8);
+            Path classes=stage.resolve("classes");Files.createDirectories(classes);
+            Command result;
+            try{result=command(source,List.of(compiler(compiler),"--release","17","-proc:none","-encoding","UTF-8",
+                "-classpath",lib.toAbsolutePath()+File.separator+"*","-d",classes.toString(),"@"+args),120,2*1024*1024);}
+            catch(IOException e){return Map.of("status","blocked","check","javac","reason","Compiler unavailable, output limit, or timeout");}
+            atomic(diagnostics,result.output());
+            String detail=new String(result.output(),StandardCharsets.UTF_8).replace(source.toString(),"<source>");
+            return Map.of("status",result.code()==0?"passed":"failed","check","javac","sources",sources.size(),"diagnostics",detail.substring(0,Math.min(12000,detail.length())));
+        }finally{removeTree(stage);}
+    }
+    public Map<String,Object> verify(String compiler)throws Exception{
+        for(var row:manifest()){
+            String p=text(row,"path");byte[] b=changes.get(p);
+            if(b!=null&&p.endsWith(".xml")){
+                var f=javax.xml.parsers.DocumentBuilderFactory.newInstance();
+                f.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);
+                f.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD,"");f.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_SCHEMA,"");
+                f.newDocumentBuilder().parse(new ByteArrayInputStream(b));
+            }
+        }
+        if(changes.keySet().stream().noneMatch(p->p.endsWith(".java")))return Map.of("status","passed","check","structural-only");
+        Path stage=Files.createTempDirectory(folder,"compile-");
+        try{
+            Set<String> names=new TreeSet<>(files.keySet());names.addAll(changes.keySet());long bytes=0;
+            for(String p:names)if((p.startsWith("java/src/")||p.startsWith("java/tests/"))&&p.endsWith(".java")){
+                byte[] data=changes.containsKey(p)?changes.get(p):original(p);if(data==null)continue;
+                bytes+=data.length;if(bytes>MAX_STAGE)throw new IOException("Compiler snapshot cap");
+                atomic(stage.resolve(p),data);
+            }
+            return compile(stage,root.resolve("lib"),folder.resolve("javac.txt"),compiler);
+        }finally{removeTree(stage);}
+    }
+}

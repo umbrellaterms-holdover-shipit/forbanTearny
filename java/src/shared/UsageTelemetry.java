@@ -38,7 +38,7 @@ public final class UsageTelemetry {
         Map.entry("Ant Colony","ant-colony")
     );
     private static final Set<String> BUTTONS=Set.of("Open instrument","Open file","Open file...","Open file…","Sample","Samples","Refresh","Inspect","Connect","Choose Python...","Disconnect","Devices","Listen","Stop mic","Use mic clip","Capture to A","Capture to B","Match mic pitch","Mix mic + tones","Audition mic mix","Open WAV…","Save new WAV…","Apply from source","Restore","Scan devices","Record","Play ≤10 s","Analyze","Use sample","Clip A…","Clip B…","Crossfade","Audition result / 12%","Render next block","Rewind phase","Audition at 12%","Save WAV…","Add voice","Remove selected","Apply targets","Step","Reset offline phase","Start live / 60 s max","Apply volume","Stop","Audition 1 s","Parent A…","Parent B…","Soil / mask…","Breed","Flip bits","Save offspring…","Rewind original","Ingest","Draw randoms","Draw bits","Round trip","Inspect another root...","Add folder / file...","Stop scan","Rescan","Forget source","Search","Sample words","Compare","Run","Reset","Clear","Mutate","Cross","Release","Sibling","Clear pond","Start","Pause","Genome","Add random file","Open files","Folder…","Eat","Make sound","Start over","Autonomous","Sound","Hatch at exact byte…","Explore Genefall","World seed…","Maritime libraries…","Close world","Wake colony","Pause colony","Resume colony","Drain colony","Set parallelism","Compiler…","Conversations…","Apply authorized jobs");
-    private static final Set<String> OPS=Set.of("audition","bits","breed","centroid","close","compare","corpus-passage","corpus-search","corpus-words","describe","devices","embeddings","forget","hello","histogram","info","ingest","instances","join","load","mic-analyze","mic-devices","mic-info","mic-mix","mic-mix-play","mic-preview","mic-start","mic-stop","mic-use","models","monitor","mutate","open","passage","paths","peek","play","preview","progress","put","random","record","remove","render","replace","reset","reset-phase","rewind","root","roundtrip","sample","save","scan","search","set-root","shutdown","spectrum","start","stats","step","stop","tokens","transform","wavelets","words","pond-bite","pond-ingest","pond-predation","pond-call","pond-audio","pond-audio-queue","pond-drag","pond-pan","pond-zoom","pond-poke","pond-stir","pond-food","pond-bit-flip","pond-exact-offset","pond-hatch-file","pond-random-file","genefall-launch","genefall-seed","genefall-libraries","genefall-plant","genefall-harvest","genefall-scatter","genefall-select","genefall-fly","genefall-pause","genefall-move","genefall-fruit","genefall-chunk","genefall-look","genefall-close","ant-info","ant-start","ant-limit","ant-pause","ant-resume","ant-stop","ant-refresh","ant-archives","ant-background");
+    private static final Set<String> OPS=Set.of("audition","bits","breed","centroid","close","compare","corpus-passage","corpus-search","corpus-words","describe","devices","embeddings","forget","hello","histogram","info","ingest","instances","join","load","mic-analyze","mic-devices","mic-info","mic-mix","mic-mix-play","mic-preview","mic-start","mic-stop","mic-use","models","monitor","mutate","open","passage","paths","peek","play","preview","progress","put","random","record","remove","render","replace","reset","reset-phase","rewind","root","roundtrip","sample","save","scan","search","set-root","shutdown","spectrum","start","stats","step","stop","tokens","transform","wavelets","words","pond-bite","pond-ingest","pond-predation","pond-call","pond-audio","pond-audio-queue","pond-drag","pond-pan","pond-zoom","pond-poke","pond-stir","pond-food","pond-bit-flip","pond-exact-offset","pond-hatch-file","pond-random-file","genefall-launch","genefall-seed","genefall-libraries","genefall-plant","genefall-harvest","genefall-scatter","genefall-select","genefall-fly","genefall-pause","genefall-move","genefall-fruit","genefall-chunk","genefall-look","genefall-close","ant-info","ant-start","ant-limit","ant-pause","ant-resume","ant-stop","ant-refresh","ant-archives","ant-background","ant-job","native-result");
     private static final Map<Window,Stats> windows=new IdentityHashMap<>();
     private static final ThreadLocal<Stats> context=new ThreadLocal<>();
     private static final ThreadLocal<Throwable> recordedFailure=new ThreadLocal<>();
@@ -62,7 +62,7 @@ public final class UsageTelemetry {
     private static synchronized void init(){
         if(initialized)return;initialized=true;
         try{
-            Path root=PythonWorker.projectRoot();
+            Path root=RepositoryRoot.find();
             if("0".equals(System.getenv("FORBANTEARNY_TELEMETRY"))||Files.exists(root.resolve(".telemetry-off")))return;
             Path dir=root.resolve("telemetry/sessions");Files.createDirectories(dir);
             String id=UUID.randomUUID().toString(),day=LocalDate.now(ZoneOffset.UTC).toString();
@@ -193,6 +193,9 @@ public final class UsageTelemetry {
     }
     public static void asyncFailure(String operation,Object diagnostic){
         failure(context.get(),operation,true,ErrorDetails.python(diagnostic));
+    }
+    public static void reportBackgroundFailure(JFrame frame,String operation,Throwable error){
+        failure(get(frame),operation,true,ErrorDetails.java(error));
     }
     public static void reportFailure(JFrame frame,String operation,Throwable error){
         failure(get(frame),operation,false,ErrorDetails.java(error));

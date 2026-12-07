@@ -153,3 +153,7 @@ User requested the next playable build. Prioritize a complete locomotion experim
 ## Genefall Build 2 — player locomotion requirement
 
 User clarified they must be able to run around the world. Added required Jolt CharacterVirtual player controller extraction to Build 2 stage 2.2a, based on Maritime Age habitation Jolt04 constructor/input/extendedUpdate code. Default grounded first-person walk/sprint/jump, real terrain collisions and gravity, safe streaming/spawn, optional flight and independently paced training. Added player acceptance/telemetry requirements. Planning only, no implementation or runtime verification.
+
+## Stabilization: native Ant Colony
+
+User reported Python connector broken and requested no Python dependency. Replaced the GUI bridge with a native Java job supervisor, HTTP inference, persistent receipts, source workspace, guarded journals, compiler and full conversation retention. Existing telemetry ID and controls retained; background native failures and job outcomes added. Existing Python implementation preserved for archival compatibility, registry start disabled. No live paid calls or Windows verification performed. Native tests authored; local full repo checkout unavailable in development environment.

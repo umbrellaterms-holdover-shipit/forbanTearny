@@ -12,13 +12,14 @@ import javax.swing.Timer;
 import java.nio.file.Path;
 
 public final class AntColonyPlayground {
-    private final PythonToy toy=new PythonToy("Ant Colony","ant-colony");
+    private final NativeToy toy=new NativeToy("Ant Colony");
+    private volatile capabilities.AntColony colony;
     private final JSpinner parallel=new JSpinner(new SpinnerNumberModel(4,1,16,1));
     private final JSpinner budget=new JSpinner(new SpinnerNumberModel(.25,0.,10.,.05));
     private final JTextField model=new JTextField("deepseek/deepseek-v4-flash",24);
     private final JCheckBox apply=new JCheckBox("Apply authorized jobs",true);
     private final JLabel compiler=Theme.caption("Compiler: auto-detect");
-    private final JLabel summary=Theme.caption("Connect to the existing Python environment.");
+    private final JLabel summary=Theme.caption("Reading local job board / Java native…");
     private final DefaultTableModel rows=new DefaultTableModel(new Object[]{"Job","Kind","State","Objective"},0){
         @Override public boolean isCellEditable(int r,int c){return false;}
     };
@@ -30,19 +31,44 @@ public final class AntColonyPlayground {
     private final Timer animation=new Timer(80,e->field.repaint());
     private String javac="";
     private boolean armed=false;
-    private long lastError=0;
     private List<?> jobs=List.of();
 
     public static void main(String[] args){SwingUtilities.invokeLater(AntColonyPlayground::show);}
     public static void show(){Theme.install();new AntColonyPlayground().build();}
     private void command(String operation,Object... args){
-        toy.use("Colony: "+operation,()->toy.worker().call("toy",operation,args),v->display((Map<?,?>)v));
+        var c=colony;if(c==null){toy.status.setText("Local colony unavailable; refresh to retry");return;}
+        if(!operation.equals("ant-start")){
+            long began=System.nanoTime();boolean ok=false;
+            try{
+                var result=switch(operation){
+                    case "ant-pause"->c.pause();case "ant-resume"->c.resume();
+                    case "ant-stop"->c.stop();case "ant-limit"->c.limit(((Number)args[0]).intValue());
+                    default->throw new IllegalArgumentException("Unknown colony control");
+                };
+                display(result);ok=true;
+            }catch(Exception e){UsageTelemetry.reportFailure(toy.frame,operation,e);toy.status.setText("Error: "+e.getMessage());}
+            finally{UsageTelemetry.nativeOperation(toy.frame,operation,false,ok,(System.nanoTime()-began)/1_000_000);}
+            return;
+        }
+        toy.use("Starting native colony…",()->{
+            long began=System.nanoTime();boolean ok=false;
+            try{
+                var result=c.start(((Number)args[0]).intValue(),String.valueOf(args[1]),((Number)args[2]).doubleValue(),
+                    "yes".equals(args[3]),String.valueOf(args[4]));ok=true;return result;
+            }finally{UsageTelemetry.nativeOperation(toy.frame,operation,false,ok,(System.nanoTime()-began)/1_000_000);}
+        },this::display);
     }
     private void refresh(){
-        if(toy.ready())toy.use("Reading ant activity...",()->toy.worker().call("toy","ant-info"),v->display((Map<?,?>)v));
+        if(!toy.ready())return;
+        toy.use("Reading ant activity...",()->{
+            if(colony==null)colony=new capabilities.AntColony(RepositoryRoot.find(),
+                e->UsageTelemetry.reportBackgroundFailure(toy.frame,"ant-background",e),
+                (op,ok)->UsageTelemetry.nativeOperation(toy.frame,op,true,ok,0));
+            return colony.refresh();
+        },this::display);
     }
     private void begin(){
-        if(!toy.ready()||armed)return;
+        if(!toy.ready()||colony==null||colony.isRunning())return;
         // The initial arm is explicit. No paid calls merely by opening the toy.
         double cap=((Number)budget.getValue()).doubleValue();
         int workers=((Number)parallel.getValue()).intValue();
@@ -59,7 +85,7 @@ public final class AntColonyPlayground {
     }
     private void openArchives(){
         try{
-            Path p=PythonWorker.projectRoot().resolve("telemetry/conversations");
+            Path p=RepositoryRoot.find().resolve("telemetry/conversations");
             java.nio.file.Files.createDirectories(p);
             if(!Desktop.isDesktopSupported())throw new IllegalStateException("Desktop file browser unavailable");
             Desktop.getDesktop().open(p.toFile());
@@ -67,7 +93,7 @@ public final class AntColonyPlayground {
     }
     private void build(){
         poll.setRepeats(true);
-        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
+        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(Theme.caption("JAVA NATIVE  /  No Python environment or connector required"));
         JPanel config=Theme.row();
         config.add(new JLabel("Parallel"));config.add(parallel);config.add(new JLabel("Run allowance $"));config.add(budget);
         config.add(model);config.add(apply);top.add(config);
@@ -86,7 +112,6 @@ public final class AntColonyPlayground {
         JSplitPane lower=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,new JScrollPane(table),tabs);lower.setResizeWeight(.57);
         JSplitPane split=new JSplitPane(JSplitPane.VERTICAL_SPLIT,field,lower);split.setResizeWeight(.57);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(split,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
-        toy.onConnected(()->{lastError=0;refresh();});
         // UI polling continues while minimized; no inference runs on the EDT.
         toy.frame.addWindowListener(new WindowAdapter(){
             @Override public void windowClosed(WindowEvent e){poll.stop();animation.stop();}
@@ -96,7 +121,7 @@ public final class AntColonyPlayground {
         toy.frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         toy.frame.addWindowListener(new WindowAdapter(){
             @Override public void windowClosing(WindowEvent e){
-                if(armed){
+                if(colony!=null&&colony.isRunning()){
                     toy.status.setText("Colony is active. Minimizing; Drain colony before closing.");
                     toy.frame.setState(Frame.ICONIFIED);
                 }else toy.frame.dispose();
@@ -104,7 +129,7 @@ public final class AntColonyPlayground {
         });
         Theme.frame(toy.frame,"Ant colony / repository workshop","Local mechanics, scoped DeepSeek decisions, durable receipts. Minimize and keep playing elsewhere.");
         toy.frame.setSize(1250,800);toy.frame.setMinimumSize(new Dimension(930,580));toy.frame.setLocationByPlatform(true);
-        toy.frame.setVisible(true);poll.start();animation.start();
+        toy.frame.setVisible(true);refresh();poll.start();animation.start();
     }
     private static List<?> list(Object x){return x instanceof List<?> l?l:List.of();}
     private static long number(Object x){return x instanceof Number n?n.longValue():0;}
@@ -131,12 +156,9 @@ public final class AntColonyPlayground {
         for(Object o:list(m.get("events")))if(o instanceof Map<?,?> e)
             log.append(text(e,"seq")).append("  ").append(text(e,"job")).append("  /  ").append(text(e,"phase")).append("  ").append(text(e,"detail")).append('\n');
         String s=log.toString();if(!s.equals(events.getText())){events.setText(s);events.setCaretPosition(events.getDocument().getLength());}
-        for(Object o:list(m.get("errors")))if(o instanceof Map<?,?> e){
-            long seq=number(e.get("seq"));
-            if(seq>lastError){UsageTelemetry.reportPythonFailure(toy.frame,"ant-background",e.get("diagnostic"));lastError=seq;}
-        }
         field.active=active;field.jobs=jobs;field.repaint();
         if(number(b.get("unknown"))>0)toy.status.setText("Unknown charge: paid requests paused. Local mechanics remain available.");
+        else if(m.get("paid_status") instanceof String reason&&!reason.isBlank())toy.status.setText(reason);
     }
     private void showReceipt(){
         int i=table.getSelectedRow();

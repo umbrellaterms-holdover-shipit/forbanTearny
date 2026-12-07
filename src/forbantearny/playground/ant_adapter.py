@@ -12,7 +12,7 @@ def info(state):
 
 
 def start(state,limit=4,model=DEFAULT_MODEL,budget=.25,apply="no",javac=""):
-    return state.start(limit,model,budget,apply,javac)
+    raise RuntimeError("The colony now runs natively in Java. Launch Ant Colony in IDEA; the legacy Python engine is retained for archive compatibility.")
 
 
 def limit(state,value):

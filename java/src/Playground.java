@@ -3,7 +3,7 @@ import java.awt.*;
 import shared.Theme;
 import shared.UsageHistory;
 import shared.UsageTelemetry;
-import shared.PythonWorker;
+import shared.RepositoryRoot;
 import java.awt.event.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +58,7 @@ public final class Playground {
             busy[0]=true;
             new SwingWorker<UsageHistory.Snapshot,Void>(){
                 @Override protected UsageHistory.Snapshot doInBackground()throws Exception{
-                    var root=PythonWorker.projectRoot();
+                    var root=RepositoryRoot.find();
                     if("0".equals(System.getenv("FORBANTEARNY_TELEMETRY"))||java.nio.file.Files.exists(root.resolve(".telemetry-off")))
                         return null;
                     if(history[0]==null)history[0]=new UsageHistory(root.resolve("telemetry/sessions"));
