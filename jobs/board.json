@@ -4715,6 +4715,460 @@
       ],
       "max_calls": 16,
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "supervisor-byte-entropy",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Add exact Shannon entropy and a bounded sliding-window entropy profile for File Byte Explorer, so structured and noisy regions can be distinguished. Public static double entropy(byte[],int from,int to), and double[] entropyProfile(byte[],int window,int hop), complete windows only; empty span entropy 0, positive window/hop, range validated. Do not modify input.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/ByteMaterial.java",
+        "java/tests/SupervisorByteMaterialContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ByteMaterial.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/ByteMaterial.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ByteMaterial.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorByteMaterialContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "byte-entropy",
+        "fixture_blob": "888d1b3fa8feca420108b2be081371953fe3596c"
+      }
+    },
+    {
+      "id": "supervisor-graph-identity",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Repair graph traversal for arbitrary document identifiers: distinct edges must never collide because identifiers contain arrow delimiters; undirected self-loops appear once; duplicate actual edges remain rejected. Preserve stable BFS/DFS and exact shortest paths.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeGraphTraversal.java",
+        "java/tests/SupervisorNativeGraphTraversalContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeGraphTraversal.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeGraphTraversal.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeGraphTraversal.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeGraphTraversalContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "graph-identity",
+        "fixture_blob": "7ed360f53321214d7abd4856c757e1a56ef4ce96"
+      }
+    },
+    {
+      "id": "supervisor-unicode-language",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Make whitespace tokenization genuinely Unicode-aware, preserving exact original UTF-16 spans including nonbreaking spaces and line separators. Preserve word/punctuation and sentence behavior.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeLanguage.java",
+        "java/tests/SupervisorNativeLanguageContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeLanguage.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeLanguage.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeLanguage.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeLanguageContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "unicode-language",
+        "fixture_blob": "c2544a0fb9ed28cf99dfdb53e0b5804836d76031"
+      }
+    },
+    {
+      "id": "supervisor-fft-convolution",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Add reusable linear convolution for sample composition and signal experiments: public static double[] convolve(double[] a,double[] b). Use existing FFT for nontrivial lengths, exact linear rather than circular shape, empty input returns empty, finite input and allocation bounds; preserve inputs.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeFft.java",
+        "java/tests/SupervisorNativeFftContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeFft.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeFft.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeFft.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeFftContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "fft-convolution",
+        "fixture_blob": "2ef179b329b831ffd4e9b90a67a1337f4c45d089"
+      }
+    },
+    {
+      "id": "supervisor-genetic-reset",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Add reversible offspring experimentation via public void resetMutations(): undo all mutations since the last breed, preserve original crossover and mask, clear changed bit count; repeated resets idempotent. Do not change breeding or saving semantics.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeGenetics.java",
+        "java/src/capabilities/NativeKeflex.java",
+        "java/tests/SupervisorNativeGeneticsContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeGenetics.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeGenetics.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeGenetics.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeGeneticsContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "genetic-reset",
+        "fixture_blob": "c78b3885948b825bc4bdcd45deb68425c7162c9f"
+      }
+    },
+    {
+      "id": "supervisor-randomness-lags",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Extend randomness comparison with actual autocorrelation profiles at lags 1 through min(16,count-1), in each existing summary under lag_correlations (List<Double>, null for zero variance). Pearson correlations of paired subsequences, first agrees with lag1. Validate count 1–4096 and bins 1–128 before allocation. Preserve existing summary fields and reproducible sequences.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeRandomness.java",
+        "java/src/capabilities/NativeKeflex.java",
+        "java/tests/SupervisorNativeRandomnessContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeRandomness.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeRandomness.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeRandomness.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeRandomnessContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "randomness-lags",
+        "fixture_blob": "886b14d00af24c34f56e7b0fdd8009f5325ec6f6"
+      }
+    },
+    {
+      "id": "supervisor-embedding-neighbors",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Expose actual nearest-neighbor ordering for every phrase in the existing embedding result. Add neighbors as a List<List<Integer>> of zero-based indices excluding self, ascending original-space distances, tie by index. Reject unknown metric rather than silently using Euclidean; retain existing euclidean/cosine geometry semantics and projection.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeEmbeddings.java",
+        "java/src/capabilities/NativeKeflex.java",
+        "java/tests/SupervisorNativeEmbeddingsContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeEmbeddings.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeEmbeddings.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeEmbeddings.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeEmbeddingsContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "embedding-neighbors",
+        "fixture_blob": "7a144f23743ab46ef6e4db38069df4f1e8b70aba"
+      }
+    },
+    {
+      "id": "supervisor-quote-snapshot",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Make returned quote matches immutable snapshots while preserving exact overlapping match offsets and CRLF context. Repair mutable result construction, without changing matching semantics.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/SupervisorNativeQuoteAnchorsContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeQuoteAnchors.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeQuoteAnchors.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeQuoteAnchors.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeQuoteAnchorsContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "quote-snapshot",
+        "fixture_blob": "a7f85dbb795935ef8a4f3a8144a636dde57c87ab"
+      }
+    },
+    {
+      "id": "supervisor-sparse-large-counts",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Correct experiment utility arithmetic for large evidence partitions: no integer overflow, reject negative counts consistently, keep finite mathematically correct results and deterministic tie ordering.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SparseEvidence.java",
+        "java/tests/SupervisorSparseEvidenceContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SparseEvidence.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/SparseEvidence.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SparseEvidence.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorSparseEvidenceContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "sparse-large-counts",
+        "fixture_blob": "cb19a4f2cb3904f01ecdb3bd94379dd634093f14"
+      }
+    },
+    {
+      "id": "supervisor-word-feedback",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Make learned Word Garden transition models deeply immutable and preserve positive feedback weights without integer overflow. Preserve original spelling mechanics, weighted draws and negative feedback semantics.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeWordGarden.java",
+        "java/tests/SupervisorNativeWordGardenContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeWordGarden.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeWordGarden.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeWordGarden.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeWordGardenContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "word-feedback",
+        "fixture_blob": "7ddca973f4374b545320d5dfe1af238f10d3e55f"
+      }
+    },
+    {
+      "id": "supervisor-experiment-observations",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Ensure experiment steps are unique observable evidence acquisitions: reject duplicate IDs and null oracle judgments without recording or incrementing a step; expose immutable point-in-time observation snapshots rather than live views; preserve selection algorithm.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/EvidenceExperimentGame.java",
+        "java/src/capabilities/SparseEvidence.java",
+        "java/tests/SupervisorEvidenceExperimentGameContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/EvidenceExperimentGame.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/EvidenceExperimentGame.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/EvidenceExperimentGame.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorEvidenceExperimentGameContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "experiment-observations",
+        "fixture_blob": "fc329fbea44b903d25410e09516458b2d7b0de18"
+      }
+    },
+    {
+      "id": "supervisor-neighborhood-links",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Repair document neighborhoods with repeated Markdown links: retain each provenance-bearing link observation, deduplicate graph edges by endpoint pair, preserve unresolved status, and return immutable edge/unresolved snapshots. Bound graph construction without fabricating links.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/DocumentNeighborhood.java",
+        "java/src/capabilities/NativeGraphTraversal.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/CorpusImport.java",
+        "java/src/capabilities/CorpusRouting.java",
+        "java/src/capabilities/CorpusExploration.java",
+        "java/src/shared/Json.java",
+        "java/tests/SupervisorDocumentNeighborhoodContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/DocumentNeighborhood.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/DocumentNeighborhood.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/DocumentNeighborhood.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDocumentNeighborhoodContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "neighborhood-links",
+        "fixture_blob": "4a0b8449e3a548fb6cff47b45465c943ce149cc0"
+      }
     }
   ]
 }
