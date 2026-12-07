@@ -205,7 +205,7 @@ public final class AntColonyPlayground {
         for(Object o:list(m.get("events")))if(o instanceof Map<?,?> e)
             log.append(text(e,"seq")).append("  ").append(text(e,"job")).append("  /  ").append(text(e,"phase")).append("  ").append(text(e,"detail")).append('\n');
         String s=log.toString();if(!s.equals(events.getText())){events.setText(s);events.setCaretPosition(events.getDocument().getLength());}
-        field.active=active;field.jobs=jobs;field.repaint();
+        field.active=active;field.jobs=jobs;field.waitingReason=text(m,"waiting_reason");field.repaint();
         if(number(b.get("unknown"))>0)toy.status.setText("Unknown charge: paid requests paused. Local mechanics remain available.");
         else if(m.get("paid_status") instanceof String reason&&!reason.isBlank())toy.status.setText(reason);
     }
@@ -221,6 +221,7 @@ public final class AntColonyPlayground {
     };}
     private static final class Field extends JPanel{
         List<?> active=List.of(),jobs=List.of();
+        String waitingReason="Reading board…";
         Field(){setBackground(Theme.FIELD);setPreferredSize(new Dimension(900,390));}
         @Override protected void paintComponent(Graphics graphics){
             super.paintComponent(graphics);Graphics2D g=(Graphics2D)graphics.create();
@@ -247,7 +248,17 @@ public final class AntColonyPlayground {
                 g.setColor(c);g.fill(new Ellipse2D.Double(x-5,y-5,10,10));
                 g.setFont(getFont().deriveFont(11f));g.drawString(id,(int)x-40,(int)y-16);g.setColor(Theme.MUTED);g.drawString(p,(int)x-23,(int)y+20);
             }
-            if(n==0){g.setColor(Theme.MUTED);g.drawString("No active ants",(int)cx-38,(int)(cy+r*.45));}
+            if(n==0){
+                long done=jobs.stream().filter(o->o instanceof Map<?,?> j&&Set.of("passed","applied","reported").contains(j.get("status"))).count();
+                long blocked=jobs.stream().filter(o->o instanceof Map<?,?> j&&Set.of("blocked","failed","interrupted","candidate").contains(j.get("status"))).count();
+                long queued=jobs.stream().filter(o->o instanceof Map<?,?> j&&"queued".equals(j.get("status"))).count();
+                g.setColor(Theme.MUTED);String totals=done+" finished  /  "+blocked+" blocked or unapplied  /  "+queued+" queued";
+                g.drawString(totals,(w-g.getFontMetrics().stringWidth(totals))/2,(int)(cy+r*.48));
+                g.setColor(blocked>0?new Color(244,188,92):Theme.ACCENT);
+                String reason=waitingReason.isBlank()?"No active ants":waitingReason;
+                while(reason.length()>1&&g.getFontMetrics().stringWidth(reason)>w-32)reason=reason.substring(0,reason.length()-1);
+                g.drawString(reason,(w-g.getFontMetrics().stringWidth(reason))/2,(int)(cy+r*.72));
+            }
             int x=16;String[] names={"thinking","mechanical","verify","integrate"};
             for(String name:names){g.setColor(phase(name));g.fillOval(x,h-23,8,8);g.setColor(Theme.MUTED);g.drawString(name,x+13,h-15);x+=110;}
             g.dispose();

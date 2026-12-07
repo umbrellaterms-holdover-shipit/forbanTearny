@@ -47,7 +47,7 @@ public final class AntColony {
     private List<Map<String,Object>> jobs=List.of();
     private volatile boolean stop,paused;
     private volatile int limit=4;
-    private volatile String state="idle";
+    private volatile String state="idle",waitingReason="Colony not started";
     private String revision="unknown",model=DEFAULT_MODEL,compiler="";
     private boolean autoApply;
     private long sequence;
@@ -99,7 +99,7 @@ public final class AntColony {
     }
     public synchronized Map<String,Object> snapshot(){
         Map<String,Object> s=new LinkedHashMap<>();
-        s.put("state",state);s.put("paused",paused);s.put("limit",limit);s.put("revision",revision);
+        s.put("state",state);s.put("waiting_reason",waitingReason);s.put("paused",paused);s.put("limit",limit);s.put("revision",revision);
         s.put("jobs",jobs);s.put("active",active.values().stream().map(Map::copyOf).toList());
         s.put("events",List.copyOf(events));s.put("model",model);s.put("apply",autoApply);
         var l=inference;s.put("paid_status",l==null||l.available()?"":l.unavailable());s.put("budget",l==null?Map.of("calls",0,"spent",0,"reserved",0,"unknown",0,"cap",0):l.metrics());
@@ -118,7 +118,7 @@ public final class AntColony {
         if(!javac.isBlank()){
             Path p=Path.of(javac).toAbsolutePath();if(!Files.isRegularFile(p)||!p.getFileName().toString().matches("(?i)javac(?:\\.exe)?"))throw new IllegalArgumentException("Choose installed javac");
         }
-        this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;state="starting";
+        this.waitingReason="Starting";this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;state="starting";
         supervisor=new Thread(()->loop(budget),"native-ant-colony");supervisor.setDaemon(true);supervisor.start();return snapshot();
     }
     synchronized void event(String job,String phase,String detail){
@@ -174,13 +174,25 @@ public final class AntColony {
                             submitted++;running.put(pool.submit(()->execute(j,rev,attempt)),j.id());
                         }
                     }
-                    state=running.isEmpty()?"waiting":"running";Thread.sleep(running.isEmpty()?2500:700);
+                    if(running.isEmpty()){
+                        state="waiting";
+                        long queued=states.values().stream().filter("queued"::equals).count();
+                        long unsuccessful=states.values().stream().filter(s->Set.of("blocked","failed","interrupted","candidate").contains(s)).count();
+                        boolean ready=board.stream().anyMatch(j->"queued".equals(states.get(j.id()))&&
+                            j.dependencies().stream().allMatch(d->Set.of("passed","applied","reported").contains(states.get(d))));
+                        waitingReason=paused?"Paused":
+                            submitted>=128?"Run job allowance exhausted":
+                            queued==0?(unsuccessful>0?"Board exhausted; blocked or unapplied work remains":"Board complete; watching for new instructions"):
+                            !ready?"Queued jobs waiting on dependencies":
+                            !inference.available()?inference.unavailable():"Waiting for admission";
+                    }else{state="running";waitingReason="";}
+                    Thread.sleep(running.isEmpty()?2500:700);
                 }
             }finally{
                 stop=true;pool.shutdown();while(!pool.awaitTermination(1,TimeUnit.SECONDS))state="draining";
             }
-            load();state="idle";
-        }catch(Exception e){error("colony",e);state="blocked";}
+            load();state="idle";waitingReason="Drained";
+        }catch(Exception e){error("colony",e);state="blocked";waitingReason="Supervisor error: "+e.getClass().getSimpleName();}
     }
     Map<String,Object> auditIdea(Path folder)throws Exception{
         List<String> missing=new ArrayList<>();int count=0;
@@ -260,11 +272,14 @@ public final class AntColony {
                                 synchronized(integration){
                                     // Re-read board and HEAD before local writes.
                                     boolean current=board(rev).stream().anyMatch(k->k.key().equals(j.key()));
-                                    boolean javaDirty=ws.changes.keySet().stream().anyMatch(p->p.endsWith(".java"))&&
-                                        git(root,"status","--porcelain","--untracked-files=all","--","java/src","java/tests").length>0;
-                                    if(!stop&&current&&revision(root).equals(rev)&&!javaDirty){
-                                        event(j.id(),"integrate","Applying authorized candidate");report.put("applied",ws.apply());status="applied";
-                                    }else report.put("reason","Board, revision or working-tree change; candidate retained");
+                                    if(!stop&&current&&revision(root).equals(rev)){
+                                        event(j.id(),"integrate","Verifying combined working tree");
+                                        Map<String,Object> integrated;
+                                        synchronized(compilerLock){integrated=ws.applyVerified(compiler);}
+                                        report.put("integration",integrated);status=text(integrated,"status");
+                                        if(integrated.containsKey("applied"))report.put("applied",integrated.get("applied"));
+                                        if(integrated.containsKey("reason"))report.put("reason",integrated.get("reason"));
+                                    }else report.put("reason","Board or revision changed; candidate retained");
                                 }
                             }
                         }

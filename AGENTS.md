@@ -48,3 +48,7 @@ Prefer explicit deterministic remodel actions when the instructions are already 
 ## Ant progress discipline
 
 Do not rely on a model-written notebook alone for continuity. Retain actual bounded commands and results, and distinguish observations from staged mutations. Use read_first for known source ranges. Stop repeated unchanged observations rather than spending further calls. Keep complete paid conversations in local ignored archives. A job marked code must produce scoped edits and verification or a specific blocker, not an ungrounded success claim.
+
+## Compiler inventory separation
+
+Never derive compiler inputs from model-visible source lists: build verification must include all tracked Java sources (including protected credential-handling source classes), while model scope and secret exclusion remain unchanged. Do not silently drop unsupported compiler input. Final application of disjoint Java changes must verify the combined local source snapshot and recheck hashes before journaled writes; never overwrite touched/evidence files that diverge. Idle colony must display actual terminal/blocked/queued states. Prioritize real code/remodel jobs over repetitive research when the needed direction is known.

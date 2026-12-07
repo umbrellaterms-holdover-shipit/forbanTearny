@@ -47,11 +47,11 @@
       "id": "revision-attribution",
       "lane": "stabilization",
       "kind": "code",
-      "objective": "Implement Java-only revision attribution to usage session headers. Make actual source edits, not a plan. Use a bounded background Git metadata probe; never block Swing EDT. Keep old sessions readable.",
+      "objective": "Retry the actual revision-attribution implementation after the compiler inventory fix. Make the Java session_start event include real Git revision and clean/dirty/unknown without blocking EDT. Probe in the existing telemetry writer before its first record is written (not a race between a probe thread and header emission); bounded command time and output, no paths or diff in telemetry.",
       "acceptance": [
-        "Header includes commit hash or unknown, and clean/dirty/unknown; no paths, commands, or raw Git output in usage telemetry",
-        "Keep session_start first even while background probe runs; all later events ordered",
-        "Compile Java and include a focused regression source"
+        "Actual Java edits with bounded Git probe on writer thread, not the EDT; valid 40–64 lowercase hex hash or unknown; clean/dirty/unknown",
+        "First record is still session_start and all later events remain ordered. Include focused regression test. No new dependencies.",
+        "Compile staged Java and combined local source, then apply authorized changes."
       ],
       "depends_on": [
         "audit-telemetry"
@@ -67,8 +67,8 @@
       "read_first": [
         {
           "path": "java/src/shared/UsageTelemetry.java",
-          "start": 50,
-          "count": 110
+          "start": 48,
+          "count": 100
         },
         {
           "path": "java/tests/UsageTelemetryTest.java",
@@ -139,21 +139,36 @@
     {
       "id": "review-error-groups",
       "lane": "stabilization",
-      "kind": "research",
-      "objective": "Inspect local structured error groups and propose bounded reproducible repairs Use supplied local aggregates directly; if insufficient, report what is missing rather than listing source directories.",
+      "kind": "code",
+      "objective": "Add an independent native Java error-summary helper (shared/UsageErrorSummary.java), reading local schema-1 JSONL and grouping safe fixed instrument, operation, type, source location and counts. No modifications to existing telemetry writer or colony engine. Do not expose raw log content.",
       "acceptance": [
-        "Cite observed source locations and counts; mark missing data unknown; require regression coverage and no raw private messages"
+        "Native helper and fixture regression source; deduplicate session IDs, skip malformed or incomplete tails, bound file reads, filter unsafe metadata; no raw error messages",
+        "Make actual Java changes and verify them; no Python or external dependencies."
       ],
       "depends_on": [
         "audit-telemetry"
       ],
       "scope": [
-        "telemetry/sessions",
-        "java/src",
-        "src/forbantearny/playground",
-        "docs"
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java",
+        "docs/PLAYGROUND-TELEMETRY.md",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/shared/ErrorDetails.java"
       ],
-      "max_calls": 4
+      "max_calls": 10,
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 150,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/ErrorDetails.java",
+          "start": 1,
+          "count": 100
+        }
+      ]
     },
     {
       "id": "organize-colony-docs",

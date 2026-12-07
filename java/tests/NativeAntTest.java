@@ -50,6 +50,32 @@ public final class NativeAntTest {
             require(AntInference.finishReason(Map.of("choices",List.of(Map.of("finish_reason","length")))).equals("length"));
             var compilers=shared.CompilerDiscovery.discover();
             require(compilers.get(0).equals(shared.CompilerDiscovery.AUTO)&&compilers.contains(shared.CompilerDiscovery.CHOOSE));
+            // Reproduce the real compiler-workspace bug using a committed
+            // credential-named class and a separate job-scoped source.
+            Path repo=root.resolve("compiler-fixture");Files.createDirectories(repo);
+            git(repo,"init","-q");
+            atomic(repo.resolve("java/src/shared/PlaygroundCredentials.java"),"package shared; public class PlaygroundCredentials { public static int number(){return 7;} }\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            atomic(repo.resolve("java/tests/PlaygroundCredentialsTest.java"),"package shared; public class PlaygroundCredentialsTest {}\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            atomic(repo.resolve("java/src/shared/Dependent.java"),"package shared; public class Dependent { int value=PlaygroundCredentials.number(); }\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            git(repo,"add","java");git(repo,"-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture");
+            String rev=revision(repo);
+            require(!inventory(repo,rev).containsKey("java/src/shared/PlaygroundCredentials.java"));
+            require(compilerInventory(repo,rev).containsKey("java/src/shared/PlaygroundCredentials.java"));
+            require(compilerInventory(repo,rev).containsKey("java/tests/PlaygroundCredentialsTest.java"));
+            AntWorkspace checked=new AntWorkspace(repo,rev,List.of("java/src/shared"),root.resolve("compile-attempt"));
+            try{checked.read("java/src/shared/PlaygroundCredentials.java",1,10);throw new AssertionError("Protected source read");}
+            catch(IllegalArgumentException expected){}
+            String source="java/src/shared/Dependent.java";
+            checked.actions(List.of(Map.of("op","replace","path",source,"sha256",sha(checked.current(source)),"old","number();","new","number()+1;")),false);
+            var verification=checked.verify("");
+            require("passed".equals(verification.get("status")));
+            require(((Number)verification.get("sources")).intValue()==3);
+            // A prior disjoint uncommitted Java change is included in the final
+            // compile and survives application without an intermediate commit.
+            Path other=repo.resolve("java/src/shared/Other.java");
+            atomic(other,"package shared; public class Other {}\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            require("applied".equals(checked.applyVerified("").get("status")));
+            require(Files.isRegularFile(other)&&Files.readString(repo.resolve(source)).contains("number()+1"));
             require(AntInference.cost(Map.of("usage",Map.of("cost",.001)))==1000L);
             require(AntInference.cost(Map.of("usage",Map.of()))==null);
             Path log=root.resolve("telemetry/conversations/test.jsonl");

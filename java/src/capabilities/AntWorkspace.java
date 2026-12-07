@@ -45,20 +45,33 @@ public final class AntWorkspace {
         catch(NoSuchAlgorithmException e){throw new AssertionError(e);}
     }
     static String digestText(String s){return sha(s.getBytes(StandardCharsets.UTF_8));}
-    static String safe(String s){
+    static String structuralName(String s){
         if(s==null||!s.matches("[A-Za-z0-9_. /-]{1,240}")||PREFIX.stream().noneMatch(s::startsWith)
             ||SUFFIX.stream().noneMatch(s.toLowerCase(Locale.ROOT)::endsWith))throw new IllegalArgumentException("Path outside source categories");
         for(String p:s.split("/",-1)){
             String lower=p.toLowerCase(Locale.ROOT),stem=p.split("\\.",-1)[0].toUpperCase(Locale.ROOT);
             if(p.isEmpty()||p.equals(".")||p.equals("..")||p.endsWith(".")||p.endsWith(" ")||
-                stem.matches("CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]")||
-                lower.matches(".*(secret|credential|api.?key|password|token.?file|private).*"))
+                stem.matches("CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]"))
                 throw new IllegalArgumentException("Unsafe source path");
         }
         return s;
     }
-    static Path path(Path root,String name)throws IOException{
-        safe(name);Path p=root;
+    static String safe(String s){
+        structuralName(s);
+        for(String p:s.split("/"))if(p.toLowerCase(Locale.ROOT).matches(".*(secret|credential|api.?key|password|token.?file|private).*"))
+            throw new IllegalArgumentException("Sensitive source path denied");
+        return s;
+    }
+    static boolean javaSource(String p){return (p.startsWith("java/src/")||p.startsWith("java/tests/"))&&p.endsWith(".java");}
+    static String compilerName(String p){
+        structuralName(p);
+        if(!javaSource(p))throw new IllegalArgumentException("Not a Java source path");
+        return p;
+    }
+    static Path path(Path root,String name)throws IOException{return checkedPath(root,name,false);}
+    private static Path checkedPath(Path root,String name,boolean compilerOnly)throws IOException{
+        if(compilerOnly)compilerName(name);else safe(name);
+        Path p=root;
         for(String part:name.split("/")){
             p=p.resolve(part);
             if(Files.exists(p,LinkOption.NOFOLLOW_LINKS)){
@@ -124,25 +137,39 @@ public final class AntWorkspace {
         String rev=utf8(git(root,"rev-parse","HEAD")).trim();
         if(!rev.matches("[0-9a-f]{40,64}"))throw new IOException("Local Git revision unavailable");return rev;
     }
-    static Map<String,String> inventory(Path root,String rev)throws Exception{
+    static Map<String,String> inventory(Path root,String rev)throws Exception{return inventory(root,rev,false);}
+    // Compiler input is not a model tool. Enumerate all tracked Java source,
+    // including protected credential-handling classes, without widening model
+    // read/write scope or reading any key files.
+    static Map<String,String> compilerInventory(Path root,String rev)throws Exception{return inventory(root,rev,true);}
+    static Map<String,String> inventory(Path root,String rev,boolean compilerOnly)throws Exception{
         Map<String,String> out=new TreeMap<>();
         for(String row:utf8(git(root,"ls-tree","-rz",rev)).split("\\x00")){
             int tab=row.indexOf('\t');if(tab<0)continue;
             String[] meta=row.substring(0,tab).split(" ");String name=row.substring(tab+1);
-            if(meta.length!=3||!meta[1].equals("blob")||!Set.of("100644","100755").contains(meta[0]))continue;
-            try{out.put(safe(name),meta[2]);}catch(IllegalArgumentException ignored){}
-        }return out;
+            if(compilerOnly&&!javaSource(name))continue;
+            if(meta.length!=3||!meta[1].equals("blob")||!Set.of("100644","100755").contains(meta[0])){
+                if(compilerOnly)throw new IOException("Unsupported tracked Java source type");
+                continue;
+            }
+            if(compilerOnly)out.put(compilerName(name),meta[2]);
+            else try{out.put(safe(name),meta[2]);}catch(IllegalArgumentException ignored){}
+        }
+        return out;
+    }
+    static byte[] committedBytes(Path root,String hash)throws Exception{
+        if(!hash.matches("[0-9a-f]{40,64}")||Long.parseLong(utf8(git(root,"cat-file","-s",hash)).trim())>MAX_FILE)
+            throw new IOException("Source exceeds cap");
+        byte[] data=git(root,"cat-file","blob",hash);
+        if(data.length>MAX_FILE)throw new IOException("Source exceeds cap");
+        utf8(data);return data;
     }
     byte[] original(String name)throws Exception{
         if(!originals.containsKey(name)){
-            byte[] data=null;String hash=files.get(name);
-            if(hash!=null){
-                if(!hash.matches("[0-9a-f]{40,64}")||Long.parseLong(utf8(git(root,"cat-file","-s",hash)).trim())>MAX_FILE)
-                    throw new IOException("Source exceeds cap");
-                data=git(root,"cat-file","blob",hash);utf8(data);
-            }
-            originals.put(name,data);
-        }return originals.get(name);
+            String hash=files.get(name);
+            originals.put(name,hash==null?null:committedBytes(root,hash));
+        }
+        return originals.get(name);
     }
     byte[] current(String name)throws Exception{check(name,false);return changes.containsKey(name)?changes.get(name):original(name);}
     public List<String> names(String contains){
@@ -338,13 +365,62 @@ public final class AntWorkspace {
         if(changes.keySet().stream().noneMatch(p->p.endsWith(".java")))return Map.of("status","passed","check","structural-only");
         Path stage=Files.createTempDirectory(folder,"compile-");
         try{
-            Set<String> names=new TreeSet<>(files.keySet());names.addAll(changes.keySet());long bytes=0;
-            for(String p:names)if((p.startsWith("java/src/")||p.startsWith("java/tests/"))&&p.endsWith(".java")){
-                byte[] data=changes.containsKey(p)?changes.get(p):original(p);if(data==null)continue;
+            Map<String,String> all=compilerInventory(root,revision);
+            Set<String> names=new TreeSet<>(all.keySet());names.addAll(changes.keySet());long bytes=0;
+            for(String p:names)if(javaSource(p)){
+                byte[] data=changes.containsKey(p)?changes.get(p):committedBytes(root,all.get(p));if(data==null)continue;
                 bytes+=data.length;if(bytes>MAX_STAGE)throw new IOException("Compiler snapshot cap");
                 atomic(stage.resolve(p),data);
             }
             return compile(stage,root.resolve("lib"),folder.resolve("javac.txt"),compiler);
         }finally{removeTree(stage);}
     }
+    static Map<String,byte[]> workingJava(Path root)throws Exception{
+        Map<String,byte[]> out=new TreeMap<>();long total=0;
+        for(String dir:List.of("java/src","java/tests")){
+            Path folder=root.resolve(dir);
+            if(!Files.exists(folder,LinkOption.NOFOLLOW_LINKS))continue;
+            if(Files.isSymbolicLink(folder)||!folder.toRealPath().startsWith(root))throw new IOException("Unsafe Java directory");
+            try(var paths=Files.walk(folder)){
+                for(Path file:paths.filter(p->p.toString().endsWith(".java")).sorted().toList()){
+                    String name=root.relativize(file).toString().replace('\\','/');
+                    Path checked=checkedPath(root,name,true);
+                    byte[] data=bounded(checked,MAX_FILE);
+                    total+=data.length;if(total>MAX_STAGE)throw new IOException("Working Java snapshot cap");
+                    out.put(name,data);
+                }
+            }
+        }
+        return out;
+    }
+    static Map<String,String> hashes(Map<String,byte[]> source){
+        Map<String,String> result=new TreeMap<>();
+        source.forEach((p,b)->result.put(p,sha(b)));return result;
+    }
+    // Final integration checks the actual combined local sources, not only HEAD.
+    // Existing changes in other files are compiler inputs, never model context.
+    public Map<String,Object> applyVerified(String compiler)throws Exception{
+        if(changes.keySet().stream().noneMatch(AntWorkspace::javaSource))return Map.of("status","applied","applied",apply());
+        // Check touched/evidence paths before spending time compiling.
+        Set<String> touched=new HashSet<>(evidence);touched.addAll(changes.keySet());
+        for(String p:touched)if(!Arrays.equals(normalize(working(path(root,p))),normalize(original(p))))
+            return Map.of("status","candidate","reason","Touched source changed; candidate retained");
+        Map<String,byte[]> baseline=workingJava(root);
+        Map<String,String> before=hashes(baseline);
+        Map<String,byte[]> combined=new TreeMap<>(baseline);
+        for(var e:changes.entrySet())if(javaSource(e.getKey())){
+            if(e.getValue()==null)combined.remove(e.getKey());else combined.put(e.getKey(),e.getValue());
+        }
+        long size=combined.values().stream().mapToLong(b->b.length).sum();
+        if(size>MAX_STAGE)throw new IOException("Combined Java snapshot cap");
+        Path stage=Files.createTempDirectory(folder,"integration-");
+        try{
+            for(var e:combined.entrySet())atomic(stage.resolve(compilerName(e.getKey())),e.getValue());
+            Map<String,Object> check=compile(stage,root.resolve("lib"),folder.resolve("integration-javac.txt"),compiler);
+            if(!"passed".equals(check.get("status")))return Map.of("status","candidate","reason","Combined local source did not compile","verification",check);
+            if(!before.equals(hashes(workingJava(root))))return Map.of("status","candidate","reason","Local Java changed during verification");
+            return Map.of("status","applied","applied",apply(),"verification",check);
+        }finally{removeTree(stage);}
+    }
+
 }
