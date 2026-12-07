@@ -8,6 +8,7 @@ import java.nio.file.attribute.FileTime;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -27,6 +28,11 @@ public final class NativeCorpus {
     private static final Pattern SPACE=Pattern.compile("\\s+");
     private static final Pattern TOKEN=Pattern.compile("[\\p{L}\\p{N}\\p{M}]+");
     private static final Pattern QUERY=Pattern.compile("\"([^\"]+)\"|([^\\s\"]+)");
+
+    // Instrumentation: count of bucket file opens (index file per segment)
+    public static final AtomicLong bucketFileOpens = new AtomicLong();
+    public static void resetBucketFileOpens() { bucketFileOpens.set(0); }
+
     private static final class Store {
         Map<String,Source> catalog;
         final AtomicBoolean maintenance=new AtomicBoolean();
@@ -224,6 +230,7 @@ public final class NativeCorpus {
         private void openIndex()throws IOException{
             if(index!=null)return;
             index=new RandomAccessFile(path.resolve(id+".idx").toFile(),"r");
+            bucketFileOpens.incrementAndGet(); // instrumentation
             byte[] header=new byte[8*BUCKETS];index.readFully(header);ByteBuffer b=ByteBuffer.wrap(header);
             starts=new long[BUCKETS+1];for(int i=0;i<BUCKETS;i++)starts[i]=b.getLong();starts[BUCKETS]=index.length();
         }
@@ -496,9 +503,20 @@ public final class NativeCorpus {
             }
             hits.addAll(best);hits.sort(Comparator.comparingDouble(Hit::score).reversed());
         }
+        // Group hits by Ref to reuse SegmentReader per segment
+        Map<Ref, List<Hit>> grouped = new LinkedHashMap<>();
+        for (Hit h : hits) {
+            grouped.computeIfAbsent(h.ref, k -> new ArrayList<>()).add(h);
+        }
         List<Map<String,Object>> results=new ArrayList<>();
-        for(Hit h:hits)try(SegmentReader reader=open(h.ref)){
-            checkpoint(cancelled);Doc d=reader.doc(h.ordinal);results.add(Map.of("id",id(h),"source",h.ref.source.path,"locator",d.locator,"preview",snippet(d.body,q.terms)));
+        for (Map.Entry<Ref, List<Hit>> entry : grouped.entrySet()) {
+            try (SegmentReader reader = open(entry.getKey())) {
+                for (Hit h : entry.getValue()) {
+                    checkpoint(cancelled);
+                    Doc d = reader.doc(h.ordinal);
+                    results.add(Map.of("id", id(h), "source", h.ref.source.path, "locator", d.locator, "preview", snippet(d.body, q.terms)));
+                }
+            }
         }
         return results;
     }

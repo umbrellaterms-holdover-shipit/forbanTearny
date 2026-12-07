@@ -8,13 +8,9 @@ import java.util.regex.*;
 public final class NativeCorpusRankingTest {
     private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}\\p{M}]+");
     private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+    private static final Pattern QUERY_PATTERN = Pattern.compile("\"([^\"]+)\"|([^\\s\"]+)");
 
     static void check(boolean b, String label) { if (!b) throw new AssertionError(label); }
-
-    static class Result {
-        String locator;
-        double score;
-    }
 
     // Tokenize exactly like NativeCorpus.tokens
     static List<String> tokens(String s) {
@@ -40,6 +36,159 @@ public final class NativeCorpusRankingTest {
         return score;
     }
 
+    // Extract all terms from a query (including inside phrases)
+    static List<String> queryTerms(String query) {
+        List<String> terms = new ArrayList<>();
+        Matcher m = QUERY_PATTERN.matcher(query);
+        while (m.find()) {
+            String group = m.group(1) != null ? m.group(1) : m.group(2);
+            terms.addAll(tokens(group));
+        }
+        return terms;
+    }
+
+    // Check if document tokens contain the phrase as contiguous sequence
+    static boolean containsPhrase(List<String> docTokens, List<String> phraseTokens) {
+        if (phraseTokens.isEmpty()) return true;
+        for (int i = 0; i <= docTokens.size() - phraseTokens.size(); i++) {
+            boolean match = true;
+            for (int j = 0; j < phraseTokens.size(); j++) {
+                if (!docTokens.get(i + j).equals(phraseTokens.get(j))) { match = false; break; }
+            }
+            if (match) return true;
+        }
+        return false;
+    }
+
+    // Parse query into required terms (AND) and phrases
+    static class QueryParts {
+        List<String> requiredTerms = new ArrayList<>();
+        List<List<String>> phrases = new ArrayList<>();
+    }
+    static QueryParts parseQuery(String query) {
+        QueryParts parts = new QueryParts();
+        Matcher m = QUERY_PATTERN.matcher(query);
+        while (m.find()) {
+            if (m.group(1) != null) {
+                List<String> phraseTokens = tokens(m.group(1));
+                if (!phraseTokens.isEmpty()) parts.phrases.add(phraseTokens);
+            } else {
+                parts.requiredTerms.addAll(tokens(m.group(2)));
+            }
+        }
+        return parts;
+    }
+
+    // Check if a document matches the query
+    static boolean matches(List<String> docTokens, QueryParts parts) {
+        for (String term : parts.requiredTerms) {
+            if (!docTokens.contains(term)) return false;
+        }
+        for (List<String> phrase : parts.phrases) {
+            if (!containsPhrase(docTokens, phrase)) return false;
+        }
+        return true;
+    }
+
+    // Compute expected locators in order (score descending, tie broken by locator)
+    static List<String> expectedLocators(List<String> docPaths, List<List<String>> docTokensList,
+                                          double avgLen, long totalPassages, Map<String,Long> df,
+                                          String query) {
+        QueryParts parts = parseQuery(query);
+        List<String> allTerms = queryTerms(query);
+        List<Map.Entry<String,Double>> scored = new ArrayList<>();
+        for (int i = 0; i < docPaths.size(); i++) {
+            List<String> dt = docTokensList.get(i);
+            if (matches(dt, parts)) {
+                double score = expectedScore(dt, dt.size(), avgLen, totalPassages, df, allTerms);
+                scored.add(Map.entry(docPaths.get(i), score));
+            }
+        }
+        scored.sort((a, b) -> {
+            int cmp = Double.compare(b.getValue(), a.getValue());
+            if (cmp != 0) return cmp;
+            return a.getKey().compareTo(b.getKey());
+        });
+        return scored.stream().map(Map.Entry::getKey).collect(Collectors.toList());
+    }
+
+    // Verify that search results match expected ranking
+    static void verifyRanking(List<Map<String,Object>> results, List<String> expectedLocators,
+                              List<Path> docPathsList, List<List<String>> docTokensList,
+                              double avgLen, long totalPassages, Map<String,Long> df,
+                              String query, NativeCorpus repo) throws Exception {
+        check(results.size() == expectedLocators.size(), "result count mismatch for query: " + query);
+
+        // Compute expected scores for each expected locator to determine tie groups
+        List<String> allTerms = queryTerms(query);
+        Map<String,Double> expectedScores = new HashMap<>();
+        List<String> pathStrs = docPathsList.stream().map(Path::toString).collect(Collectors.toList());
+        for (String loc : expectedLocators) {
+            int idx = pathStrs.indexOf(loc);
+            List<String> dt = docTokensList.get(idx);
+            double score = expectedScore(dt, dt.size(), avgLen, totalPassages, df, allTerms);
+            expectedScores.put(loc, score);
+        }
+
+        // Group expected locators by score (descending order)
+        Map<Double, List<String>> scoreGroups = new TreeMap<>(Comparator.reverseOrder());
+        for (String loc : expectedLocators) {
+            double s = expectedScores.get(loc);
+            scoreGroups.computeIfAbsent(s, k -> new ArrayList<>()).add(loc);
+        }
+
+        // Build actual locator list
+        List<String> actualLocators = results.stream().map(m -> m.get("locator").toString()).collect(Collectors.toList());
+
+        // Verify locator set
+        Set<String> expectedSet = new HashSet<>(expectedLocators);
+        Set<String> actualSet = new HashSet<>(actualLocators);
+        check(expectedSet.equals(actualSet), "locator set mismatch for query: " + query);
+
+        // Verify order by tie groups
+        int pos = 0;
+        for (Map.Entry<Double, List<String>> entry : scoreGroups.entrySet()) {
+            List<String> group = entry.getValue();
+            List<String> actualGroup = actualLocators.subList(pos, pos + group.size());
+            Set<String> actualGroupSet = new HashSet<>(actualGroup);
+            Set<String> expectedGroupSet = new HashSet<>(group);
+            check(actualGroupSet.equals(expectedGroupSet), "tie group mismatch at position " + pos + " for query: " + query);
+            pos += group.size();
+        }
+
+        // Verify passage retrieval for each result
+        for (Map<String,Object> result : results) {
+            String id = result.get("id").toString();
+            Map<String,Object> passage = repo.passage(id);
+            check(passage != null && passage.containsKey("body"), "passage retrieval failed for id: " + id);
+            String locator = result.get("locator").toString();
+            int idx = pathStrs.indexOf(locator);
+            if (idx >= 0) {
+                check(!passage.get("body").toString().isEmpty(), "passage body empty for " + locator);
+            }
+        }
+    }
+
+    // Recompute DF and average length from current document tokens
+    static Map<String,Long> computeDF(List<List<String>> docTokensList) {
+        Map<String,Long> df = new HashMap<>();
+        for (List<String> toks : docTokensList) {
+            Set<String> seen = new HashSet<>();
+            for (String t : toks) if (seen.add(t)) df.merge(t, 1L, Long::sum);
+        }
+        return df;
+    }
+
+    // Helper to run a test case with current state
+    private static void runTest(String query, String label,
+                                List<String> docPaths, List<List<String>> docTokensList,
+                                double avgLen, long totalPassages, Map<String,Long> df,
+                                List<Path> docPathsList, NativeCorpus repo) throws Exception {
+        List<String> expected = expectedLocators(docPaths, docTokensList, avgLen, totalPassages, df, query);
+        var results = repo.search(query, 10);
+        verifyRanking(results, expected, docPathsList, docTokensList, avgLen, totalPassages, df, query, repo);
+    }
+
     public static void main(String[] args) throws Exception {
         Path temp = Files.createTempDirectory("ranking-test");
         try {
@@ -60,102 +209,65 @@ public final class NativeCorpusRankingTest {
             var repo = new NativeCorpus(db);
             repo.scan(root, m -> {}, () -> false);
 
-            // Compute oracle values
-            Map<Path,List<String>> docTokens = new HashMap<>();
-            Map<Path,String> docPaths = new HashMap<>();
-            for (Path p : List.of(d1, d2, d3, d4)) {
+            // Prepare document data
+            List<Path> docPathsList = new ArrayList<>(List.of(d1, d2, d3, d4));
+            List<String> docPaths = docPathsList.stream().map(Path::toString).collect(Collectors.toList());
+            List<List<String>> docTokensList = new ArrayList<>();
+            for (Path p : docPathsList) {
                 String text = Files.readString(p);
-                docTokens.put(p, tokens(text));
-                docPaths.put(p, p.toRealPath().toString());
+                docTokensList.add(tokens(text));
             }
-            long totalPassages = docTokens.size();
-            double avgLen = docTokens.values().stream().mapToInt(List::size).average().orElse(1);
-
-            // Precompute DF for all terms
-            Map<String,Long> df = new HashMap<>();
-            for (List<String> toks : docTokens.values()) {
-                Set<String> seen = new HashSet<>();
-                for (String t : toks) if (seen.add(t)) df.merge(t, 1L, Long::sum);
-            }
+            long totalPassages = docTokensList.size();
+            double avgLen = docTokensList.stream().mapToInt(List::size).average().orElse(1);
+            Map<String,Long> df = computeDF(docTokensList);
 
             // Test 1: single common term "quick"
-            {
-                List<Result> expected = new ArrayList<>();
-                for (Path p : List.of(d4, d1, d2)) { // scores: d4=1.3845, d1=0.9416, d2=0.9416
-                    double s = expectedScore(docTokens.get(p), docTokens.get(p).size(), avgLen, totalPassages, df, Set.of("quick"));
-                    expected.add(new Result() {{ locator = docPaths.get(p); score = s; }});
-                }
-                // d1 and d2 tie; either order acceptable. We sort by locator to get deterministic check
-                // But we need to handle tie: we can allow either order for ties
-                // For simplicity, we check set and score order for ties
-                var results = repo.search("quick", 10);
-                check(results.size() == 3, "quick count");
-                List<String> locs = results.stream().map(m -> m.get("locator").toString()).collect(Collectors.toList());
-                check(locs.contains(docPaths.get(d1)) && locs.contains(docPaths.get(d2)) && locs.contains(docPaths.get(d4)), "quick locators");
-                // Check that d4 comes before the tie group (strictly higher score)
-                check(locs.get(0).equals(docPaths.get(d4)), "quick first should be d4");
-                // Scores not exposed, but we trust order
-            }
+            runTest("quick", "single common term",
+                    docPaths, docTokensList, avgLen, totalPassages, df, docPathsList, repo);
 
             // Test 2: rare term "cat" (df=1)
-            {
-                var results = repo.search("cat", 10);
-                check(results.size() == 1, "cat count");
-                check(results.get(0).get("locator").toString().equals(docPaths.get(d3)), "cat doc");
-            }
+            runTest("cat", "rare term",
+                    docPaths, docTokensList, avgLen, totalPassages, df, docPathsList, repo);
 
             // Test 3: multi-term AND "quick brown fox"
-            {
-                // Expected order: d4 (highest), then d1 and d2 tie
-                List<Result> expected = new ArrayList<>();
-                for (Path p : List.of(d4, d1, d2)) {
-                    double s = expectedScore(docTokens.get(p), docTokens.get(p).size(), avgLen, totalPassages, df, Set.of("quick","brown","fox"));
-                    expected.add(new Result() {{ locator = docPaths.get(p); score = s; }});
-                }
-                // Again tie handling
-                var results = repo.search("quick brown fox", 10);
-                check(results.size() == 3, "quick brown fox count");
-                List<String> locs = results.stream().map(m -> m.get("locator").toString()).collect(Collectors.toList());
-                check(locs.contains(docPaths.get(d1)) && locs.contains(docPaths.get(d2)) && locs.contains(docPaths.get(d4)), "qbf locators");
-                check(locs.get(0).equals(docPaths.get(d4)), "qbf first should be d4");
-            }
+            runTest("quick brown fox", "multi-term AND",
+                    docPaths, docTokensList, avgLen, totalPassages, df, docPathsList, repo);
 
             // Test 4: ordered phrase "quick brown"
-            {
-                var results = repo.search("\"quick brown\"", 10);
-                check(results.size() == 3, "quick brown phrase count");
-                Set<String> locs = results.stream().map(m -> m.get("locator").toString()).collect(Collectors.toSet());
-                check(locs.contains(docPaths.get(d1)) && locs.contains(docPaths.get(d2)) && locs.contains(docPaths.get(d4)), "quick brown phrase docs");
-            }
+            runTest("\"quick brown\"", "ordered phrase",
+                    docPaths, docTokensList, avgLen, totalPassages, df, docPathsList, repo);
 
             // Test 5: ordered phrase "brown quick" (wrong order) should return empty
-            {
-                var results = repo.search("\"brown quick\"", 10);
-                check(results.isEmpty(), "brown quick phrase should be empty");
-            }
+            runTest("\"brown quick\"", "wrong order phrase",
+                    docPaths, docTokensList, avgLen, totalPassages, df, docPathsList, repo);
 
-            // Test 6: multi-term with no match
-            {
-                var results = repo.search("cat dog", 10);
-                check(results.isEmpty(), "cat dog no overlap");
-            }
+            // Test 6: multi-term with no overlap
+            runTest("cat dog", "no overlap",
+                    docPaths, docTokensList, avgLen, totalPassages, df, docPathsList, repo);
 
             // Test 7: replacement – change doc1 content and rescan
             {
                 Files.writeString(d1, "A completely different garden.");
                 repo.scan(root, m -> {}, () -> false);
-                var results = repo.search("quick", 10);
-                check(results.size() == 2, "after replacement quick count");
-                Set<String> locs = results.stream().map(m -> m.get("locator").toString()).collect(Collectors.toSet());
-                check(locs.contains(docPaths.get(d2)) && locs.contains(docPaths.get(d4)), "after replacement locators");
+                // Update document tokens for d1
+                String newText = Files.readString(d1);
+                docTokensList.set(0, tokens(newText));
+                // Recompute oracle data
+                df = computeDF(docTokensList);
+                avgLen = docTokensList.stream().mapToInt(List::size).average().orElse(1);
+                totalPassages = docTokensList.size();
+
+                runTest("quick", "after replacement quick",
+                        docPaths, docTokensList, avgLen, totalPassages, df, docPathsList, repo);
+                runTest("garden", "after replacement garden",
+                        docPaths, docTokensList, avgLen, totalPassages, df, docPathsList, repo);
             }
 
             // Test 8: reopened index
             {
                 var reopened = new NativeCorpus(db);
-                var results = reopened.search("cat", 10);
-                check(results.size() == 1, "reopened cat count");
-                check(results.get(0).get("locator").toString().equals(docPaths.get(d3)), "reopened cat doc");
+                runTest("cat", "reopened index",
+                        docPaths, docTokensList, avgLen, totalPassages, df, docPathsList, reopened);
             }
 
             // Test 9: passage retrieval
@@ -164,6 +276,16 @@ public final class NativeCorpusRankingTest {
                 check(results.size() == 1, "passage test count");
                 var passage = repo.passage(results.get(0).get("id"));
                 check(passage.get("body").toString().contains("lazy cat"), "passage body");
+                check(results.get(0).get("locator").toString().equals(docPaths.get(2)), "passage locator");
+            }
+
+            // Test 10: deterministic tie handling
+            {
+                var results1 = repo.search("quick", 10);
+                var results2 = repo.search("quick", 10);
+                List<String> locs1 = results1.stream().map(m -> m.get("locator").toString()).collect(Collectors.toList());
+                List<String> locs2 = results2.stream().map(m -> m.get("locator").toString()).collect(Collectors.toList());
+                check(locs1.equals(locs2), "tie order should be deterministic");
             }
 
             System.out.println("Native corpus ranking tests passed");
