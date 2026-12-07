@@ -265,3 +265,8 @@ Creature Management now offers Connect/Disconnect Ganglion as primary brain acti
 | discovery-domino-garden | Domino Garden | Set up a chain and knock it over. |
 
 Existing Theme window registration and fixed action/operation IDs; no content telemetry. Pending until implementation exists and behavior is checked.
+
+
+## Keflex Atlas
+
+`keflex-atlas` — `java/src/toys/KeflexAtlas.java`, `java/src/capabilities/KeflexLenses.java`. Overtone-inspired tabbed split workspace, shared specimen and byte offset, independently pinned panes, 36 named visual lenses (existing native bit stream, text vectors and File Creature anatomy plus explicit new mathematical transforms). Bounded 4 MiB file reads, 16–512 draws, 24 panes; text ingestion uses shared native rotation/XOR. Explicit local files only; no dependencies, network or paid inference. Stable telemetry registration with fixed atlas-add/dock/close/pin and existing load/ingest/render operations; no content. See progress for verification.

@@ -21,6 +21,7 @@ public final class Playground {
             grid.add(tile("ant-colony","02 / AGENTS","Ant Colony","Watch worker ants remodel the repository.",AntColonyPlayground::show));
             grid.add(tile("file-creature","03 / MORPHOGENESIS","File Creature","Stir a living pond of file-derived creatures.",FileCreaturePlayground::show));
             grid.add(tile("resonance","04 / SOUND GARDEN","Resonance","Grow sound into waveforms, spectra and orbital trails.",ResonancePlayground::show));
+            grid.add(tile("keflex-atlas","NEW / INTERPRETATIONS","Keflex Atlas","Dock and compare many views of the same specimen.",KeflexAtlas::show));
             grid.add(tile("germarium","05 / INHERITED GEOMETRY","Germarium","Breed files, touch their bytes, grow word constellations.",GermariumPlayground::show));
             grid.add(tile("corpus","06 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
             grid.add(tile("ganglion","APPLICATION / NEURAL PATCHWORK","Ganglion","Open the full neural graph editor.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.GANGLION)));

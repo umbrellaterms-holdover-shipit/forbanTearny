@@ -342,3 +342,8 @@ At baseline 89ffc5579bc8044f9f05698550c9ecdeb6d410e3, disk reads ran in SwingWor
 ## Discovery wave — 24 independently runnable toys
 
 Explicit user feedback redirects the colony from repeated polish to new playable toys. Supervisor commits pinned model/Step/Reset fixtures, fixed telemetry registrations, and a discovery list in the existing Playground grid; missing classes do not appear. Each ant owns one Java source. Actual delivery, local test execution and visual experience remain pending. No budget changes or new launcher.
+
+
+## Keflex Atlas — first playable workspace
+
+User requested Overtone-style exploration of Keflex interpretations; the stated count was illustrative, not an acceptance target. Added a native visual workspace with tab docking, explicit split controls, one shared specimen/offset, pinned comparisons, text ingestion and 36 lenses spanning bit/byte layouts, numeric decoding, distributions, paths, signal analysis, language vectors and native anatomy. Reuses KeflexBits, NativeKeflex.vector and FileCreature.grow; new transforms are not claimed to be original Keflex methods. Existing launcher plus IDEA run configuration. Bounded file IO runs in a SwingWorker. Visual calculation is synchronous and bounded; persistence of layout, full source routing, legacy graph/material interpreters and drag preview are follow-ups, not implemented. Fixed local-only telemetry IDs and bounded failure reporting. Regression fixture authored; compilation, actual telemetry session and Windows interaction not executed in this connector-only authoring operation. No ant-board changes, dependencies, paid requests or archive changes.
