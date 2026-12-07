@@ -138,19 +138,17 @@ public final class GenefallNative {
     Spawn requestedSpawn;final Render06.Frustum frustum=new Render06.Frustum();
     double sensitivity=.0025;boolean cursorFree;double frameMs;
     final Set<Integer> down=new HashSet<>();
-    public record UiCommand(String action,int value){}
-    public record InventoryView(List<Stock> seeds,int selected,List<Stock> materials,int material,int brush){}
+    final GenefallInventory bag=new GenefallInventory();
+    GenefallHud hud;int screen,mouseX,mouseY;boolean hudDirty=true;double nextHud,nextBag,messageUntil;String message="";
     int selectedMaterial=-1,brushMode;
-    final BlockingQueue<UiCommand> commands;
-    final Consumer<InventoryView> inventory;
-    boolean inventoryOpen;
     long window;int program;GpuMesh living;GenefallPhysics physics;V safeEye;boolean jumpPress;
     GenefallTrial trial,inhabitant;GpuMesh creature;boolean follow,headless;int speed=1;double trialClock,nextCreature;boolean singleStep;
     int camera,eye,opacity,offset,rotation,textures;
     double x=85,y=50,z=-30,yaw=-.25,pitch=-.13,lastX,lastY;boolean mouseReady,fly=false,paused;
     double nextPlants,nextTitle,nextMove,nextLook;boolean dirtyPlants=true;Key center;
-    GenefallNative(byte[] seed,BooleanSupplier stop,Consumer<String> status,Events events,BlockingQueue<UiCommand> commands,Consumer<InventoryView> inventory){world=new World(seed);this.stop=stop;this.status=status;this.events=events;this.commands=commands;this.inventory=inventory;}
-    public static void run(byte[] seed,BooleanSupplier stop,Consumer<String> status,Events events,BlockingQueue<UiCommand> commands,Consumer<InventoryView> inventory){new GenefallNative(seed,stop,status,events,commands,inventory).play();}
+    GenefallNative(byte[] seed,BooleanSupplier stop,Consumer<String> status,Events events){world=new World(seed);this.stop=stop;this.status=status;this.events=events;}
+    public static void run(byte[] seed,BooleanSupplier stop,Consumer<String> status,Events events){new GenefallNative(seed,stop,status,events).play();}
+    void say(String s){message=s;messageUntil=glfwGetTime()+5;hudDirty=true;status.accept(s);}
     void report(String name,boolean bg,boolean ok,long ms){events.event("genefall-"+name,bg,ok,ms);}
     void play(){
         GLFWErrorCallback errors=GLFWErrorCallback.createPrint(System.err);errors.set();boolean context=false;
@@ -162,22 +160,25 @@ public final class GenefallNative {
             glfwMakeContextCurrent(window);GL.createCapabilities();context=true;glfwSwapInterval(1);
             program=program(VERTEX,FRAGMENT);camera=glGetUniformLocation(program,"camera");eye=glGetUniformLocation(program,"eyePos");
             opacity=glGetUniformLocation(program,"opacity");offset=glGetUniformLocation(program,"regionOffset");rotation=glGetUniformLocation(program,"objectRotation");textures=glGetUniformLocation(program,"useTextures");
-            living=new GpuMesh();creature=new GpuMesh();glEnable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);
+            living=new GpuMesh();creature=new GpuMesh();hud=new GenefallHud(this);bag.sync(world);glEnable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);
             try{GenefallPhysics.loadNative();}catch(java.io.IOException e){throw new IllegalStateException(e.getMessage(),e);}
             y=world.surface(x,z)+GenefallPhysics.EYE+2;safeEye=new V(x,y,z);physics=new GenefallPhysics(safeEye,true);
             world.plant(x+7,z+14,world.pool.root());
             var starter=world.forests.get(World.key(x+7,z+14));if(starter!=null&&!starter.isEmpty()){Tree t=starter.get(starter.size()-1);t.age=18;t.nextFruit=19;}
             grow(world.pool.root().bytes(),null,true);
             glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
-            glfwSetCursorPosCallback(window,(w,mx,my)->{if(mouseReady&&!cursorFree){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw=Genefall.mouseYaw(yaw,mx-lastX,sensitivity);pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*sensitivity));}lastX=mx;lastY=my;mouseReady=true;});
-            glfwSetMouseButtonCallback(window,(w,button,action,mods)->{if(action==GLFW_PRESS&&!cursorFree&&!follow&&(button==GLFW_MOUSE_BUTTON_LEFT||button==GLFW_MOUSE_BUTTON_RIGHT))shovel(button==GLFW_MOUSE_BUTTON_RIGHT);});
-            glfwSetScrollCallback(window,(w,sx,sy)->{if(!cursorFree&&sy!=0)cycleMaterial(sy>0?1:-1);});
+            glfwSetCursorPosCallback(window,(w,mx,my)->{if(cursorFree){int[] ww={0},hh={0};glfwGetWindowSize(window,ww,hh);mouseX=(int)(mx*1280/Math.max(1,ww[0]));mouseY=(int)(my*800/Math.max(1,hh[0]));hudDirty=true;}if(mouseReady&&!cursorFree){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw=Genefall.mouseYaw(yaw,mx-lastX,sensitivity);pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*sensitivity));}lastX=mx;lastY=my;mouseReady=true;});
+            glfwSetMouseButtonCallback(window,(w,button,action,mods)->{if(action!=GLFW_PRESS||(button!=GLFW_MOUSE_BUTTON_LEFT&&button!=GLFW_MOUSE_BUTTON_RIGHT))return;boolean right=button==GLFW_MOUSE_BUTTON_RIGHT;if(screen!=0)hud.click(right,(mods&GLFW_MOD_SHIFT)!=0,(mods&GLFW_MOD_CONTROL)!=0);else if(!cursorFree&&!follow){if(bag.tool==1)shovel(right);else if(right)harvest(false);else plant();}});
+            glfwSetScrollCallback(window,(w,sx,sy)->{if(sy==0)return;if(screen==0&&!cursorFree){int delta=sy>0?1:-1;if(key(GLFW_KEY_LEFT_CONTROL)||key(GLFW_KEY_RIGHT_CONTROL)){bag.scrollTool(delta);report("tool",false,true,0);}else{bag.selectSupply(bag.selected+delta);applySupply();report("material",false,true,0);}hudDirty=true;}});
+            glfwSetWindowCloseCallback(window,w->{glfwSetWindowShouldClose(window,false);openScreen(4);});
             glfwSetWindowFocusCallback(window,(w,focused)->{events.event("native-focus",true,focused,0);if(!focused){down.clear();mouseReady=false;}});
             glfwSetKeyCallback(window,(w,key,scan,action,mods)->{
                 if(action==GLFW_RELEASE){down.remove(key);return;}if(action!=GLFW_PRESS)return;down.add(key);
-                if(inventoryOpen){if(key==GLFW_KEY_E||key==GLFW_KEY_ESCAPE)openInventory(false);return;}
+                if(key==GLFW_KEY_ESCAPE){openScreen(screen==0?1:screen==3?2:screen==4||screen==5?1:0);return;}
+                if(key==GLFW_KEY_E){if(screen==0||screen==1)openScreen(2);else if(screen==2||screen==3)openScreen(0);return;}
+                if(screen!=0)return;
+                if(key>=GLFW_KEY_1&&key<GLFW_KEY_1+5){bag.selectTool(key-GLFW_KEY_1);report("tool",false,true,0);hudDirty=true;return;}
                 switch(key){
-                    case GLFW_KEY_ESCAPE->{if(cursorFree)setCursor(false);else glfwSetWindowShouldClose(window,true);}
                     case GLFW_KEY_F1->{setCursor(!cursorFree);report("controls",false,true,0);}
                     case GLFW_KEY_MINUS->{sensitivity=Math.max(.0005,sensitivity/1.2);report("sensitivity",false,true,0);}
                     case GLFW_KEY_EQUAL->{sensitivity=Math.min(.012,sensitivity*1.2);report("sensitivity",false,true,0);}
@@ -185,7 +186,6 @@ public final class GenefallNative {
                     case GLFW_KEY_H->harvest(false);
                     case GLFW_KEY_G->harvest(true);
                     case GLFW_KEY_Q->{world.selected--;report("select",false,true,0);}
-                    case GLFW_KEY_E->openInventory(true);
                     case GLFW_KEY_TAB->toggleFlight();
                     case GLFW_KEY_M->{brushMode=(brushMode+1)%3;report("brush",false,true,0);status.accept("Shovel brush: "+new int[]{1,8,32}[brushMode]);}
                     case GLFW_KEY_SPACE->{if(!fly){jumpPress=true;report("jump",false,true,0);}}
@@ -198,9 +198,6 @@ public final class GenefallNative {
                     case GLFW_KEY_U->{if(trial!=null){trial.paused=!trial.paused;report("trial-pause",false,true,0);}}
                     case GLFW_KEY_I->{if(trial!=null&&trial.paused){singleStep=true;report("step",false,true,0);}}
                     case GLFW_KEY_O->{if(trial!=null){trial.reset();trialClock=0;report("trial-reset",false,true,0);}}
-                    case GLFW_KEY_1->{speed=1;headless=false;report("speed",false,true,0);}
-                    case GLFW_KEY_2->{speed=4;headless=false;report("speed",false,true,0);}
-                    case GLFW_KEY_3->{speed=16;headless=false;report("speed",false,true,0);}
                     case GLFW_KEY_J->goal();
                     case GLFW_KEY_K->saveChampion();
                     case GLFW_KEY_L->loadChampion();
@@ -208,12 +205,13 @@ public final class GenefallNative {
                 }
             });
             events.event("native-focus",true,glfwGetWindowAttrib(window,GLFW_FOCUSED)==GLFW_TRUE,0);
-            status.accept("World open. WASD · mouse look · Shift sprint · Space jump · Tab flight · R recover · F plant · H harvest · G scatter · E inventory · Q cycle seed · P pause · Esc close");
+            status.accept("World open. WASD · mouse look · Shift sprint · Space jump · Tab flight · R recover · F plant · H harvest · G scatter · E inventory · Q cycle seed · P pause · Esc menu");
             Matrix4f matrix=new Matrix4f();float[] values=new float[16];int[] w={0},h={0};
             double last=glfwGetTime();
             while(!stop.getAsBoolean()&&!glfwWindowShouldClose(window)){
                 glfwPollEvents();double now=glfwGetTime(),elapsed=Math.max(0,now-last),dt=Math.min(.075,elapsed);last=now;frameMs=frameMs==0?elapsed*1000:frameMs*.94+elapsed*60;
-                drainCommands();stream();finishSpawn();move(dt,now);train(dt);if(!paused){int fruit=world.tick(dt,active);if(fruit>0){report("fruit",true,true,0);dirtyPlants=true;}}
+                stream();finishSpawn();if(screen==0){move(dt,now);train(dt);}else if(screen==3)train(dt);if(!paused&&screen==0){int fruit=world.tick(dt,active);if(fruit>0){report("fruit",true,true,0);dirtyPlants=true;}}
+                if(screen!=2&&now>=nextBag){nextBag=now+.2;bag.sync(world);if(screen==0)applySupply();}if(!message.isEmpty()&&now>=messageUntil){message="";hudDirty=true;}
                 if(!headless&&(dirtyPlants||now>=nextPlants)){updateLiving();dirtyPlants=false;nextPlants=now+.22;}
                 if(now>=nextTitle){nextTitle=now+.4;String s=String.format(Locale.ROOT,"Genefall | %d Keflexes | seed %d | %d fruit / %.2f seeds | %s | %s",world.pool.genes.size(),world.selected().id,world.fruitCount,world.fruitCount==0?0:world.seedCount/(double)world.fruitCount,fly?"FLY":follow?"FOLLOW":"WALK",trialInfo());glfwSetWindowTitle(window,s+" | shovel "+new int[]{1,8,32}[brushMode]+" | "+(selectedMaterial<0?"no material":"K"+selectedMaterial+" × "+world.amount(selectedMaterial)));status.accept(inspector());}
                 if(headless){glfwWaitEventsTimeout(.004);continue;}
@@ -228,25 +226,24 @@ public final class GenefallNative {
                 for(Key k:active){GpuMesh m=meshes.get(k);if(m==null)continue;float ox=(float)(k.x()*Genefall.CHUNK),oz=(float)(k.z()*Genefall.CHUNK);
                     if(!frustum.box(m.bounds,ox,0,oz))continue;glUniform3f(offset,ox,0,oz);m.draw();}
                 glUniform3f(offset,0,0,0);living.draw();if(displayCreature()!=null)creature.draw();
-                // Maritime-style minimal crosshair via scissor clear.
-                glEnable(GL_SCISSOR_TEST);glClearColor(.92f,.97f,.89f,1);glScissor(w[0]/2-6,h[0]/2,13,1);glClear(GL_COLOR_BUFFER_BIT);
-                glScissor(w[0]/2,h[0]/2-6,1,13);glClear(GL_COLOR_BUFFER_BIT);drawActivity(w[0],h[0]);drawHotbar(w[0]);glDisable(GL_SCISSOR_TEST);
+                // In-world Maritime Age HUD: no external inventory window.
+                if((hudDirty&&now>=nextHud-.10)||now>=nextHud){hud.update();hudDirty=false;nextHud=now+.15;}
+                hud.draw(w[0],h[0]);
                 glfwSwapBuffers(window);
             }
             report("close",false,true,0);events.event("native-focus",true,false,0);
             status.accept("World closed. Explore Genefall to start a new session.");
         }finally{
-            if(inventoryOpen)inventory.accept(null);
             for(var job:pending.values())job.cancel(true);terrainWorkers.shutdownNow();
             if(inhabitant!=null)inhabitant.close();if(trial!=null)trial.close();if(physics!=null)physics.close();
-            if(context){for(GpuMesh m:meshes.values())m.close();if(living!=null)living.close();if(creature!=null)creature.close();if(program!=0)glDeleteProgram(program);GL.setCapabilities(null);}
+            if(context){if(hud!=null)hud.close();for(GpuMesh m:meshes.values())m.close();if(living!=null)living.close();if(creature!=null)creature.close();if(program!=0)glDeleteProgram(program);GL.setCapabilities(null);}
             if(window!=0){org.lwjgl.glfw.Callbacks.glfwFreeCallbacks(window);glfwDestroyWindow(window);}
             glfwTerminate();glfwSetErrorCallback(null);errors.free();
         }
     }
     V aim(){return new V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));}
     boolean key(int key){return !cursorFree&&down.contains(key);}
-    void setCursor(boolean free){cursorFree=free;down.clear();jumpPress=false;mouseReady=false;glfwSetInputMode(window,GLFW_CURSOR,free?GLFW_CURSOR_NORMAL:GLFW_CURSOR_DISABLED);status.accept(free?"Cursor released. F1 to return to movement. See controls in the Genefall panel.":"Mouse captured.");}
+    void setCursor(boolean free){cursorFree=free;down.clear();jumpPress=false;mouseReady=false;glfwSetInputMode(window,GLFW_CURSOR,free?GLFW_CURSOR_NORMAL:GLFW_CURSOR_DISABLED);}
     boolean collisionReady(double x,double z){
         for(double dx:new double[]{-2,0,2})for(double dz:new double[]{-2,0,2})if(!physics.ready(World.key(x+dx,z+dz)))return false;
         return true;
@@ -338,8 +335,8 @@ public final class GenefallNative {
                 double cost=grade+Math.abs(y0-y)*.08;if(cost<best){best=cost;bx=px;bz=pz;}}
             if(!Double.isFinite(best))throw new IllegalStateException("No dry spawn nearby");
             requestedSpawn=new Spawn(bytes.clone(),bx,bz,direction,weights==null?null:weights.clone(),automatic,weights==null?"grow":"load");
-            status.accept("Preparing terrain for the next creature…");
-        }catch(RuntimeException ex){report(weights==null?"grow":"load",automatic,false,0);status.accept("Cannot grow creature: "+ex.getMessage());}
+            say("Preparing terrain for the next creature…");
+        }catch(RuntimeException ex){report(weights==null?"grow":"load",automatic,false,0);say("Cannot grow creature: "+ex.getMessage());}
     }
     void finishSpawn(){
         Spawn request=requestedSpawn;if(request==null)return;
@@ -353,8 +350,8 @@ public final class GenefallNative {
             if(request.weights!=null){trial.search.champion=request.weights.clone();trial.replay();}
             trialClock=0;nextCreature=0;
             report(request.action,request.automatic,true,0);
-            status.accept("Creature ready. V follow · U pause · T train · Y replay.");
-        }catch(RuntimeException ex){report(request.action,request.automatic,false,0);status.accept("Cannot grow creature: "+ex.getMessage());}
+            say("Creature ready. V follow · U pause · T train · Y replay.");
+        }catch(RuntimeException ex){report(request.action,request.automatic,false,0);say("Cannot grow creature: "+ex.getMessage());}
     }
     GenefallTrial displayCreature(){return inhabitant!=null?inhabitant:trial;}
     void inhabitantBefore(){if(inhabitant!=null)inhabitant.actuate();}
@@ -367,15 +364,15 @@ public final class GenefallNative {
         }
     }
     void releaseCreature(){
-        if(trial==null){status.accept("Grow a creature first.");report("release-creature",false,false,0);return;}
+        if(trial==null){say("Grow a creature first.");report("release-creature",false,false,0);return;}
         // Deploy the champion near the player, onto real loaded terrain.
         V d=aim();V flat=new V(d.x(),0,d.z()).unit();double px=x+flat.x()*10,pz=z+flat.z()*10;
         if(!collisionReady(px,pz)||Math.abs(px-world.river(pz))<10){
-            status.accept("Choose dry, loaded terrain ahead of you.");report("release-creature",false,false,0);return;
+            say("Choose dry, loaded terrain ahead of you.");report("release-creature",false,false,0);return;
         }
         for(double dx:new double[]{-2,0,2})for(double dz:new double[]{-2,0,2}){
             Key k=World.key(px+dx,pz+dz);if(!Objects.equals(installedRevision.get(k),world.revision(k))){
-                status.accept("Wait for your terrain edits to finish.");report("release-creature",false,false,0);return;
+                say("Wait for your terrain edits to finish.");report("release-creature",false,false,0);return;
             }
         }
         if(inhabitant!=null){inhabitant.close();inhabitant=null;}
@@ -385,12 +382,12 @@ public final class GenefallNative {
             inhabitant.training=false;inhabitant.goal=inhabitant.spawn.add(flat.mul(20));
             trial.paused=true;headless=false;follow=false;nextCreature=0;
             report("release-creature",false,true,0);openInventory(false);
-            status.accept("Creature released into your world. J points it toward a new destination.");
-        }catch(RuntimeException ex){inhabitant=null;report("release-creature",false,false,0);status.accept("Cannot release creature: "+ex.getMessage());}
+            say("Creature released into your world. J points it toward a new destination.");
+        }catch(RuntimeException ex){inhabitant=null;report("release-creature",false,false,0);say("Cannot release creature: "+ex.getMessage());}
     }
     void recallCreature(){
         if(inhabitant==null){report("recall-creature",false,false,0);return;}
-        inhabitant.close();inhabitant=null;nextCreature=0;report("recall-creature",false,true,0);status.accept("Creature recalled; training specimen retained.");
+        inhabitant.close();inhabitant=null;nextCreature=0;report("recall-creature",false,true,0);say("Creature recalled; training specimen retained.");
     }
     void goal(){
         GenefallTrial c=displayCreature();if(c==null)return;V d=aim(),flat=new V(d.x(),0,d.z()).unit();
@@ -398,11 +395,11 @@ public final class GenefallNative {
         report("goal",false,true,0);
     }
     void trainHere(){
-        if(trial==null){status.accept("Grow a creature first.");report("train-here",false,false,0);return;}
+        if(trial==null){say("Grow a creature first.");report("train-here",false,false,0);return;}
         V d=aim(),flat=new V(d.x(),0,d.z()).unit();double px=x+flat.x()*10,pz=z+flat.z()*10;
-        if(Math.abs(px-world.river(pz))<10){status.accept("Aim at dry terrain for the trial.");report("train-here",false,false,0);return;}
+        if(Math.abs(px-world.river(pz))<10){say("Aim at dry terrain for the trial.");report("train-here",false,false,0);return;}
         requestedSpawn=new Spawn(trial.genome.clone(),px,pz,flat,trial.search.champion.clone(),false,"train-here");
-        status.accept("Preparing a fresh trial ten metres ahead, including your terrain edits. Press Train when ready.");
+        say("Preparing a fresh trial ten metres ahead, including your terrain edits. Press Train when ready.");
     }
     void train(double dt){
         if(trial==null){singleStep=false;return;}if(trial.paused&&!singleStep){trialClock=0;return;}
@@ -443,83 +440,44 @@ public final class GenefallNative {
     Path championPath(){return Path.of(System.getProperty("user.home"),".genefall","champion.gfl");}
     void saveChampion(){
         if(trial==null)return;
-        try{GenefallBrain.save(championPath(),trial.genome,trial.search.champion);report("save",false,true,0);status.accept("Champion saved locally.");}
-        catch(java.io.IOException ex){report("save",false,false,0);status.accept("Champion save failed: "+ex.getMessage());}
+        try{GenefallBrain.save(championPath(),trial.genome,trial.search.champion);report("save",false,true,0);say("Champion saved locally.");}
+        catch(java.io.IOException ex){report("save",false,false,0);say("Champion save failed: "+ex.getMessage());}
     }
     void loadChampion(){
         try{var saved=GenefallBrain.load(championPath());var body=GenefallBrain.grow(saved.genome());int count=body.bones().size(),m=body.muscles().size();
             var check=new GenefallBrain.Policy(saved.genome(),9+2*(count-1)+m,m);if(check.weights.length!=saved.weights().length)throw new java.io.IOException("Champion anatomy mismatch");
             grow(saved.genome(),saved.weights(),false);
-        }catch(java.io.IOException|RuntimeException ex){report("load",false,false,0);status.accept("Champion load failed: "+ex.getMessage());}
+        }catch(java.io.IOException|RuntimeException ex){report("load",false,false,0);say("Champion load failed: "+ex.getMessage());}
     }
-    void openInventory(boolean open){
-        if(inventoryOpen==open)return;
-        inventoryOpen=open;setCursor(open);report("inventory",false,true,0);
-        if(open){headless=false;publishInventory();}
-        else{inventory.accept(null);glfwFocusWindow(window);}
+    void openScreen(int next){
+        if(screen==2&&next!=2){bag.finish(world);applySupply();}
+        if(next==2){bag.sync(world);report("inventory",false,true,0);}
+        if(next==3)report("management",false,true,0);
+        if(next==1)report("menu",false,true,0);
+        screen=next;headless=false;hudDirty=true;setCursor(next!=0);if(next==0)glfwFocusWindow(window);
     }
-    void publishInventory(){inventory.accept(new InventoryView(world.seedInventory(),world.selected().id,world.stacks(),selectedMaterial,brushMode));}
-    void drainCommands(){
-        for(int i=0;i<16;i++){
-            UiCommand c=commands.poll();if(c==null)return;if(!inventoryOpen)continue;
-            switch(c.action()){
-                case "resume"->openInventory(false);
-                case "seed"->{for(int j=0;j<world.seeds.size();j++)if(world.seeds.get(j).id==c.value()){world.selected=j;report("select",false,true,0);break;}publishInventory();}
-                case "management"->report("management",false,true,0);
-                case "material"->{if(world.amount(c.value())>0){selectedMaterial=c.value();report("material",false,true,0);publishInventory();}}
-                case "brush"->{brushMode=Math.floorMod(c.value(),3);report("brush",false,true,0);publishInventory();}
-                case "grow"->{grow(world.selected().bytes(),null,false);openInventory(false);}
-                case "follow"->{follow=!follow;report("follow",false,true,0);openInventory(false);}
-                case "train"->{if(trial!=null){trial.train();trialClock=0;report("train",false,true,0);}}
-                case "replay"->{if(trial!=null){trial.replay();trialClock=0;report("replay",false,true,0);}}
-                case "trial-pause"->{if(trial!=null){trial.paused=!trial.paused;report("trial-pause",false,true,0);}}
-                case "step"->{if(trial!=null&&trial.paused){singleStep=true;report("step",false,true,0);}}
-                case "trial-reset"->{if(trial!=null){trial.reset();trialClock=0;report("trial-reset",false,true,0);}}
-                case "speed"->{speed=c.value()==1?1:c.value()==4?4:16;headless=false;report("speed",false,true,0);}
-                case "goal"->goal();
-                case "release-creature"->releaseCreature();
-                case "recall-creature"->recallCreature();
-                case "train-here"->trainHere();
-                case "save"->saveChampion();
-                case "load"->loadChampion();
-                default->{}
-            }
-        }
+    void openInventory(boolean open){openScreen(open?2:0);}
+    void confirmExit(){glfwSetWindowShouldClose(window,true);}
+    void applySupply(){
+        var item=bag.supply();selectedMaterial=item!=null&&item.kind()==GenefallInventory.MATERIAL?item.a():-1;
+        if(item!=null&&item.kind()==GenefallInventory.SEED)for(int j=0;j<world.seeds.size();j++)if(world.seeds.get(j).id==item.a()){world.selected=j;break;}
     }
     void shovel(boolean place){
         Set<Key> ready=new HashSet<>();for(Key k:active)if(Objects.equals(installedRevision.get(k),world.revision(k)))ready.add(k);
         ShovelResult result=world.shovel(new V(x,y,z),aim(),place,selectedMaterial,brushMode,ready);
-        if(result.count()>0&&!place)selectedMaterial=result.gene();else if(place&&world.amount(selectedMaterial)==0)cycleMaterial(1);
+        bag.sync(world);if(result.count()>0&&!place)bag.choose(new GenefallInventory.Item(GenefallInventory.MATERIAL,result.gene()));applySupply();hudDirty=true;
         report(place?"deposit":"dig",false,result.count()>0,0);
-        status.accept(result.count()>0?(place?"Deposited ":"Dug ")+result.count()+" terrain units of Keflex "+result.gene():place?"Select material and aim at clear ground within 12 m.":"Aim at solid ground within 12 m.");
-    }
-    void cycleMaterial(int delta){
-        var ids=world.stacks().stream().map(Stock::gene).distinct().toList();if(ids.isEmpty()){selectedMaterial=-1;return;}
-        int index=ids.indexOf(selectedMaterial);selectedMaterial=ids.get(Math.floorMod(index<0?0:index+delta,ids.size()));
-        report("material",false,true,0);
-    }
-    void drawHotbar(int w){
-        int size=28,start=w/2-5*size;if(start<0)return;
-        glScissor(w/2-14,50,28,26);glClearColor(.68f,.54f,.30f,1);glClear(GL_COLOR_BUFFER_BIT);
-        var stacks=world.stacks();int first=0;
-        for(int i=0;i<stacks.size();i++)if(stacks.get(i).gene()==selectedMaterial){first=(i/10)*10;break;}
-        for(int i=0;i<10;i++){
-            int xx=start+i*size;glScissor(xx,20,size-2,26);glClearColor(.14f,.17f,.19f,1);glClear(GL_COLOR_BUFFER_BIT);
-            if(first+i<stacks.size()){Stock s=stacks.get(first+i);double tint=world.pool.genes.get(s.gene()).trait(19);glScissor(xx+3,23,size-8,20);
-                glClearColor((float)(.4+.4*tint),.44f,.3f,1);glClear(GL_COLOR_BUFFER_BIT);
-                if(s.gene()==selectedMaterial){glScissor(xx,20,size-2,3);glClearColor(.95f,.81f,.48f,1);glClear(GL_COLOR_BUFFER_BIT);}
-            }
-        }
+        say(result.count()>0?(place?"Deposited ":"Dug ")+result.count()+" terrain units of Keflex "+result.gene():place?"Select material and aim at clear ground within 12 m.":"Aim at solid ground within 12 m.");
     }
     void plant(){
         V dir=aim();double gx=x+dir.x()*8,gz=z+dir.z()*8;
         for(double t=1;t<48;t+=1){V q=new V(x,y,z).add(dir.mul(t));if(world.density(q.x(),q.y(),q.z())>=0){gx=q.x();gz=q.z();break;}}
-        boolean ok=world.plantSelected(gx,gz);dirtyPlants=true;report("plant",false,ok,0);
-        status.accept(ok?"Seed planted. Watch it develop.":world.seedAmount(world.selected().id)==0?"Collect fruit for more planting seeds.":"Plant on dry, unoccupied ground.");
+        boolean ok=world.plantSelected(gx,gz);bag.sync(world);hudDirty=true;dirtyPlants=true;report("plant",false,ok,0);
+        say(ok?"Seed planted. Watch it develop.":world.seedAmount(world.selected().id)==0?"Collect fruit for more planting seeds.":"Plant on dry, unoccupied ground.");
     }
     void harvest(boolean scatter){
-        int n=world.harvest(x,z,scatter,active);dirtyPlants=true;report(scatter?"scatter":"harvest",false,n>0,0);
-        status.accept(n==0?"No available new seeds nearby. Approach fallen fruit.":(scatter?"Dispersed / recovered ":"Collected ")+n+" seeds.");
+        int n=world.harvest(x,z,scatter,active);dirtyPlants=true;bag.sync(world);hudDirty=true;report(scatter?"scatter":"harvest",false,n>0,0);
+        say(n==0?"No available new seeds nearby. Approach fallen fruit.":(scatter?"Dispersed / recovered ":"Collected ")+n+" seeds.");
     }
     static float[] pack(List<Face> faces,double ox,double oz){
         float[] out=new float[faces.size()*54];int i=0;
