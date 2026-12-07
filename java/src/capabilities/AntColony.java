@@ -251,6 +251,10 @@ public final class AntColony {
         for(Job j:board){
             Map<?,?> r=result(j);String status=text(r,"status");
             if(!retryable(status)||(!includePaid&&!freeJob(j)&&!(interruptedOnly&&"interrupted".equals(status))))continue;
+            // A completed execution failure of an immutable planner-pinned fixture
+            // is historical evidence, not unfinished code. A new pin requires a new job.
+            if(j.kind().equals("reviewed-test")&&"failed".equals(status)&&r.get("report") instanceof Map<?,?> check&&
+                "reviewed-test".equals(check.get("check"))&&"execution".equals(check.get("phase")))continue;
             // Preserve history AND the prior workspace pointer. A retry is a continuation.
             Path prior=receipt(j);
             Path destination=history.resolve(j.key()+"-"+UUID.randomUUID()+".json");

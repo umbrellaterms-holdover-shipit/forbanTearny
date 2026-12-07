@@ -108,3 +108,7 @@ The supplied 222-attempt archive revealed a concrete prompt construction bug: th
 ## Monetary allowance is the inference admission limit
 
 Per explicit user authorization, remove the fixed 128-request-per-Wake ceiling. Calls remain counted and reported but no longer block admission. Existing confirmed and estimated cost, in-flight reservation, credential, concurrency, pause/stop and per-slice protections remain. The 512-work-slice guard is separate and unchanged; Resume unfinished resets that guard without expanding monetary allowance. Older request-limit receipts remain valid historical evidence. No automatic Wake, spending increase, Git operation or provider configuration change. NativeAntTest now includes a zero-network 160-request synthetic accounting fixture and exhaustion check. Runtime verification pending.
+
+## Immutable fixture failure retention
+
+A reviewed-test receipt that reached execution and failed is retained without automatic rerun on Wake/Resume unfinished. The pinned input is unchanged, so repeated execution is not a repair. A new reviewed revision/profile assignment is the means of retesting repaired code; startup/compile blockers remain retryable. No changes to paid retry or budget rules. Ant Commit 11 identified seven prior executions of the same failed quote-anchor baseline. No raw private report data committed.
