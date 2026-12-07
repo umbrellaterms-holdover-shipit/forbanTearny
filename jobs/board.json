@@ -265,6 +265,809 @@
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     },
     {
+      "id": "kanban-first-repair-model",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Replace inert KanbanBoard with the actual editable model required by Trello-style workspace.",
+      "acceptance": [
+        "Existing model has no public mutation methods or explicit card location, immutable title/description, no accessible dependencies or checklist/comments and no default board. Implement actual public stable-ID create/edit/delete/move/reorder APIs for cards and lanes/columns. Card location must be independent of card ID. Provide immutable snapshot and stable public accessors for all fields including ordered cell membership, labels, description, checklist, comments and dependencies; no reflective mutation.",
+        "Support multiple boards at workspace/store level, default Backlog/Ready/In progress/Done and General lane via explicit factory, validate IDs, lengths, bounds and cycles. Reject invalid destination atomically; deleting occupied lane/column requires explicit destination, deleting card removes dependency references. Keep existing public constructors/getters used by delivered code compiling while adapters are repaired.",
+        "Test real editing, cross-lane move and within-cell order, stable card ID, rename, label/checklist/comment changes, dependency/cycle handling, deletion, snapshot isolation. Explicitly assert state after each mutation, not just presence of UI components. No fake callbacks or reflection.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-model",
+        "kanban-first-canvas"
+      ],
+      "scope": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java",
+        "java/src/capabilities/KanbanStore.java",
+        "java/src/toys/KanbanGrid.java",
+        "java/src/toys/KanbanCardEditor.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/KanbanBoardTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/KanbanStore.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/toys/KanbanGrid.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 32,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-repair-grid",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Make the existing Kanban UI invoke real model editing operations.",
+      "acceptance": [
+        "Remove ID substring membership heuristics, global collapse boolean, placeholder add/rename/edit and no-op drop/moveCard. Use actual model card lane/column IDs and ordered cell membership. All visible add, rename, delete, drop and menu move actions must mutate authoritative model or report validation failure. Provide editor callback and per-lane collapse; actual add/reorder/delete lanes/columns, search/filter and drop mapping preserve hidden card order.",
+        "Render titles as plain text, not unescaped HTML. Drop indicator must be drawn in actual target cell coordinates without out-of-bounds component indices. Use Swing TransferHandler or headless-safe conditional native DnD. Align row labels and column headers when scrolling/resizing. Tests must instantiate in headless mode without reflection, exercise public move/add/rename operations and assert actual post-edit model state, cross-lane, invalid moves, hidden ordering and independent collapse. Manual Windows drag/drop remains separate.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-repair-model"
+      ],
+      "scope": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/toys/KanbanCardEditor.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/KanbanGrid.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/KanbanGridTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/toys/KanbanCardEditor.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 32,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-repair-store",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Ensure Kanban persistence uses real public model snapshots rather than invented/reflection storage.",
+      "acceptance": [
+        "Use public API, no reflective field writes. Roundtrip all actual boards, IDs, ordered lane/column/card placement, title, Markdown, labels, checklist, comments and dependencies. Maintain compatibility with any existing valid schema where possible; reject ambiguous placement instead of guessing from ID. Atomic bounded writes, preserve prior valid files. Explicit assertions on all restored fields and ordering after reopen.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-repair-model",
+        "kanban-first-store"
+      ],
+      "scope": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/shared/Json.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/KanbanStore.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/KanbanStoreTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/shared/Json.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-repair-editor",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Wire card details to the authoritative editable board.",
+      "acceptance": [
+        "Every edit, checkbox, label, comment and dependency action must use the public model or a validated draft committed atomically via it. Preserve save/cancel distinction and stable card ID. Remove reflection and placeholders; errors visible. Test actual changed model after save, no change after cancel, validation/cycle rejection, checklist and dependency changes.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-repair-model",
+        "kanban-first-card-editor"
+      ],
+      "scope": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/KanbanCardEditor.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/KanbanCardEditorTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/shared/Theme.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-acceptance-policy",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Implement first-class behavioral acceptance decisions independent of compilation status.",
+      "acceptance": [
+        "Define immutable public input/output records for delivery evidence, explicit per-job acceptance requirement (none, reviewed fixture, human review), trusted approval identity, reviewed test outcome and exact source revision/blob pins. Decision distinguishes not delivered, compiled only, awaiting review, stale/mismatched evidence, behavioral failure, accepted and unknown. Ordinary existing jobs with no explicit gate retain current completion semantics.",
+        "Only host-supplied verified evidence can satisfy explicit gates; fixture success requires matching approved profile, revision, exact source closure and execution success, not compile-only pass or model claim. Manual review is explicit trusted input tied to same artifact identity. Reject malformed or mismatched pins. No running tests, creating approvals, reading credentials or modifying receipts.",
+        "Regression: compile-only delivery cannot unlock gated dependent; failing, missing, stale, wrong-profile, wrong-source and unapproved evidence remain blocked; exact approved passing execution unlocks; old ungated job behavior preserved. Provide reason codes suitable for report and scheduler.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/ColonyAcceptancePolicy.java",
+        "java/tests/ColonyAcceptancePolicyTest.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/capabilities/AntContinuation.java",
+        "java/src/capabilities/AntReviewedTests.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyAcceptancePolicy.java",
+        "java/tests/ColonyAcceptancePolicyTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyAcceptancePolicy.java",
+        "java/tests/ColonyAcceptancePolicyTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyAcceptancePolicy.java",
+        "java/tests/ColonyAcceptancePolicyTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/AntColony.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntContinuation.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntReviewedTests.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-review-manifest",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Implement bounded reviewed-fixture manifest validation and planner handoff records.",
+      "acceptance": [
+        "Public immutable manifest for test profile, main class, exact committed revision, exact allowed Java source paths and Git blob pins; validate against explicit trusted profile allowlist passed by caller. Reject unknown, missing, extra paths, traversal, duplicates, unpinned dependencies and unapproved entry point. No wildcard source selection, arbitrary executable, JVM arguments or classpath from model.",
+        "Produce a review request/validation result only, never execute or authorize. Separate pending proposed fixture from planner-approved manifest; no self-approval. Use Java17 records or ordinary simple classes; integrate with actual acceptance policy input contract. Tests include malformed manifest, extra executable source, profile mismatch, changed revision and correct complete closure.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [
+        "management-acceptance-policy"
+      ],
+      "scope": [
+        "java/src/capabilities/ColonyReviewManifest.java",
+        "java/tests/ColonyReviewManifestTest.java",
+        "java/src/capabilities/AntReviewedTests.java",
+        "java/src/shared/Json.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyReviewManifest.java",
+        "java/tests/ColonyReviewManifestTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyReviewManifest.java",
+        "java/tests/ColonyReviewManifestTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyReviewManifest.java",
+        "java/tests/ColonyReviewManifestTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/AntReviewedTests.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Json.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-dependency-intelligence",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Compute actual critical dependency bottlenecks for manager prioritization.",
+      "acceptance": [
+        "Pure bounded graph from job IDs, merged depends_on/admission_after, observed receipt states and explicit acceptance gate decisions. Validate unique IDs, missing edges and cycles; deterministic topological traversal for up to existing 512 jobs. Count unique transitive unfinished dependents, immediate dependents, current blockers, ready jobs and jobs directly unlocked if this prerequisite becomes accepted; do not double-count diamonds.",
+        "Distinguish held, failed, sleeping, waiting acceptance and ordinary prerequisite waits. Unknown evidence stays unknown. Provide deterministic ranked list and reason codes (not fake probabilities/time estimates). Tests diamond graph, disconnected branches, multiple blockers, completed nodes, held nodes, malformed graphs and stable ordering.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/ColonyDependencyAnalysis.java",
+        "java/tests/ColonyDependencyAnalysisTest.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/capabilities/AntContinuation.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyDependencyAnalysis.java",
+        "java/tests/ColonyDependencyAnalysisTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyDependencyAnalysis.java",
+        "java/tests/ColonyDependencyAnalysisTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyDependencyAnalysis.java",
+        "java/tests/ColonyDependencyAnalysisTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/AntColony.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntContinuation.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-control-schema",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Define and parse a versioned bounded management control-plane document.",
+      "acceptance": [
+        "Propose schema for jobs/colony-control.json, with immutable command IDs, target job ID, expected instruction key/revision, command kind and constrained payload. Support prioritize, hold/release, redirect, split proposal, escalation request, review request and retire. Strict size/count/string bounds, duplicate IDs, unknown types/fields, malformed references and conflicting directives rejected with explicit reason.",
+        "Pure parse/validate from text or object only; use existing shared.Json. No file writes, Git, scheduling changes, spending, model selection or test execution. Escalation and split are requests for explicit planner/user review, not automatic actions. Retire retains all receipts and staged work. Tests all command kinds, stale identities, malformed and over-limit documents.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/ColonyControlCommands.java",
+        "java/tests/ColonyControlCommandsTest.java",
+        "java/src/shared/Json.java",
+        "java/src/capabilities/AntColony.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyControlCommands.java",
+        "java/tests/ColonyControlCommandsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyControlCommands.java",
+        "java/tests/ColonyControlCommandsTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyControlCommands.java",
+        "java/tests/ColonyControlCommandsTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/shared/Json.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntColony.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-control-resolution",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Resolve validated management commands into safe, idempotent scheduler directives.",
+      "acceptance": [
+        "Pure resolution with explicit trusted board identities, previous applied command IDs and current job/active states. Deterministic precedence and conflict rejection. Prioritize affects eligible admission ordering without excluding independent jobs; hold prevents NEW slices without cancelling in-flight work; release resumes eligibility; redirect bounded hint preserves objective/scope/receipt key; retire is inactive but visible, not completed or deleted.",
+        "Split, escalation and review requests yield planner review records, never auto-create jobs, auto-approve tests, change provider/model, budget or credentials. Stale keys rejected, repeat command idempotent, existing jobs unchanged with absent control doc. Tests cover conflicting/stale/repeated commands, active hold, dependency on retired job, independent priority work and no changes to authorization.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [
+        "management-control-schema"
+      ],
+      "scope": [
+        "java/src/capabilities/ColonyControlResolution.java",
+        "java/tests/ColonyControlResolutionTest.java",
+        "java/src/capabilities/ColonyControlCommands.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/capabilities/AntContinuation.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyControlResolution.java",
+        "java/tests/ColonyControlResolutionTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyControlResolution.java",
+        "java/tests/ColonyControlResolutionTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyControlResolution.java",
+        "java/tests/ColonyControlResolutionTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/ColonyControlCommands.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntColony.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntContinuation.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-diagnostic-fingerprints",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Produce stable classified compiler-failure fingerprints for recurrence analysis.",
+      "acceptance": [
+        "Pure bounded parser for existing javac diagnostics; normalize declared repository-relative file, line, fixed severity/category and safe canonical diagnostic signature. Distinguish missing symbol, type mismatch, syntax, Java version, visibility, unavailable compiler and unknown. Accept allowlisted paths from scope; never output raw messages, absolute paths, snippets or arbitrary identifiers in public projection. Stable digest for same diagnostic set despite ordering or machine prefix; different meaningful failure should differ where evidence supports.",
+        "Separate private normalized detail for local repair from export-safe digest/category/location; bounded bytes/count, explicit truncation and malformed flags. Tests Windows/Unix paths, duplicate/reordered lines, changed errors, malformed/unlisted path and secret marker exclusion. No process execution.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/ColonyDiagnosticFingerprint.java",
+        "java/tests/ColonyDiagnosticFingerprintTest.java",
+        "java/src/capabilities/AntManagementReport.java",
+        "java/src/capabilities/AntWorkspace.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyDiagnosticFingerprint.java",
+        "java/tests/ColonyDiagnosticFingerprintTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyDiagnosticFingerprint.java",
+        "java/tests/ColonyDiagnosticFingerprintTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyDiagnosticFingerprint.java",
+        "java/tests/ColonyDiagnosticFingerprintTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/AntManagementReport.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntWorkspace.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-compiler-repair-context",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Mechanically build focused local source context for javac repair turns.",
+      "acceptance": [
+        "Use caller-supplied scoped source reader abstraction that represents current staged source, not unrestricted filesystem access. Parse actual diagnostic locations, group/merge nearby ranges, bounded line windows and aggregate text budget; attach current source hash and exact line numbers. Include related allowed declaration ranges if supplied by caller, not guessed. Return actionable diagnostics and context; no model call or automatic edit.",
+        "Never fetch unlisted/out-of-scope files or private paths; preserve original authoritative assignment separately, keep evidence truncation explicit. Tests fake scoped reader with repeated diagnostics, overlapping ranges, stale hashes, missing file, out-of-scope path, many errors and deterministic byte/line limits. Do not add raw repair context to public reports.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [
+        "management-diagnostic-fingerprints"
+      ],
+      "scope": [
+        "java/src/capabilities/ColonyCompilerRepairContext.java",
+        "java/tests/ColonyCompilerRepairContextTest.java",
+        "java/src/capabilities/ColonyDiagnosticFingerprint.java",
+        "java/src/capabilities/AntWorkspace.java",
+        "java/src/capabilities/AntWorkingMemory.java",
+        "java/src/capabilities/AntColony.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyCompilerRepairContext.java",
+        "java/tests/ColonyCompilerRepairContextTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyCompilerRepairContext.java",
+        "java/tests/ColonyCompilerRepairContextTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyCompilerRepairContext.java",
+        "java/tests/ColonyCompilerRepairContextTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/ColonyDiagnosticFingerprint.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntWorkspace.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntWorkingMemory.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-lifetime-effectiveness",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Aggregate lifetime assignment effectiveness from bounded local sanitized evidence.",
+      "acceptance": [
+        "Pure immutable aggregation from supplied receipt/call projections; deduplicate attempt IDs and ledger request IDs, separate observed lifetime vs current run, terminal vs active, confirmed costs vs unpriced reservations, mutation batches vs actual delivered changes, reads/searches, rejects, repeated/new observations, verify outcomes, elapsed phases and provider token usage only when observed. No extrapolation from capped history, no fabricated throughput.",
+        "Preserve explicit completeness flags, distinguish absent metrics from zero, safe long arithmetic, bounded counts. Derive cost per mutation/delivery and useful output per thousand observed tokens only for meaningful nonzero denominators and compatible evidence windows. No raw logs, prompts, model text or IDs beyond approved job identifiers in output. Test duplicate receipts, missing/partial usage, unknown charges, overflow and repeated run slices.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/ColonyLifetimeMetrics.java",
+        "java/tests/ColonyLifetimeMetricsTest.java",
+        "java/src/capabilities/AntManagementReport.java",
+        "java/src/capabilities/AntInference.java",
+        "java/src/capabilities/AntContinuation.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyLifetimeMetrics.java",
+        "java/tests/ColonyLifetimeMetricsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyLifetimeMetrics.java",
+        "java/tests/ColonyLifetimeMetricsTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyLifetimeMetrics.java",
+        "java/tests/ColonyLifetimeMetricsTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/AntManagementReport.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntInference.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntContinuation.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-attention-ranking",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Mechanically identify assignments with high management value.",
+      "acceptance": [
+        "Deterministic explainable attention items from supplied metrics and graph; classify costly investigation without edits, repeated compiler fingerprints, sleeping/no-progress, budget/slot blocked separately, acceptance failure, critical unlock count, obsolete/held requests. Rank with explicit configurable thresholds and evidence counts; no opaque model or guessed percentages.",
+        "Do not auto-hold, retry, change model/budget or cancel work. Recommend appropriate review/redirect/split/repair action only. Unknown/partial data clearly labeled; avoid comparing incompatible windows. Synthetic regression for 91 calls without edits, repeated error, critical dependency, healthy active worker, free audit and missing evidence.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [
+        "management-lifetime-effectiveness",
+        "management-dependency-intelligence",
+        "management-diagnostic-fingerprints",
+        "management-acceptance-policy"
+      ],
+      "scope": [
+        "java/src/capabilities/ColonyAttentionRanking.java",
+        "java/tests/ColonyAttentionRankingTest.java",
+        "java/src/capabilities/ColonyLifetimeMetrics.java",
+        "java/src/capabilities/ColonyDependencyAnalysis.java",
+        "java/src/capabilities/ColonyDiagnosticFingerprint.java",
+        "java/src/capabilities/ColonyAcceptancePolicy.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyAttentionRanking.java",
+        "java/tests/ColonyAttentionRankingTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyAttentionRanking.java",
+        "java/tests/ColonyAttentionRankingTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyAttentionRanking.java",
+        "java/tests/ColonyAttentionRankingTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/ColonyLifetimeMetrics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ColonyDependencyAnalysis.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ColonyDiagnosticFingerprint.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-manager-report-projection",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Produce compact public-safe management briefing data from the new deterministic algorithms.",
+      "acceptance": [
+        "Return structured bounded management section with ranked attention, critical paths/unlock counts, lifetime effectiveness and acceptance state, plus control resolution status/reason codes. Consume immutable helper results; fixed schema fields, bounded rows, stable ordering, explicit unknown and completeness flags. No arbitrary user/model strings, raw diagnostics, source contents, credentials, local paths or private logs.",
+        "Provide synthetic report fixture checking stalled job, healthy job, stale review, held job, unknown tokens, bounded output, secret-marker exclusion and JSON roundtrip with existing shared.Json. No separate UI or server. Existing report remains valid until planner integration.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [
+        "management-attention-ranking",
+        "management-review-manifest",
+        "management-control-resolution"
+      ],
+      "scope": [
+        "java/src/capabilities/ColonyManagerProjection.java",
+        "java/tests/ColonyManagerProjectionTest.java",
+        "java/src/capabilities/ColonyAttentionRanking.java",
+        "java/src/capabilities/ColonyLifetimeMetrics.java",
+        "java/src/capabilities/ColonyDependencyAnalysis.java",
+        "java/src/capabilities/ColonyAcceptancePolicy.java",
+        "java/src/capabilities/AntManagementReport.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyManagerProjection.java",
+        "java/tests/ColonyManagerProjectionTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyManagerProjection.java",
+        "java/tests/ColonyManagerProjectionTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyManagerProjection.java",
+        "java/tests/ColonyManagerProjectionTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/ColonyAttentionRanking.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ColonyLifetimeMetrics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ColonyDependencyAnalysis.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "management-integration-fixture",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Exercise all management helpers together and provide a precise planner integration contract.",
+      "acceptance": [
+        "Build a pure, testable composition/facade over delivered helper APIs (not duplicated machinery). Provide JavaDoc describing exact supervisor integration points for admission, trusted review result, post-verify diagnostics, management report and immutable command snapshots, with failure/rollback behavior. Keep optional controls absent -> legacy behavior. Explicitly identify any required trusted host changes; never call protected engine mutation APIs or write board/controls.",
+        "End-to-end synthetic fixture: a compiled gated job blocks dependent, repeated diagnostics create repair context/attention, approved matching test unlocks, hold prevents new admission while preserving active work, release restores eligibility, duplicate commands no-op, missing token data unknown, report excludes raw source and secrets. Verify no authorization or budget changes. Do not claim actual scheduler integration or execute arbitrary staged sources; planner will review and wire helpers afterward.",
+        "Java 17; standalone main fixture with explicit throw-on-failure assertions. Existing dependencies only. Actual implementation and regression must both change; no placeholders, external calls, automatic Git actions or execution of staged model-written code. Read protected engine sources only; do not modify them. Pure deterministic helper or explicitly bounded local read as specified. Never broaden authorization or include private content in exported evidence."
+      ],
+      "depends_on": [
+        "management-manager-report-projection",
+        "management-compiler-repair-context"
+      ],
+      "scope": [
+        "java/src/capabilities/ColonyManagementIntegration.java",
+        "java/tests/ColonyManagementIntegrationTest.java",
+        "java/src/capabilities/ColonyAcceptancePolicy.java",
+        "java/src/capabilities/ColonyReviewManifest.java",
+        "java/src/capabilities/ColonyControlCommands.java",
+        "java/src/capabilities/ColonyControlResolution.java",
+        "java/src/capabilities/ColonyDependencyAnalysis.java",
+        "java/src/capabilities/ColonyDiagnosticFingerprint.java",
+        "java/src/capabilities/ColonyCompilerRepairContext.java",
+        "java/src/capabilities/ColonyLifetimeMetrics.java",
+        "java/src/capabilities/ColonyAttentionRanking.java",
+        "java/src/capabilities/ColonyManagerProjection.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/capabilities/AntManagementReport.java",
+        "java/src/capabilities/AntReviewedTests.java",
+        "java/src/capabilities/AntInference.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ColonyManagementIntegration.java",
+        "java/tests/ColonyManagementIntegrationTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ColonyManagementIntegration.java",
+        "java/tests/ColonyManagementIntegrationTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ColonyManagementIntegration.java",
+        "java/tests/ColonyManagementIntegrationTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/ColonyAcceptancePolicy.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ColonyReviewManifest.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ColonyControlCommands.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 32,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
       "id": "reviewed-corpus-benchmark-baseline",
       "lane": "stabilization",
       "kind": "reviewed-test",
@@ -4077,238 +4880,6 @@
         }
       ],
       "max_calls": 16,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "kanban-first-repair-model",
-      "lane": "stabilization",
-      "kind": "code",
-      "objective": "Replace inert KanbanBoard with the actual editable model required by Trello-style workspace.",
-      "acceptance": [
-        "Existing model has no public mutation methods or explicit card location, immutable title/description, no accessible dependencies or checklist/comments and no default board. Implement actual public stable-ID create/edit/delete/move/reorder APIs for cards and lanes/columns. Card location must be independent of card ID. Provide immutable snapshot and stable public accessors for all fields including ordered cell membership, labels, description, checklist, comments and dependencies; no reflective mutation.",
-        "Support multiple boards at workspace/store level, default Backlog/Ready/In progress/Done and General lane via explicit factory, validate IDs, lengths, bounds and cycles. Reject invalid destination atomically; deleting occupied lane/column requires explicit destination, deleting card removes dependency references. Keep existing public constructors/getters used by delivered code compiling while adapters are repaired.",
-        "Test real editing, cross-lane move and within-cell order, stable card ID, rename, label/checklist/comment changes, dependency/cycle handling, deletion, snapshot isolation. Explicitly assert state after each mutation, not just presence of UI components. No fake callbacks or reflection.",
-        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
-      ],
-      "depends_on": [
-        "kanban-first-model",
-        "kanban-first-canvas"
-      ],
-      "scope": [
-        "java/src/capabilities/KanbanBoard.java",
-        "java/tests/KanbanBoardTest.java",
-        "java/src/capabilities/KanbanStore.java",
-        "java/src/toys/KanbanGrid.java",
-        "java/src/toys/KanbanCardEditor.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/capabilities/KanbanBoard.java",
-        "java/tests/KanbanBoardTest.java"
-      ],
-      "required_changed_files": [
-        "java/src/capabilities/KanbanBoard.java",
-        "java/tests/KanbanBoardTest.java"
-      ],
-      "write_scope": [
-        "java/src/capabilities/KanbanBoard.java",
-        "java/tests/KanbanBoardTest.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/capabilities/KanbanBoard.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/tests/KanbanBoardTest.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/capabilities/KanbanStore.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/toys/KanbanGrid.java",
-          "start": 1,
-          "count": 160
-        }
-      ],
-      "max_calls": 32,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "kanban-first-repair-grid",
-      "lane": "stabilization",
-      "kind": "code",
-      "objective": "Make the existing Kanban UI invoke real model editing operations.",
-      "acceptance": [
-        "Remove ID substring membership heuristics, global collapse boolean, placeholder add/rename/edit and no-op drop/moveCard. Use actual model card lane/column IDs and ordered cell membership. All visible add, rename, delete, drop and menu move actions must mutate authoritative model or report validation failure. Provide editor callback and per-lane collapse; actual add/reorder/delete lanes/columns, search/filter and drop mapping preserve hidden card order.",
-        "Render titles as plain text, not unescaped HTML. Drop indicator must be drawn in actual target cell coordinates without out-of-bounds component indices. Use Swing TransferHandler or headless-safe conditional native DnD. Align row labels and column headers when scrolling/resizing. Tests must instantiate in headless mode without reflection, exercise public move/add/rename operations and assert actual post-edit model state, cross-lane, invalid moves, hidden ordering and independent collapse. Manual Windows drag/drop remains separate.",
-        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
-      ],
-      "depends_on": [
-        "kanban-first-repair-model"
-      ],
-      "scope": [
-        "java/src/toys/KanbanGrid.java",
-        "java/tests/KanbanGridTest.java",
-        "java/src/capabilities/KanbanBoard.java",
-        "java/src/toys/KanbanCardEditor.java",
-        "java/src/shared/Theme.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/KanbanGrid.java",
-        "java/tests/KanbanGridTest.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/KanbanGrid.java",
-        "java/tests/KanbanGridTest.java"
-      ],
-      "write_scope": [
-        "java/src/toys/KanbanGrid.java",
-        "java/tests/KanbanGridTest.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/KanbanGrid.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/tests/KanbanGridTest.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/capabilities/KanbanBoard.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/toys/KanbanCardEditor.java",
-          "start": 1,
-          "count": 160
-        }
-      ],
-      "max_calls": 32,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "kanban-first-repair-store",
-      "lane": "stabilization",
-      "kind": "code",
-      "objective": "Ensure Kanban persistence uses real public model snapshots rather than invented/reflection storage.",
-      "acceptance": [
-        "Use public API, no reflective field writes. Roundtrip all actual boards, IDs, ordered lane/column/card placement, title, Markdown, labels, checklist, comments and dependencies. Maintain compatibility with any existing valid schema where possible; reject ambiguous placement instead of guessing from ID. Atomic bounded writes, preserve prior valid files. Explicit assertions on all restored fields and ordering after reopen.",
-        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
-      ],
-      "depends_on": [
-        "kanban-first-repair-model",
-        "kanban-first-store"
-      ],
-      "scope": [
-        "java/src/capabilities/KanbanStore.java",
-        "java/tests/KanbanStoreTest.java",
-        "java/src/capabilities/KanbanBoard.java",
-        "java/src/shared/Json.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/capabilities/KanbanStore.java",
-        "java/tests/KanbanStoreTest.java"
-      ],
-      "required_changed_files": [
-        "java/src/capabilities/KanbanStore.java",
-        "java/tests/KanbanStoreTest.java"
-      ],
-      "write_scope": [
-        "java/src/capabilities/KanbanStore.java",
-        "java/tests/KanbanStoreTest.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/capabilities/KanbanStore.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/tests/KanbanStoreTest.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/capabilities/KanbanBoard.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/shared/Json.java",
-          "start": 1,
-          "count": 160
-        }
-      ],
-      "max_calls": 24,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "kanban-first-repair-editor",
-      "lane": "stabilization",
-      "kind": "code",
-      "objective": "Wire card details to the authoritative editable board.",
-      "acceptance": [
-        "Every edit, checkbox, label, comment and dependency action must use the public model or a validated draft committed atomically via it. Preserve save/cancel distinction and stable card ID. Remove reflection and placeholders; errors visible. Test actual changed model after save, no change after cancel, validation/cycle rejection, checklist and dependency changes.",
-        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
-      ],
-      "depends_on": [
-        "kanban-first-repair-model",
-        "kanban-first-card-editor"
-      ],
-      "scope": [
-        "java/src/toys/KanbanCardEditor.java",
-        "java/tests/KanbanCardEditorTest.java",
-        "java/src/capabilities/KanbanBoard.java",
-        "java/src/shared/Theme.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/KanbanCardEditor.java",
-        "java/tests/KanbanCardEditorTest.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/KanbanCardEditor.java",
-        "java/tests/KanbanCardEditorTest.java"
-      ],
-      "write_scope": [
-        "java/src/toys/KanbanCardEditor.java",
-        "java/tests/KanbanCardEditorTest.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/KanbanCardEditor.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/tests/KanbanCardEditorTest.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/capabilities/KanbanBoard.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/shared/Theme.java",
-          "start": 1,
-          "count": 160
-        }
-      ],
-      "max_calls": 24,
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     },
     {
