@@ -1,0 +1,45 @@
+name: Shared Java integration checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/shared-java.yml'
+      - 'java/src/shared/IntegratedApplications.java'
+      - 'java/src/capabilities/BodyIpc.java'
+      - 'java/src/capabilities/NativeFileChannel.java'
+      - 'java/tests/IntegratedApplicationsTest.java'
+      - 'java/tests/BodyIpcLifecycleTest.java'
+      - 'java/tests/capabilities/BodyIpcTest.java'
+      - 'java/tests/SharedIpcProcessTest.java'
+      - 'applications/Ganglion/src/**'
+      - 'applications/Ganglion/tests/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Compile both independent consumers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/playground" "$RUNNER_TEMP/ganglion"
+          shared=(java/src/capabilities/NativeFileChannel.java java/src/capabilities/BodyIpc.java)
+          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/playground" "${shared[@]}" java/src/shared/IntegratedApplications.java java/tests/IntegratedApplicationsTest.java java/tests/capabilities/BodyIpcTest.java java/tests/BodyIpcLifecycleTest.java java/tests/SharedIpcProcessTest.java
+          mapfile -t ganglion < <(find applications/Ganglion/src -name '*.java' | sort)
+          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/ganglion" "${shared[@]}" "${ganglion[@]}" applications/Ganglion/tests/GanglionTest.java java/tests/SharedIpcProcessTest.java
+      - name: Shared build and IPC regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -cp "$RUNNER_TEMP/playground" shared.IntegratedApplicationsTest
+          java -cp "$RUNNER_TEMP/playground" capabilities.BodyIpcTest
+          java -cp "$RUNNER_TEMP/playground" capabilities.BodyIpcLifecycleTest
+          java -cp "$RUNNER_TEMP/playground" capabilities.SharedIpcProcessTest "$RUNNER_TEMP/ganglion"
+      - name: Ganglion core
+        run: java -Djava.awt.headless=true -cp "$RUNNER_TEMP/ganglion" GanglionTest

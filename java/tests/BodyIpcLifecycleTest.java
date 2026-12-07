@@ -24,6 +24,7 @@ public final class BodyIpcLifecycleTest {
                 BodyIpc.Request req = null;
                 float[] motors = new float[2];
                 while (System.nanoTime() < deadline) {
+                    client.exchange(new float[]{0.5f, 0.5f}, motors);
                     req = server.poll();
                     if (req != null) break;
                     Thread.sleep(10);
@@ -55,15 +56,13 @@ public final class BodyIpcLifecycleTest {
                     throw new AssertionError("Stale motors after timeout: " + Arrays.toString(motors));
                 }
 
-                // Server sends new response
-                req = server.poll();
-                if (req == null) throw new AssertionError("No second request");
-                server.respond(req, new float[]{0.9f, 0.1f});
-
-                // Client should receive fresh response
-                deadline = System.nanoTime() + 2_000_000_000L;
+                // The asynchronous client may still have an expired request queued.
+                // Keep serving actual new requests until a fresh response arrives.
+                deadline = System.nanoTime() + 5_000_000_000L;
                 while (System.nanoTime() < deadline) {
                     client.exchange(new float[]{0.5f, 0.5f}, motors);
+                    req = server.poll();
+                    if (req != null) server.respond(req, new float[]{0.9f, 0.1f});
                     if (Arrays.equals(motors, new float[]{0.9f, 0.1f})) break;
                     Thread.sleep(10);
                 }
