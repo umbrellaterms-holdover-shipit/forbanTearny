@@ -14,7 +14,7 @@ final class GenefallTrial implements AutoCloseable {
     final GenefallPhysics physics;byte[] genome;Body body;Policy policy;Search search;
     V spawn,restCenter;V goal;int[] ids;HingeConstraint[] joints;
     final double ground;
-    boolean evolveBody;long morphAttempts,morphAccepted;int brainEpisodes,morphEpisodes;
+    boolean evolveBody=true;long morphAttempts,morphAccepted;int brainEpisodes,morphEpisodes;
     byte[] evolvedParent;
     record Morph(byte[] genome,Body body,Policy policy,Search search){}
     Morph parent;
@@ -26,12 +26,12 @@ final class GenefallTrial implements AutoCloseable {
         int n=body.bones().size(),m=body.muscles().size();
         policy=new Policy(bytes,9+(n-1)*2+m,m,graph==null?Policy.genetic(bytes):graph);search=new Search(bytes,policy);
         ground=world.surface(x,z);spawn=new V(x,ground,z);goal=spawn.add(new V(0,0,20));configureBody();
-        ownsPhysics=shared==null;physics=ownsPhysics?new GenefallPhysics(spawn,false):shared;
+        ownsPhysics=shared==null;evolveBody=ownsPhysics;physics=ownsPhysics?new GenefallPhysics(spawn,false):shared;
         try{if(ownsPhysics)for(Chunk chunk:terrain)physics.terrain(chunk);reset();}
         catch(RuntimeException|Error e){if(ownsPhysics)physics.close();else physics.clearBones();throw e;}
     }
     void editBrain(List<Spec> graph,boolean preserve){
-        cancelMorph();
+        cancelMorph();brainEpisodes=0;
         Policy next=preserve?policy.edited(genome,graph,search.champion):new Policy(genome,policy.sensors,policy.muscles,graph);
         policy=next;search=new Search(genome,policy);training=true;paused=true;reset();
     }

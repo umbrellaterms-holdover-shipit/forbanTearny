@@ -66,6 +66,7 @@ final class GenefallBrainHud {
         label(g,"Body sensors",20,273,15,TEAL);label(g,"Muscle output",20,295,15,GOLD);label(g,"Feedback: 1 tick",20,317,13,MUTED);
         label(g,"GROWTH",20,357,14,MUTED);button(g,"Grow graph",20,373,140,34,exists);button(g,"Prune selected",20,417,140,34,exists&&editable());
         button(g,"Fit canvas",20,478,140,34,exists);label(g,"Drag node to move",20,543,13,MUTED);label(g,"Drag port to wire",20,566,13,MUTED);label(g,"Wheel to zoom",20,589,13,MUTED);label(g,"Right drag to pan",20,612,13,MUTED);
+        button(g,exists&&owner.evolveBody?"Evolve body: on":"Evolve body: off",20,650,140,34,exists);
         box(g,X,Y,W,H,new Color(0x141b26));box(g,988,76,284,654,PANEL);
         label(g,"INSPECTOR",1004,103,14,MUTED);
         if(!exists){label(g,"Grow a creature first.",X+35,Y+65,20,INK);return;}
@@ -155,6 +156,7 @@ final class GenefallBrainHud {
         else if(in(20,373,140,34))add(3,0);
         else if(in(20,417,140,34))prune();
         else if(in(20,478,140,34))fit();
+        else if(in(20,650,140,34)){owner.setEvolveBody(!owner.evolveBody);sync();game.report("body-evolution",false,true,0);}
         else if(in(1130,151,52,32))revise(-1,0,false);
         else if(in(1190,151,52,32))revise(1,0,false);
         else if(in(1004,226,252,34))revise(0,1,false);
