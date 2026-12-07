@@ -9626,6 +9626,48 @@
         "profile": "discovery-domino-garden",
         "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
       }
+    },
+    {
+      "id": "convergence-inventory-ganglion",
+      "kind": "sibling-inventory",
+      "lane": "exploration",
+      "planner_priority": true,
+      "sibling": "Ganglion",
+      "objective": "Inventory actual committed Ganglion source and exact duplicates relative to forbanTearny without inference.",
+      "acceptance": [
+        "Resolve only the approved sibling of forbanTearny; record local HEAD, eligible committed Java/Python paths and exact Git blob IDs with exact duplicate matches; no source or data transfer, no sibling writes, no inference. Write private attempt inventory; missing checkout is a concrete blocker."
+      ],
+      "depends_on": [],
+      "scope": [],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "convergence-inventory-maritimeage",
+      "kind": "sibling-inventory",
+      "lane": "exploration",
+      "planner_priority": true,
+      "sibling": "MaritimeAge",
+      "objective": "Inventory actual committed MaritimeAge source and exact duplicates relative to forbanTearny without inference.",
+      "acceptance": [
+        "Resolve only the approved sibling of forbanTearny; record local HEAD, eligible committed Java/Python paths and exact Git blob IDs with exact duplicate matches; no source or data transfer, no sibling writes, no inference. Write private attempt inventory; missing checkout is a concrete blocker."
+      ],
+      "depends_on": [],
+      "scope": [],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "convergence-inventory-chatterbox",
+      "kind": "sibling-inventory",
+      "lane": "exploration",
+      "planner_priority": true,
+      "sibling": "Chatterbox",
+      "objective": "Inventory actual committed Chatterbox source and exact duplicates relative to forbanTearny without inference.",
+      "acceptance": [
+        "Resolve only the approved sibling of forbanTearny; record local HEAD, eligible committed Java/Python paths and exact Git blob IDs with exact duplicate matches; no source or data transfer, no sibling writes, no inference. Write private attempt inventory; missing checkout is a concrete blocker."
+      ],
+      "depends_on": [],
+      "scope": [],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     }
   ]
 }
