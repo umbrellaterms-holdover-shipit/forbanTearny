@@ -352,3 +352,8 @@ User requested Overtone-style exploration of Keflex interpretations; the stated 
 ## Keflex Atlas — live routing and visual cultivation
 
 User requested more development and prettier UI. Output of any lens now becomes a selectable input for other panes through explicit scalar-y Float64 LE, normalized byte or RGB encodings. DAG routes update upstream first; cycle rejected, closed upstream falls back to shared source. Pin freezes effective input, export creates new .bin, promote replaces shared specimen. Add byte step and opt-in sweep; gradients, numeric scales, hover values, aspect-correct geometry and zoom. Fixed privacy-preserving telemetry IDs. Added AtlasMaterialTest; connector-only source authoring, full compilation and Windows interaction unverified (container cannot resolve GitHub). Persistence and drag preview remain follow-ups. No ant-board changes or new dependencies.
+
+
+## Keflex Atlas — workspace memory and docking preview
+
+Persist layout only at user-home .forbantearny/atlas-layout.json using temp + replace; restore tab/split tree, proportions, IDs, encoding and acyclic source links. No specimen bytes, file paths, text or pinned state persisted; reopen with built-in material. Invalid or missing layout falls back to default; explicit Save layout plus save on normal close. Dragging tabs displays a translucent actual target rectangle. Registered fixed layout error/operation IDs. Source reviewed; compilation and interactive layout roundtrip remain unverified in this environment. No new dependencies.

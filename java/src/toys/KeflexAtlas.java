@@ -12,13 +12,23 @@ import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.Locale;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import shared.Json;
 import java.awt.geom.Path2D;
 
 /** An Overtone-inspired multi-view workspace, with independently pinned lenses. */
 public final class KeflexAtlas extends JPanel {
     private static final int MAX_BYTES=4*1024*1024,MAX_PANES=24;
     private final JFrame frame;
-    private final JPanel workspace=new JPanel(new BorderLayout());
+    private Rectangle preview;
+    private final JPanel workspace=new JPanel(new BorderLayout()){
+        @Override protected void paintChildren(Graphics graphics){
+            super.paintChildren(graphics);if(preview==null)return;
+            Graphics2D g=(Graphics2D)graphics.create();g.setColor(new Color(91,214,193,42));g.fillRoundRect(preview.x,preview.y,preview.width,preview.height,14,14);
+            g.setColor(Theme.ACCENT);g.setStroke(new BasicStroke(2));g.drawRoundRect(preview.x,preview.y,Math.max(1,preview.width-1),Math.max(1,preview.height-1),14,14);g.dispose();
+        }
+    };
     private final List<Group> groups=new ArrayList<>();
     private final List<Pane> panes=new ArrayList<>();
     private final JLabel status=new JLabel();
@@ -30,7 +40,7 @@ public final class KeflexAtlas extends JPanel {
     private String name="Built-in specimen";
     private Group active;
     private JComponent root;
-    private boolean changing,loading;
+    private boolean changing,loading,restoring;
     private int nextId=1;
     private final Timer sweep=new Timer(200,e->moveOffset(1));
     private enum Side { TAB, LEFT, RIGHT, ABOVE, BELOW }
@@ -39,7 +49,7 @@ public final class KeflexAtlas extends JPanel {
         Theme.install();JFrame f=new JFrame("Keflex Atlas");f.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         KeflexAtlas atlas=new KeflexAtlas(f);f.setContentPane(atlas);
         Theme.frame(f,"Keflex Atlas","One specimen. Many interpretations. Drag tabs to dock; pin a lens to compare.");
-        f.addWindowListener(new WindowAdapter(){@Override public void windowClosed(WindowEvent e){atlas.sweep.stop();}});
+        f.addWindowListener(new WindowAdapter(){@Override public void windowClosing(WindowEvent e){atlas.sweep.stop();atlas.saveLayout();}@Override public void windowClosed(WindowEvent e){atlas.sweep.stop();}});
         f.setSize(1240,820);f.setMinimumSize(new Dimension(650,480));f.setLocationByPlatform(true);f.setVisible(true);
     }
     private KeflexAtlas(JFrame f){
@@ -56,14 +66,18 @@ public final class KeflexAtlas extends JPanel {
             material=KeflexBits.ingest(material,NativeKeflex.strand(text.getText()),offset.getValue());setOffset(offset.getValue());refresh();
         })));
         controls.add(Theme.action("Refresh",this::refresh));controls.add(catalogue);
+        controls.add(Theme.action("Save layout",()->act("atlas-layout-save",()->{if(!saveLayout())throw new IllegalStateException("Layout save failed");})));
         controls.add(Theme.action("Add lens",()->addLens(Side.TAB)));controls.add(Theme.action("Split right",()->addLens(Side.RIGHT)));
         controls.add(Theme.action("Split below",()->addLens(Side.BELOW)));
         top.add(source);top.add(controls);add(top,BorderLayout.NORTH);add(workspace,BorderLayout.CENTER);add(status,BorderLayout.SOUTH);
         setOffset(0);
-        place(newPane(KeflexLenses.Lens.PLANES),null,Side.TAB);
-        place(newPane(KeflexLenses.Lens.TURTLE),active,Side.RIGHT);
-        place(newPane(KeflexLenses.Lens.VECTOR),active,Side.BELOW);
-        place(newPane(KeflexLenses.Lens.ANATOMY),groups.get(0),Side.BELOW);
+        if(!restoreLayout()){
+            groups.clear();panes.clear();active=null;setRoot(null);nextId=1;
+            place(newPane(KeflexLenses.Lens.PLANES),null,Side.TAB);
+            place(newPane(KeflexLenses.Lens.TURTLE),active,Side.RIGHT);
+            place(newPane(KeflexLenses.Lens.VECTOR),active,Side.BELOW);
+            place(newPane(KeflexLenses.Lens.ANATOMY),groups.get(0),Side.BELOW);
+        }
         offset.addChangeListener(e->{if(!changing&&!offset.getValueIsAdjusting())refresh();});
         count.addChangeListener(e->refresh());text.addActionListener(e->refresh());refresh();
     }
@@ -120,6 +134,73 @@ public final class KeflexAtlas extends JPanel {
         catch(Exception e){UsageTelemetry.reportFailure(frame,"atlas-export",e);status.setText("Export failed; choose a new filename.");}
         finally{UsageTelemetry.nativeOperation(frame,"atlas-export",false,ok,(System.nanoTime()-start)/1000000);}
     }
+    private static Path layoutPath(){return Path.of(System.getProperty("user.home"),".forbantearny","atlas-layout.json");}
+    private Object describe(JComponent node){
+        if(node==null)return null;
+        if(node instanceof JSplitPane s){
+            int size=s.getOrientation()==JSplitPane.HORIZONTAL_SPLIT?s.getWidth():s.getHeight();
+            double ratio=size>0?Math.max(.05,Math.min(.95,s.getDividerLocation()/(double)size)):.5;
+            return Map.of("split",s.getOrientation(),"ratio",ratio,"first",describe((JComponent)s.getLeftComponent()),"second",describe((JComponent)s.getRightComponent()));
+        }
+        Group g=(Group)node;List<Object> tabs=new ArrayList<>();
+        for(int i=0;i<g.getTabCount();i++){Pane p=(Pane)g.getComponentAt(i);
+            tabs.add(Map.of("id",p.id,"lens",p.lens.name(),"source",p.source==null?0:p.source.id,"encoding",p.encoding.name()));
+        }
+        return Map.of("tabs",tabs,"selected",Math.max(0,g.getSelectedIndex()));
+    }
+    private boolean saveLayout(){
+        Path tmp=null;
+        try{
+            Map<String,Object> state=new LinkedHashMap<>();state.put("version",1);state.put("count",count.getValue());state.put("tree",describe(root));
+            Path path=layoutPath();Files.createDirectories(path.getParent());tmp=Files.createTempFile(path.getParent(),"atlas-",".tmp");
+            Files.writeString(tmp,Json.write(state));
+            try{Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
+            catch(AtomicMoveNotSupportedException e){Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);}
+            status.setText("Layout saved locally (specimen and text not saved).");return true;
+        }catch(Exception e){UsageTelemetry.reportFailure(frame,"atlas-layout-save",e);status.setText("Could not save layout.");return false;}
+        finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(java.io.IOException ignored){}}
+    }
+    private static int number(Object x){return Math.toIntExact(((Number)x).longValue());}
+    private JComponent restoreNode(Object value,int depth,Map<Integer,Pane> ids,Map<Pane,Integer> links){
+        if(depth>24||!(value instanceof Map<?,?> m))throw new IllegalArgumentException("Bad layout");
+        if(m.containsKey("split")){
+            int orientation=number(m.get("split"));
+            if(orientation!=JSplitPane.HORIZONTAL_SPLIT&&orientation!=JSplitPane.VERTICAL_SPLIT)throw new IllegalArgumentException("Bad split");
+            JComponent a=restoreNode(m.get("first"),depth+1,ids,links),b=restoreNode(m.get("second"),depth+1,ids,links);
+            JSplitPane split=new JSplitPane(orientation,a,b);split.setBorder(null);split.setDividerSize(8);split.setContinuousLayout(true);split.setResizeWeight(.5);split.setMinimumSize(new Dimension(0,0));
+            double ratio=Math.max(.05,Math.min(.95,((Number)m.get("ratio")).doubleValue()));
+            SwingUtilities.invokeLater(()->{if(split.getParent()!=null)split.setDividerLocation(ratio);});return split;
+        }
+        if(!(m.get("tabs") instanceof List<?> tabs)||tabs.isEmpty())throw new IllegalArgumentException("Bad tabs");
+        Group g=new Group();
+        for(Object o:tabs){
+            if(panes.size()>=MAX_PANES||!(o instanceof Map<?,?> t))throw new IllegalArgumentException("Too many panes");
+            int id=number(t.get("id"));if(id<1||id>1000000||ids.containsKey(id))throw new IllegalArgumentException("Bad ID");
+            Pane p=new Pane(KeflexLenses.Lens.valueOf((String)t.get("lens")),id);
+            p.encoding=AtlasMaterial.Encoding.valueOf((String)t.get("encoding"));
+            panes.add(p);ids.put(id,p);links.put(p,number(t.get("source")));g.insert(p);nextId=Math.max(nextId,id+1);
+        }
+        g.setSelectedIndex(Math.min(g.getTabCount()-1,Math.max(0,number(m.get("selected")))));return g;
+    }
+    private boolean restoreLayout(){
+        restoring=true;
+        try{
+            Path path=layoutPath();if(!Files.isRegularFile(path))return false;
+            if(Files.size(path)>65536)throw new java.io.IOException("Layout too large");
+            if(!(Json.read(Files.readString(path)) instanceof Map<?,?> m)||number(m.get("version"))!=1)throw new java.io.IOException("Invalid layout");
+            int n=number(m.get("count"));if(n>=16&&n<=512)count.setValue(n);
+            if(m.get("tree")==null){setRoot(null);return true;}
+            Map<Integer,Pane> ids=new LinkedHashMap<>();Map<Pane,Integer> links=new LinkedHashMap<>();
+            JComponent node=restoreNode(m.get("tree"),0,ids,links);
+            for(var link:links.entrySet()){
+                if(link.getValue()==0)continue;Pane p=link.getKey(),source=ids.get(link.getValue());
+                if(source==null||cycle(p,source))throw new IllegalArgumentException("Invalid route");
+                p.source=source;
+            }
+            setRoot(node);if(!groups.isEmpty())select(groups.get(0));return true;
+        }catch(Exception e){UsageTelemetry.reportFailure(frame,"atlas-layout-restore",e);return false;}
+        finally{restoring=false;}
+    }
     private Pane newPane(KeflexLenses.Lens lens){Pane p=new Pane(lens,nextId++);panes.add(p);return p;}
     private void addLens(Side side){if(panes.size()>=MAX_PANES){status.setText("Workspace limit: "+MAX_PANES+" lenses");return;}act("atlas-add",()->place(newPane((KeflexLenses.Lens)catalogue.getSelectedItem()),active,side));}
     private void select(Group g){active=g;for(Group h:groups)h.setBorder(BorderFactory.createLineBorder(h==g?Theme.ACCENT:Theme.BORDER));}
@@ -149,19 +230,31 @@ public final class KeflexAtlas extends JPanel {
     }
     private void close(Pane p){Group g=p.group;if(g!=null){g.remove(p);p.group=null;removeEmpty(g);}panes.remove(p);for(Pane other:panes)if(other.source==p)other.source=null;if(active!=null)select(active);refresh();workspace.revalidate();workspace.repaint();}
     private final class Group extends JTabbedPane{
-        Group(){super(TOP,SCROLL_TAB_LAYOUT);groups.add(this);setMinimumSize(new Dimension(90,70));addChangeListener(e->select(this));}
+        Group(){super(TOP,SCROLL_TAB_LAYOUT);groups.add(this);setMinimumSize(new Dimension(90,70));addChangeListener(e->{if(!restoring)select(this);});}
         void insert(Pane p){
             addTab(p.lens.toString(),p);p.group=this;int index=indexOfComponent(p);JPanel tab=new JPanel(new FlowLayout(FlowLayout.LEFT,3,0));tab.setOpaque(false);
             JLabel grip=new JLabel(p.id+" · "+p.lens.toString());grip.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
             MouseAdapter drag=new MouseAdapter(){Point start;
+                @Override public void mouseDragged(MouseEvent e){
+                    if(start==null||start.distance(e.getLocationOnScreen())<8)return;
+                    preview=null;
+                    for(Group g:List.copyOf(groups)){
+                        if(!g.isShowing())continue;Point local=e.getLocationOnScreen();SwingUtilities.convertPointFromScreen(local,g);if(!g.contains(local))continue;
+                        Rectangle r=SwingUtilities.convertRectangle(g,new Rectangle(0,0,g.getWidth(),g.getHeight()),workspace);
+                        double x=local.x/(double)Math.max(1,g.getWidth()),y=local.y/(double)Math.max(1,g.getHeight());
+                        if(x<.23)r.width/=2;else if(x>.77){r.x+=r.width/2;r.width-=r.width/2;}
+                        else if(y<.22)r.height/=2;else if(y>.78){r.y+=r.height/2;r.height-=r.height/2;}else r.grow(-8,-8);
+                        preview=r;break;
+                    }workspace.repaint();
+                }
                 @Override public void mousePressed(MouseEvent e){if(!SwingUtilities.isLeftMouseButton(e))return;start=e.getLocationOnScreen();select(Group.this);setSelectedComponent(p);}
-                @Override public void mouseReleased(MouseEvent e){if(start==null)return;Point end=e.getLocationOnScreen();double distance=start.distance(end);start=null;if(distance<8)return;
+                @Override public void mouseReleased(MouseEvent e){if(start==null)return;Point end=e.getLocationOnScreen();double distance=start.distance(end);start=null;preview=null;workspace.repaint();if(distance<8)return;
                     for(Group g:List.copyOf(groups)){if(!g.isShowing())continue;Point local=new Point(end);SwingUtilities.convertPointFromScreen(local,g);if(!g.contains(local))continue;
                         double x=local.x/(double)Math.max(1,g.getWidth()),y=local.y/(double)Math.max(1,g.getHeight());
                         Side side=x<.23?Side.LEFT:x>.77?Side.RIGHT:y<.22?Side.ABOVE:y>.78?Side.BELOW:Side.TAB;
                         act("atlas-dock",()->place(p,g,side));break;}
                 }};
-            grip.addMouseListener(drag);tab.add(grip);JButton x=new JButton("×");x.setMargin(new Insets(0,4,0,4));x.addActionListener(e->act("atlas-close",()->close(p)));tab.add(x);
+            grip.addMouseListener(drag);grip.addMouseMotionListener(drag);tab.add(grip);JButton x=new JButton("×");x.setMargin(new Insets(0,4,0,4));x.addActionListener(e->act("atlas-close",()->close(p)));tab.add(x);
             setTabComponentAt(index,tab);setSelectedComponent(p);
         }
     }

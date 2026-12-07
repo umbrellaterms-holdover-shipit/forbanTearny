@@ -273,3 +273,5 @@ Existing Theme window registration and fixed action/operation IDs; no content te
 
 
 Atlas revision: live acyclic lens routing, explicit float64/normalized/RGB encoding, export and promote, byte stepping and opt-in sweep, gradient plots, numerical hover, aspect-correct XY and geometry zoom. Fixed atlas-route/encoding/promote/export/offset/sweep operations; existing canvas counters and error reporting. No new dependencies or paid calls.
+
+Atlas layout revision: local automatic and explicit saving of split tree, proportions, tabs, routes, output encodings and draw count; no specimen material, source paths, typed text, pinned data or external transmission. Restore invalid layouts to default workspace; drag docking target overlay. Fixed layout save/restore error IDs.
