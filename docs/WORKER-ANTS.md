@@ -112,3 +112,7 @@ Per explicit user authorization, remove the fixed 128-request-per-Wake ceiling. 
 ## Immutable fixture failure retention
 
 A reviewed-test receipt that reached execution and failed is retained without automatic rerun on Wake/Resume unfinished. The pinned input is unchanged, so repeated execution is not a repair. A new reviewed revision/profile assignment is the means of retesting repaired code; startup/compile blockers remain retryable. No changes to paid retry or budget rules. Ant Commit 11 identified seven prior executions of the same failed quote-anchor baseline. No raw private report data committed.
+
+## Conversation-audit compatibility
+
+The planner can add admission_after board dependencies without invalidating an existing paid instruction key; combined dependencies are validated by the normal cycle check. This affects new admissions, not already-running slices. Use only for scheduling, not changing objective/scope. Supported single mutation aliases (create, replace, replace-all, move, copy) normalize to ordinary actions before existing command validation; no additional write permissions, no hash or count bypass. Full provider responses remain archived. Synthetic command compatibility fixture pending execution.

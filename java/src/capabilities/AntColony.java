@@ -88,7 +88,7 @@ public final class AntColony {
     }
     static String instructionKey(Map<?,?> job,String revision,boolean mechanical){
         Map<String,Object> instruction=new LinkedHashMap<>();
-        job.forEach((k,v)->{if(!"plan_ref".equals(k))instruction.put(String.valueOf(k),v);});
+        job.forEach((k,v)->{if(!Set.of("plan_ref","admission_after").contains(k))instruction.put(String.valueOf(k),v);});
         return digestText(Json.write(instruction)+"\n"+(mechanical?revision:"instruction"));
     }
     List<Job> board(String rev)throws Exception{
@@ -113,7 +113,10 @@ public final class AntColony {
                     throw new IllegalArgumentException("Invalid required_changed_files");
             }
             String key=instructionKey(j,rev,MECHANICAL.contains(kind)&&!kind.equals("reviewed-test"));
-            byId.put(id,new Job(id,kind,lane,objective,strings(j.get("scope")),strings(j.get("depends_on")),j,key));
+            // Scheduling-only gates preserve existing instruction keys and checkpoints.
+            List<String> dependencies=new ArrayList<>(strings(j.get("depends_on")));
+            if(j.containsKey("admission_after"))for(String dep:strings(j.get("admission_after")))if(!dependencies.contains(dep))dependencies.add(dep);
+            byId.put(id,new Job(id,kind,lane,objective,strings(j.get("scope")),List.copyOf(dependencies),j,key));
         }
         Set<String> visiting=new HashSet<>(),done=new HashSet<>();
         for(String id:byId.keySet())visit(id,byId,visiting,done);return List.copyOf(byId.values());
@@ -559,6 +562,19 @@ public final class AntColony {
         }
     }
     private static final Set<String> TOOL_NAMES=Set.of("list","read","search","actions","verify","batch","finish");
+    // Equivalent syntax only; existing scope and precondition checks still apply.
+    static Map<?,?> normalizeActionCommand(Map<?,?> command){
+        String tool=text(command,"tool");
+        if(!Set.of("create","replace","replace-all","move","copy").contains(tool))return command;
+        Map<String,Object> action=new LinkedHashMap<>();
+        command.forEach((k,v)->{if(!Set.of("tool","op","remember").contains(k))action.put(text(k),v);});
+        if(command.containsKey("op")&&!tool.equals(command.get("op")))throw new IllegalArgumentException("Conflicting action name");
+        action.put("op",tool);
+        Map<String,Object> normalized=new LinkedHashMap<>();
+        normalized.put("tool","actions");normalized.put("actions",List.of(action));
+        if(command.containsKey("remember"))normalized.put("remember",command.get("remember"));
+        return normalized;
+    }
     private static final class Verification {
         String fingerprint;
         Map<String,Object> result;
@@ -708,7 +724,7 @@ public final class AntColony {
             try{
                 String content=AntInference.content(response);
                 if(content.length()>100000)throw new IllegalArgumentException("Output cap");
-                cmd=map(Json.read(content));text(cmd,"tool");
+                cmd=normalizeActionCommand(map(Json.read(content)));text(cmd,"tool");
             }catch(IllegalArgumentException e){
                 recent=Map.of("error","length".equals(AntInference.finishReason(response))?"Output limit exhausted. Emit a short JSON action immediately.":"Return one valid JSON tool object, without Markdown");
                 AntInference.append(archive,Map.of("event","invalid_model_command","result",recent));
@@ -744,13 +760,13 @@ public final class AntColony {
                     if(requested.isEmpty()||requested.size()>8)throw new IllegalArgumentException("Batch limit: 1–8");
                     // Validate all command types before allowing any mutations.
                     for(Object o:requested){
-                        String name=text(map(o),"tool");
+                        String name=text(normalizeActionCommand(map(o)),"tool");
                         if(!Set.of("list","read","search","actions","verify").contains(name))throw new IllegalArgumentException("Invalid batch tool");
                     }
                     List<Object> results=new ArrayList<>();
                     for(Object o:requested){
                         if(stop)break;
-                        var sub=map(o);var result=ordinaryTool(job,ws,sub,verification,archive);
+                        var sub=normalizeActionCommand(map(o));var result=ordinaryTool(job,ws,sub,verification,archive);
                         results.add(Map.of("tool",sub.get("tool"),"result",result));
                         if(result.containsKey("error"))break;
                     }
