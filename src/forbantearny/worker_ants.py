@@ -17,7 +17,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 MECHANICAL = {"idea-audit", "telemetry-audit", "java-compile"}
-KINDS = MECHANICAL | {"code", "research"}
+KINDS = MECHANICAL | {"code", "research", "remodel"}
 MAX_JOBS = 512
 
 
@@ -138,41 +138,22 @@ def idea_audit(root):
 
 def telemetry_audit(root):
     from forbantearny.playground.telemetry import summarize
-    # Only read tracked session paths; never stage unpushed personal files.
-    try:
-        p=subprocess.run(["git","ls-tree","-r","--name-only","HEAD","--","telemetry/sessions/"],
-                         cwd=root,capture_output=True,text=True,timeout=10,check=True)
-        names=[n for n in p.stdout.splitlines() if re.fullmatch(r"telemetry/sessions/[\w.-]+\.jsonl",n)]
-    except (OSError,subprocess.SubprocessError):
-        return "blocked",{"reason":"git-unavailable"}
-    with tempfile.TemporaryDirectory(prefix="ant-telemetry-") as folder:
-        paths=[]
-        for i,name in enumerate(names[:10000]):
-            # Read immutable committed content, not possibly modified working files.
-            spec="HEAD:"+name
-            try:
-                size=subprocess.run(["git","cat-file","-s",spec],cwd=root,capture_output=True,
-                                    text=True,timeout=5,check=True)
-                if int(size.stdout)>2*1024*1024+1024:
-                    continue
-                p=subprocess.run(["git","show",spec],cwd=root,capture_output=True,timeout=10,check=True)
-                path=Path(folder)/f"{i}.jsonl";path.write_bytes(p.stdout);paths.append(path)
-            except (OSError,ValueError,subprocess.SubprocessError):
-                return "blocked",{"reason":"committed-session-read-failed"}
-        result=summarize(paths)
-    # Report only counts; detailed labels come from user-generated logs and are
-    # not suitable for automatic publication without validation.
+    # Local records are now intentionally ignored. Read only usage sessions;
+    # never expose conversation text, paths or arbitrary user-supplied labels.
+    folder=root/"telemetry/sessions"
+    names=sorted(p for p in folder.glob("*.jsonl") if p.is_file() and not p.is_symlink())
+    paths=names[:10000]
+    result=summarize(paths)
     result.pop("instruments",None)
     groups=result.pop("error_groups",[])
     result["error_group_count"]=len(groups)
     result["error_occurrences"]=sum(g["count"] for g in groups)
-    result.update(eligible_files=len(names),files_read=len(paths),
-                  usage_observed=result["sessions"]>0)
+    result.update(eligible_files=len(names),files_read=len(paths),usage_observed=result["sessions"]>0)
     return "passed",result
 
 
-def java_compile(root):
-    javac=shutil.which("javac")
+def java_compile(root,javac_override=None,library_root=None):
+    javac=javac_override or shutil.which("javac")
     if not javac:
         home=os.environ.get("JAVA_HOME")
         if home:
@@ -186,7 +167,7 @@ def java_compile(root):
         return "blocked",{"reason":"no-java-sources"}
     # Fixed tool invocation; use only the project-local, already installed jars.
     # No downloads, model-supplied commands, processors or build scripts.
-    lib=root/"lib"
+    lib=Path(library_root) if library_root is not None else root/"lib"
     if (root/"java/src/genefallnative/GenefallNative.java").is_file():
         required=("lwjgl.jar","lwjgl-glfw.jar","lwjgl-opengl.jar")
         joml=any(p.is_file() and not any(s in p.name for s in ("sources","javadoc","primitives"))

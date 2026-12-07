@@ -9,7 +9,7 @@ Every agent/contributor creating or modifying an instrument or CLI capability mu
 1. Register stable unique instrument IDs; reuse shared session registration and operation tracking.
 2. Allowlist new meaningful action/operation IDs, including custom native/canvas interactions. Separate deliberate use from polling and other automated activity.
 3. Record bounded usage counts, durations and outcomes only. No user content, paths, filenames, keys, raw exceptions, audio/video, credentials or payloads.
-4. Keep session files in `telemetry/sessions/` on the normal working branch, included in ordinary commits/pushes. No separate telemetry branch, copying, automatic uploads or Git operations.
+4. Keep generated usage and paid conversations under `telemetry/`, ignored by Git. No separate telemetry branch, copying, automatic uploads or Git operations.
 5. Add focused regression checks and inspect a real session when possible. Report blockers and unverified checks accurately; do not manufacture session data or pass results.
 6. Document telemetry coverage in the catalogue/progress ledger before committing. A build missing required instrumentation is incomplete.
 
@@ -27,4 +27,8 @@ Use the committed [job board](jobs/board.json) and [worker-ant plan](docs/WORKER
 
 ## Error telemetry
 
-Errors must travel in the normal session JSONL files. Use shared structured diagnostics for caught exceptions, worker failures, native actions and asynchronous error statuses: stable operation/category/source-line metadata, never raw error strings or private content. Add tests and document uncovered paths. Worker ants should inspect committed error groups and propose reproducible repair jobs. Compile/startup errors before telemetry initialization still need separate build diagnostics.
+Errors must be retained in local session JSONL files. Use shared structured diagnostics for caught exceptions, worker failures, native actions and asynchronous error statuses: stable operation/category/source-line metadata, never raw error strings or private content. Add tests and document uncovered paths. Worker ants should inspect committed error groups and propose reproducible repair jobs. Compile/startup errors before telemetry initialization still need separate build diagnostics.
+
+## Current policy: private local telemetry and paid conversation retention
+
+The user's latest instruction supersedes earlier tracked-telemetry rules. All generated usage JSONL and full paid inference archives are local-only under `telemetry/` and ignored by Git. Preserve existing data; do not delete or rewrite historical tracked sessions, force-add new records, or automatically upload them. Local workers read usage data directly; remote planning can use user-provided summaries, not assume new logs arrive in Git. Full paid conversations are retained without pruning, including exact messages/request options, provider replies (all fields returned, including reasoning if provided), tool commands/results and failures. Never include authorization headers or keys. Logs can contain source text and are not public telemetry.

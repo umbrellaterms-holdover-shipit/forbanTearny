@@ -40,7 +40,7 @@ docs/
   PLAYGROUND-PROGRESS.md
 ```
 
-Keep generated data under configured ignored storage, except the deliberately tracked usage session JSONL files in telemetry/sessions/. Do not put a new Python environment inside java/. Resolve the interpreter from explicit local configuration or existing unambiguous repository virtualenv discovery; report missing/ambiguous environments without falling back to a random system interpreter. Reuse installed dependencies, including optional packages only when present.
+Keep generated data under configured ignored storage, except the local ignored telemetry files. Do not put a new Python environment inside java/. Resolve the interpreter from explicit local configuration or existing unambiguous repository virtualenv discovery; report missing/ambiguous environments without falling back to a random system interpreter. Reuse installed dependencies, including optional packages only when present.
 
 ## The CLI and bridge
 
@@ -77,7 +77,7 @@ Applies to **every new instrument, extension to an existing instrument, and CLI 
 - [ ] Include fixed, allowlisted identifiers for all meaningful new controls and operations in BUTTONS and OPS. Add explicit fixed-ID instrumentation for custom canvas actions, native operations or other interaction paths not captured by the shared hooks; do not rely solely on generic click counts. Distinguish deliberate actions from timer-driven updates, initialization and polling. Record failures and elapsed operation time where meaningful.
 - [ ] Ensure the normal session file records opens, closes, approximate focused/active time, meaningful interactions and operation outcomes. Standalone and launcher execution must both work; use the shared session lifecycle rather than separate loggers for each toy. Respect the opt-out flag and file-size bounds.
 - [ ] Never log filenames, paths, arbitrary titles, typed text, command arguments, document contents, audio/video, raw keys, mouse coordinates, request/response payloads, credentials, or raw exception messages. Only fixed IDs, coarse counts, timings and bounded outcome categories are permitted. Treat generated telemetry as public when pushed.
-- [ ] Keep session JSONL files directly under `telemetry/sessions/`, eligible for ordinary Git commits on the current branch. Include the user's generated session files in their normal commit/push workflow. Do not create a telemetry branch, upload service, automatic Git commits, manual copying requirement, or new dependencies. Never fabricate user sessions; use disposable synthetic fixtures for tests.
+- [ ] Keep session JSONL files directly under `telemetry/sessions/`, ignored by Git on the current branch. Do not include generated session files in commits. Do not create a telemetry branch, upload service, automatic Git commits, manual copying requirement, or new dependencies. Never fabricate user sessions; use disposable synthetic fixtures for tests.
 - [ ] Add or extend focused regression checks for new IDs/action paths, privacy allowlists and summary ingestion. Verify an actual session when the runtime is available: open, interact, close, inspect the file, and confirm the summary distinguishes deliberate usage from background activity. Test opt-out where relevant. Report what was actually run; unavailable runtime/hardware checks remain explicitly pending.
 - [ ] Before committing, update the catalogue and progress ledger with telemetry coverage, test results and remaining gaps. A missing ID, untracked meaningful interaction, or undocumented telemetry gap means the implementation is not complete. Do not mark telemetry as verified merely because the shared logger exists.
 
@@ -152,7 +152,7 @@ The purpose of the collection is to give the user interesting things to play wit
 | Cultivation | Develop existing instruments, extract compelling mechanics, improve initial experience, and combine capabilities in new ways. | Explicit user feedback, actual usage evidence, or a clearly stated exploratory hypothesis. |
 | Exploration | Continue the numbered catalogue roadmap and invent unusual standalone or cross-capability toys. | At least one useful, independent exploration task remains eligible in each planning cycle, even when other instruments dominate usage. |
 
-These are responsibilities, not mandatory branches or separate agents. Parallel contributors may work on independent components; check the latest main and reconcile shared changes without overwriting concurrent work. Keep the user's ordinary checkout and commit/push workflow intact. Do not require additional setup, separate telemetry branches, or new services.
+These are responsibilities, not mandatory branches or separate agents. Parallel contributors may work on independent components; check the latest main and reconcile shared changes without overwriting concurrent work. Keep the user's ordinary checkout workflow intact. Do not require additional setup, separate telemetry branches, or new services.
 
 ### Evidence and selection
 
@@ -198,3 +198,7 @@ The experience-led workstreams now have a committed job board at jobs/board.json
 ### Mandatory error telemetry
 
 Every new or modified instrument, CLI and worker error path must include structured error telemetry when observable: stable operation ID, exception category, repository source location where available, background flag and occurrence count. Use UsageTelemetry/ErrorDetails and Python error_details. Never publish raw exception messages, external paths, user input or locals. Surface asynchronous status failures as well as thrown exceptions. Preserve bounds, opt-out, and older schema compatibility; add privacy and failure-path checks. Committed error groups are evidence for worker-ant repair jobs; do not require manual error transcription.
+
+## Current policy: private local telemetry and paid conversation retention
+
+The user's latest instruction supersedes earlier tracked-telemetry rules. All generated usage JSONL and full paid inference archives are local-only under `telemetry/` and ignored by Git. Preserve existing data; do not delete or rewrite historical tracked sessions, force-add new records, or automatically upload them. Local workers read usage data directly; remote planning can use user-provided summaries, not assume new logs arrive in Git. Full paid conversations are retained without pruning, including exact messages/request options, provider replies (all fields returned, including reasoning if provided), tool commands/results and failures. Never include authorization headers or keys. Logs can contain source text and are not public telemetry.

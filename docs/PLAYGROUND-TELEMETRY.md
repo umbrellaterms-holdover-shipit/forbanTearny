@@ -1,6 +1,6 @@
 # Playground usage telemetry (schema 1)
 
-On by default at the user's request. One file per Java JVM (launcher and child instrument windows share a session), or per interactive Python shell. Files are created automatically in `telemetry/sessions/`, intentionally eligible for Git. Use normal IDEA commit and push on your existing branch. No copying files, switching branches, automatic Git operations, separate upload process or credentials. Close applications before committing for complete records. The repository is public: dates, usage patterns and Git author metadata can be public. For opt-out create an empty ignored `.telemetry-off` in the repository root or set `FORBANTEARNY_TELEMETRY=0` before launching.
+On by default at the user's request. One file per Java JVM (launcher and child instrument windows share a session), or per interactive Python shell. Files are created automatically in `telemetry/sessions/`, ignored by Git. Use normal IDEA commit and push on your existing branch. No copying files, switching branches, automatic Git operations, separate upload process or credentials. Close applications before committing for complete records. The repository is public: dates, usage patterns and Git author metadata can be public. For opt-out create an empty ignored `.telemetry-off` in the repository root or set `FORBANTEARNY_TELEMETRY=0` before launching.
 
 ## Recorded data
 
@@ -14,14 +14,18 @@ Read `telemetry/sessions/*.jsonl` from the branch the user pushed. `python -m fo
 
 ## Developer acceptance gate
 
-Before implementing or extending any Playground instrument or CLI capability, read the mandatory telemetry checklist in [PLAYGROUND-PLAN.md](PLAYGROUND-PLAN.md#mandatory-telemetry-acceptance-checklist). Update the stable ID and fixed action/operation allowlists, classify automated activity separately, cover custom interaction paths, and verify or explicitly document outstanding session/privacy checks. Shared UI registration alone is not sufficient evidence that a new feature is tracked. Keep generated session files in the normal Git workflow. Parallel contributors follow the same rules.
+Before implementing or extending any Playground instrument or CLI capability, read the mandatory telemetry checklist in [PLAYGROUND-PLAN.md](PLAYGROUND-PLAN.md#mandatory-telemetry-acceptance-checklist). Update the stable ID and fixed action/operation allowlists, classify automated activity separately, cover custom interaction paths, and verify or explicitly document outstanding session/privacy checks. Shared UI registration alone is not sufficient evidence that a new feature is tracked. Keep generated session files local and ignored by Git. Parallel contributors follow the same rules.
 
 ## Structured error records (schema 1 compatible extension)
 
 Session JSONL includes event "error" with instrument/window, operation, background flag, elapsed time, language, allowlisted exception category, up to eight repository-code source identifiers and line numbers, and count. No raw messages, external paths, user input, locals, payloads, credentials or audio. Java emits first occurrences promptly and groups repeats; CLI writes errors at command boundaries. Java revalidates remote diagnostics. Native reported failures may lack a stack. Microphone, mixer and corpus terminal failures are recorded when observed by polling, with duplicate persistent statuses suppressed. Older sessions remain readable. The summary adds error_groups separately from existing failure counts; do not add the two together. Abrupt termination, unobserved background failures and errors before initialization remain limitations.
 
-All new error handling must use these shared diagnostics rather than only displaying errors. Errors travel with ordinary telemetry commits on the current branch. No automatic Git operations. Test privacy, source locations, and grouping.
+All new error handling must use these shared diagnostics rather than only displaying errors. Errors stay with the local ignored telemetry sessions. No automatic Git operations. Test privacy, source locations, and grouping.
 
 ## Launcher history visualization
 
 Schema 1 session headers now optionally contain started_epoch_ms (UTC milliseconds of elapsed-time origin). Old sessions have day-only timestamps; the launcher estimates their start from file modification time minus recorded duration, clamped to recorded UTC day/current time. These estimates are not exact and can change on checkout. The native launcher reads local tracked and untracked JSONL asynchronously, does not send anything, and deduplicates session IDs. Visits and active interaction time drive glow; background operations and idle intervals cannot refresh recency. Half-life = 25% of elapsed history, min 15 minutes, max 30 days. Missing usage is labeled not observed, not evidence of disinterest. Respect local opt-out; neutral display when disabled. No new file or telemetry branch.
+
+## Current policy: private local telemetry and paid conversation retention
+
+The user's latest instruction supersedes earlier tracked-telemetry rules. All generated usage JSONL and full paid inference archives are local-only under `telemetry/` and ignored by Git. Preserve existing data; do not delete or rewrite historical tracked sessions, force-add new records, or automatically upload them. Local workers read usage data directly; remote planning can use user-provided summaries, not assume new logs arrive in Git. Full paid conversations are retained without pruning, including exact messages/request options, provider replies (all fields returned, including reasoning if provided), tool commands/results and failures. Never include authorization headers or keys. Logs can contain source text and are not public telemetry.

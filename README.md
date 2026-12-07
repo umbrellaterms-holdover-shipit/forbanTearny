@@ -28,3 +28,7 @@ For local updates and source submissions, see [workspace synchronization](docs/W
 ## Playground development
 
 All contributors and development agents must follow [AGENTS.md](AGENTS.md) and the [Playground build plan](docs/PLAYGROUND-PLAN.md), including its mandatory telemetry acceptance checklist. New or changed instruments must include usage telemetry as part of the same build. Session files belong in `telemetry/sessions/` and participate in the ordinary commit/push workflow on the current branch.
+
+## Current policy: private local telemetry and paid conversation retention
+
+The user's latest instruction supersedes earlier tracked-telemetry rules. All generated usage JSONL and full paid inference archives are local-only under `telemetry/` and ignored by Git. Preserve existing data; do not delete or rewrite historical tracked sessions, force-add new records, or automatically upload them. Local workers read usage data directly; remote planning can use user-provided summaries, not assume new logs arrive in Git. Full paid conversations are retained without pruning, including exact messages/request options, provider replies (all fields returned, including reasoning if provided), tool commands/results and failures. Never include authorization headers or keys. Logs can contain source text and are not public telemetry.

@@ -128,7 +128,20 @@ from . import signal_adapter as signal
 
 from . import corpus_adapter as corpus
 
+from . import ant_adapter as ants
+
+
 CAPABILITIES = {
+    "ant-colony": {"description": "Local repository worker ants with mechanical tools and budgeted inference",
+                   "factory": ants.create, "cleanup": ants.cleanup, "requires": "Git; optional javac and existing OpenRouter key", "operations": {
+                       "ant-info": operation(ants.info, (), "Read colony activity and job receipts"),
+                       "ant-start": operation(ants.start, ("limit?", "model?", "budget?", "apply?", "javac?"), "Explicitly arm a bounded local colony run", "paid-network/local-write"),
+                       "ant-limit": operation(ants.limit, ("value",), "Set maximum concurrent jobs (1–16)", "session"),
+                       "ant-pause": operation(ants.pause, (), "Pause new jobs and further model calls", "session"),
+                       "ant-resume": operation(ants.resume, (), "Resume", "session"),
+                       "ant-stop": operation(ants.stop, (), "Drain running jobs", "session"),
+                       "ant-refresh": operation(ants.refresh, (), "Reread local job board"),
+                   }},
     "corpus": {"description": "Shared persistent local text discovery and full-text search",
                "factory": corpus.create, "cleanup": corpus.cleanup, "requires": "stdlib SQLite FTS5",
                "operations": {

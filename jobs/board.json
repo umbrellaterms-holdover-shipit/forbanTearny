@@ -20,9 +20,9 @@
       "id": "audit-telemetry",
       "lane": "stabilization",
       "kind": "telemetry-audit",
-      "objective": "Summarize committed usage sessions without exposing content",
+      "objective": "Summarize local ignored usage sessions without exposing content",
       "acceptance": [
-        "Report session and incomplete/malformed counts, per-instrument usage; empty data is unknown"
+        "Report session, error group and incomplete/malformed counts; empty data is unknown"
       ],
       "depends_on": [],
       "scope": [
@@ -60,7 +60,8 @@
         "java/tests/UsageTelemetryTest.java",
         "tests/test_playground_telemetry.py",
         "docs/PLAYGROUND-TELEMETRY.md"
-      ]
+      ],
+      "apply": true
     },
     {
       "id": "feedback-discovery",
@@ -120,7 +121,7 @@
       "id": "review-error-groups",
       "lane": "stabilization",
       "kind": "research",
-      "objective": "Inspect committed structured error groups and propose bounded reproducible repairs",
+      "objective": "Inspect local structured error groups and propose bounded reproducible repairs",
       "acceptance": [
         "Cite observed source locations and counts; mark missing data unknown; require regression coverage and no raw private messages"
       ],
@@ -132,6 +133,27 @@
         "java/src",
         "src/forbantearny/playground",
         "docs"
+      ]
+    },
+    {
+      "id": "organize-colony-docs",
+      "lane": "stabilization",
+      "kind": "remodel",
+      "objective": "Create a dedicated worker job instruction reference under docs without model inference",
+      "acceptance": [
+        "Create the exact short reference from the explicit board action; existing docs remain intact"
+      ],
+      "depends_on": [],
+      "scope": [
+        "docs/WORKER-JOB-REFERENCE.md"
+      ],
+      "apply": true,
+      "actions": [
+        {
+          "op": "create",
+          "path": "docs/WORKER-JOB-REFERENCE.md",
+          "text": "# Worker job reference\n\nJob definitions live in `jobs/board.json`. See `docs/WORKER-ANTS.md` for the execution contract, deterministic actions, compiler checks, and local conversation retention. Keep job scopes narrow and acceptance criteria explicit.\n"
+        }
       ]
     }
   ]

@@ -602,11 +602,16 @@ Desktop.ini
 !/.idea/misc.xml
 !/.run/*.run.xml
 
-# Optional local telemetry opt-out; session JSONL files intentionally tracked.
+# Private usage sessions and full paid inference conversations.
 /.telemetry-off
-!/telemetry/
+/telemetry/*
+!/telemetry/README.md
 !/telemetry/sessions/
-!/telemetry/sessions/*.jsonl
+/telemetry/sessions/*
+!/telemetry/sessions/README.md
+!/telemetry/conversations/
+/telemetry/conversations/*
+!/telemetry/conversations/README.md
 
 # Worker ant local receipts and diagnostic data
 /.worker-ants/

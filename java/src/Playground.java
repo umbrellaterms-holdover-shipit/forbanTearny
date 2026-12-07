@@ -36,6 +36,7 @@ public final class Playground {
             grid.add(tile("composition","17 / COMPOSITION","Sample Composition","Blend two clips into one.",CompositionPlayground::show));
             grid.add(tile("corpus","18 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
             grid.add(tile("genefall","19 / GENETIC WORLD","Genefall","Explore an evolving terrestrial world.",GenefallPlayground::show));
+            grid.add(tile("ant-colony","20 / AGENTS","Ant Colony","Watch worker ants remodel the repository.",AntColonyPlayground::show));
             JScrollPane scroll=new JScrollPane(grid);
             scroll.setBorder(null);scroll.getVerticalScrollBar().setUnitIncrement(20);
             content.add(scroll,BorderLayout.CENTER);
