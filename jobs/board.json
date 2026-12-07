@@ -6530,6 +6530,2022 @@
         "profile": "backlog-sensor-history",
         "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
       }
+    },
+    {
+      "id": "instrument-waveform-peaks",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance waveform viewport: create public final class capabilities.InstrumentWavePeaks with public static double[][] peaks(double[] x,int columns): divide samples into columns by integer boundaries floor(i*n/columns), return [min,max] per nonempty column, empty columns [0,0], columns 1..4096, finite samples. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentWavePeaks.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentWavePeaks.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentWavePeaks.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentWavePeaks.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 15,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-waveform-peaks",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-waveform-normalize",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance clip gain: create public final class capabilities.InstrumentNormalize with public static double[] scale(double[] x,double peak): scale by peak/max absolute amplitude, silent stays silent, peak finite 0..1; preserve sign, finite input. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentNormalize.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentNormalize.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentNormalize.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentNormalize.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 22,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-waveform-normalize",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-waveform-rms",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance energy display: create public final class capabilities.InstrumentRmsTrace with public static double[] trace(double[] x,int window,int hop): RMS of complete windows at 0,hop,...; finite samples, positive window/hop, cap output at 1048576. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentRmsTrace.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentRmsTrace.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentRmsTrace.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentRmsTrace.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 29,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-waveform-rms",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-waveform-zero-cross",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance sample edit snapping: create public final class capabilities.InstrumentZeroCross with public static int nearest(double[] x,int index,int radius): nearest boundary i in [1,n-1] where x[i-1]<0 and x[i]>=0 or x[i-1]>0 and x[i]<=0, within radius of index, lower i wins ties, return -1 if none; finite input. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentZeroCross.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentZeroCross.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentZeroCross.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentZeroCross.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 36,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-waveform-zero-cross",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-waveform-scrub",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance variable-speed clip audition: create public final class capabilities.InstrumentScrub with public static double[] render(double[] x,double start,double step,int count): linear interpolated samples at start+i*step, outside [0,n-1] zero, supports negative step, count 0..1048576, finite input/positions. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentScrub.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentScrub.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentScrub.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentScrub.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 43,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-waveform-scrub",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-waveform-mix",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance multitrack preview: create public final class capabilities.InstrumentClipMix with public static double[] mix(double[][] clips,int[] offsets,double[] gains,int length): add each clip*gain at possibly negative offset, discard outside output; finite values, equal track counts, length 0..1048576. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentClipMix.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentClipMix.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentClipMix.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentClipMix.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 50,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-waveform-mix",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-waveform-gate",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance input monitoring: create public final class capabilities.InstrumentNoiseGate with public static double[] gate(double[] x,double threshold,int hold): output original samples when abs>=threshold, plus next hold samples after most recent above-threshold; otherwise zero. Threshold positive finite, hold nonnegative, no mutation. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentNoiseGate.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentNoiseGate.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentNoiseGate.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentNoiseGate.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 57,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-waveform-gate",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-spectrum-bands",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance spectrum controls: create public final class capabilities.InstrumentSpectrumBands with public static double[] bands(double[] magnitude,int[] boundaries): RMS per adjacent half-open bin interval, strictly increasing boundaries inside [0,n], at least two; finite nonnegative magnitudes. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentSpectrumBands.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentSpectrumBands.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentSpectrumBands.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentSpectrumBands.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 64,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-spectrum-bands",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-sound-tempo",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance rhythm editing: create public final class capabilities.InstrumentBeatIntervals with public static int[] intervals(int[] onsets): successive strictly positive differences, empty/singleton empty; nonnegative strictly increasing positions; no mutation. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentBeatIntervals.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentBeatIntervals.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentBeatIntervals.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentBeatIntervals.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 71,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-sound-tempo",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-sound-seam",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance loop seam audition: create public final class capabilities.InstrumentLoopSeam with public static double error(double[] x,int from,int to,int width): compare last width samples before to with first width after from using RMS difference; valid half-open range and 1<=width<=to-from; finite input. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentLoopSeam.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentLoopSeam.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentLoopSeam.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentLoopSeam.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 78,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-sound-seam",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-matrix",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium specimen comparison: create public final class capabilities.InstrumentGenomeMatrix with public static double[][] distances(byte[][] x): symmetric normalized zero-padded bit distance matrix, diagonal zero, cap 128 genomes and 16MiB aggregate. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeMatrix.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeMatrix.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeMatrix.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeMatrix.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 85,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-matrix",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-heatmap",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium byte mosaic: create public final class capabilities.InstrumentGenomeHeatmap with public static int[][] cells(byte[] x,int width,int height,int offset): rows of unsigned bytes in row-major order, absent cells -1, nonnegative offset, positive dims product<=1048576. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeHeatmap.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeHeatmap.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeHeatmap.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeHeatmap.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 92,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-heatmap",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-difference",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium parent/child diff viewer: create public final class capabilities.InstrumentGenomeDifference with public static int[] changed(byte[] a,byte[] b,int limit): ascending indices where bytes differ or one parent lacks byte; limit 0..65536, preserve both. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeDifference.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeDifference.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeDifference.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeDifference.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 99,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-difference",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-histogram",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium selection inspection: create public final class capabilities.InstrumentGenomeHistogram with public static long[] counts(byte[] x,int from,int to): 256 unsigned byte counts in half-open selection, validate bounds. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeHistogram.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeHistogram.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeHistogram.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeHistogram.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 106,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-histogram",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-bit-edit",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium direct manipulation: create public final class capabilities.InstrumentGenomeBitEdit with public static byte[] toggle(byte[] x,long[] positions): toggle each MSB-first bit position in order, duplicate toggles cancel, reject out-of-range before returning, preserve x. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeBitEdit.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeBitEdit.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeBitEdit.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeBitEdit.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 113,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-bit-edit",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-tile",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium repeated pattern visualization: create public final class capabilities.InstrumentGenomeTile with public static byte[] tile(byte[] x,int offset,int length): repeat from floorMod offset, length 0..1048576, empty only if zero length. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeTile.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeTile.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeTile.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeTile.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 120,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-tile",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-complement",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium reversible mutation tool: create public final class capabilities.InstrumentGenomeComplement with public static byte[] invert(byte[] x,int from,int to): bitwise complement half-open byte selection only, validate bounds, return copy. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeComplement.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeComplement.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeComplement.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeComplement.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 127,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-complement",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-transitions",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium adjacency visualization: create public final class capabilities.InstrumentGenomeTransitions with public static long[][] counts(byte[] x,int bins): consecutive unsigned-byte pair counts after quantization floor(unsigned*bins/256); bins 1..256. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeTransitions.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeTransitions.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeTransitions.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeTransitions.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 134,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-transitions",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-sample",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium bounded preview: create public final class capabilities.InstrumentGenomeSample with public static byte[] sample(byte[] x,int count): sample count<=n evenly using floor(i*(n-1)/(count-1)), endpoints included for count>=2; count 1 first byte; count 0 empty. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeSample.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeSample.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeSample.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeSample.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 141,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-sample",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-genome-crossover",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium two-parent editing: create public final class capabilities.InstrumentGenomeCrossover with public static byte[] cross(byte[] a,byte[] b,int split): prefix from a then suffix from b at same index, output max length, missing bytes zero, split 0..max length. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGenomeCrossover.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGenomeCrossover.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGenomeCrossover.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGenomeCrossover.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 148,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-genome-crossover",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-highlight",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus evidence highlight rendering: create public final class capabilities.InstrumentHighlightRuns with public static int[][] runs(int length,int[][] ranges): sorted disjoint [start,end,coverage] spans covering entire [0,length), including zero coverage, merge adjacent equal coverage, validate ranges, allow overlap. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentHighlightRuns.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentHighlightRuns.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentHighlightRuns.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentHighlightRuns.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 155,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-highlight",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-wrap",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus reader text layout: create public final class capabilities.InstrumentPassageWrap with public static int[] starts(String text,int width): start offsets of fixed-width code-point rows, no splitting surrogate pairs, newline starts next row and is not counted; empty text returns [0]; width positive. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentPassageWrap.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentPassageWrap.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentPassageWrap.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentPassageWrap.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 162,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-wrap",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-token-spans",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus reader selection: create public final class capabilities.InstrumentTokenSpans with public static int[][] spans(String text): maximal Unicode letter/digit runs including combining marks continuing a run, UTF-16 offsets, punctuation/whitespace separators; leading combining marks not token starts. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentTokenSpans.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentTokenSpans.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentTokenSpans.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentTokenSpans.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 169,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-token-spans",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-window",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus evidence clipping: create public final class capabilities.InstrumentPassageWindow with public static String excerpt(String text,int from,int to,int max): exact half-open UTF-16 substring, if exceeds max code points truncate at code-point boundary and append ellipsis, max positive counts source code points not ellipsis, validate bounds and surrogate boundaries. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentPassageWindow.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentPassageWindow.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentPassageWindow.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentPassageWindow.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 176,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-window",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-common",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus comparison sidebar: create public final class capabilities.InstrumentCommonTerms with public static List<String> common(List<String> a,List<String> b,int limit): shared distinct terms sorted by descending min frequency in both, then lexical; immutable, limit nonnegative. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentCommonTerms.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentCommonTerms.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentCommonTerms.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentCommonTerms.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 183,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-common",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-score",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus ranking visualization: create public final class capabilities.InstrumentScoreBars with public static double[] relative(double[] scores): min-max normalize to [0,1], constant finite scores return all zero, empty empty, preserve input. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentScoreBars.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentScoreBars.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentScoreBars.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentScoreBars.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 190,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-score",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-navigation",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus next/previous match: create public final class capabilities.InstrumentOccurrenceNav with public static int next(int[] sorted,int cursor,boolean forward): strictly after/before cursor, circular wrap, empty -1; input strictly increasing nonnegative offsets. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentOccurrenceNav.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentOccurrenceNav.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentOccurrenceNav.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentOccurrenceNav.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 197,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-navigation",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-dedup",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus search result diversity: create public final class capabilities.InstrumentPassageDedup with public static int[] first(List<String> sources,List<String> bodies,int limit): return earliest row for each exact pair of source and body, preserve order, limit nonnegative, equal lengths, no delimiter collision. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentPassageDedup.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentPassageDedup.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentPassageDedup.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentPassageDedup.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 204,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-dedup",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-nearby",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus clustered search highlights: create public final class capabilities.InstrumentNearbyHits with public static int[] cluster(int[] sorted,int gap): assign zero-based cluster IDs to sorted nonnegative positions, start new cluster if difference>gap, allow equal positions, gap nonnegative. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentNearbyHits.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentNearbyHits.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentNearbyHits.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentNearbyHits.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 211,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-nearby",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-passage-coverage",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Corpus evidence coverage meter: create public final class capabilities.InstrumentEvidenceCoverage with public static double fraction(int length,int[][] ranges): fraction of text covered by union of valid half-open ranges, length zero returns zero; use overflow-safe union, input unchanged. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentEvidenceCoverage.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentEvidenceCoverage.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentEvidenceCoverage.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentEvidenceCoverage.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 218,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-passage-coverage",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-graph-ring",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Document neighborhood radial layout: create public final class capabilities.InstrumentGraphRing with public static double[][] layout(int[] depths,double spacing): place nodes on depth rings radius depth*spacing, evenly spaced angles starting at 0 in input order within each ring; depth zero at origin; spacing finite positive. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGraphRing.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGraphRing.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGraphRing.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGraphRing.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 225,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-graph-ring",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-graph-edge-weights",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Document neighborhood repeated-link display: create public final class capabilities.InstrumentEdgeWeights with public static int[][] counts(int[][] edges): aggregate directed endpoint pairs into [from,to,count], sort lexicographically by endpoints; nonnegative nodes, preserve input. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentEdgeWeights.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentEdgeWeights.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentEdgeWeights.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentEdgeWeights.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 232,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-graph-edge-weights",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-graph-nearest",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Document neighborhood pointer hit testing: create public final class capabilities.InstrumentGraphHit with public static int nearest(double[][] xy,double x,double y,double radius): closest 2D point within inclusive radius, ties lower index, -1 none; finite coordinates/radius nonnegative. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGraphHit.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGraphHit.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGraphHit.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGraphHit.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 239,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-graph-nearest",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-graph-degree",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Document neighborhood inspection: create public final class capabilities.InstrumentGraphDegree with public static int[][] degrees(int n,int[][] edges): each row [in,out] counts unique directed edges, self-edge contributes one each, validate endpoints, cap n 65536. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGraphDegree.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGraphDegree.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGraphDegree.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGraphDegree.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 246,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-graph-degree",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-graph-path-cost",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Graph route inspection: create public final class capabilities.InstrumentPathCost with public static double cost(int[] path,int[][] edges,double[] weights): sum cheapest parallel directed edge for every adjacent path pair; absent pair returns positive infinity; empty/singleton zero; weights finite nonnegative. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentPathCost.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentPathCost.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentPathCost.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentPathCost.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 253,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-graph-path-cost",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-graph-projection",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Graph fit-to-view: create public final class capabilities.InstrumentGraphViewport with public static double[][] fit(double[][] xy,double width,double height,double padding): preserve aspect ratio, center bounding box in viewport, scale to fit within padding; singleton/identical at center; finite values, positive viewport and padding valid. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGraphViewport.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGraphViewport.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGraphViewport.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGraphViewport.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 260,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-graph-projection",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-graph-selection",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Graph induced selection display: create public final class capabilities.InstrumentGraphSelection with public static int[][] induced(int[] nodes,int[][] edges): retain edges with both endpoints selected, preserve original endpoints and edge order, deduplicate exact directed edges by first occurrence. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentGraphSelection.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentGraphSelection.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentGraphSelection.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentGraphSelection.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 267,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-graph-selection",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-body-sensor-scale",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Genefall observation normalization: create public final class capabilities.InstrumentSensorScale with public static double[] normalize(double[] x,double[] low,double[] high): map each to [-1,1] by affine scale and clamp, low<high, equal finite arrays, preserve input. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentSensorScale.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentSensorScale.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentSensorScale.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentSensorScale.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 274,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-body-sensor-scale",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-body-joint-range",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Genefall joint target controls: create public final class capabilities.InstrumentJointRange with public static double target(double signal,double lo,double hi): clamp finite signal [-1,1], map to closed angle range lo<=hi, finite parameters. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentJointRange.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentJointRange.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentJointRange.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentJointRange.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 281,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-body-joint-range",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-body-velocity",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Genefall sensor deltas: create public final class capabilities.InstrumentSensorVelocity with public static double[] velocity(double[] previous,double[] current,double dt): finite difference per component, equal dimensions, finite dt positive, preserve inputs. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentSensorVelocity.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentSensorVelocity.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentSensorVelocity.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentSensorVelocity.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 288,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-body-velocity",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-body-energy",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Genefall episode work accounting: create public final class capabilities.InstrumentMuscleWork with public static double work(double[] force,double[] distance): sum abs(force_i*distance_i), equal finite arrays, nonnegative forces, no mutation. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentMuscleWork.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentMuscleWork.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentMuscleWork.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentMuscleWork.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 295,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-body-energy",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-body-episode",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Genefall trial visualization: create public final class capabilities.InstrumentEpisodeSummary with public static double[] summary(double[] scores): [minimum,mean,maximum] for nonempty finite scores, empty returns [0,0,0], no mutation. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentEpisodeSummary.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentEpisodeSummary.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentEpisodeSummary.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentEpisodeSummary.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 302,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-body-episode",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-body-limb-map",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Genefall body sensor/channel mapping: create public final class capabilities.InstrumentLimbChannels with public static int[] resolve(List<String> available,List<String> requested): map requested exact names to unique available index or -1, reject duplicate available names, preserve requested order. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentLimbChannels.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentLimbChannels.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentLimbChannels.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentLimbChannels.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 309,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-body-limb-map",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-experiment-confusion",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Experiment Garden judgment comparison: create public final class capabilities.InstrumentConfusionCounts with public static long[][] counts(int[] expected,int[] predicted,int classes): matrix rows expected columns predicted; valid classes 1..256, equal lengths, validate labels. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentConfusionCounts.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentConfusionCounts.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentConfusionCounts.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentConfusionCounts.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 316,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-experiment-confusion",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-experiment-learning",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Experiment Garden progress graph: create public final class capabilities.InstrumentLearningTrace with public static double[] running(double[] values,int window): trailing mean at each sample, partial windows at beginning, finite values, positive window. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentLearningTrace.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentLearningTrace.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentLearningTrace.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentLearningTrace.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 323,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-experiment-learning",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-experiment-prior",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Experiment Garden simple belief display: create public final class capabilities.InstrumentEvidencePosterior with public static double mean(long success,long failure,double alpha,double beta): beta posterior mean (success+alpha)/(success+failure+alpha+beta), nonnegative counts, finite positive priors, overflow safe. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentEvidencePosterior.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentEvidencePosterior.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentEvidencePosterior.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentEvidencePosterior.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 330,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-experiment-prior",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-thought-distance",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Thought exploration novelty display: create public final class capabilities.InstrumentThoughtNovelty with public static double[] distances(double[][] candidates,double[][] archive): nearest Euclidean distance per candidate, empty archive return zero, finite equal-dimensional rows, no mutation. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentThoughtNovelty.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentThoughtNovelty.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentThoughtNovelty.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentThoughtNovelty.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 337,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-thought-distance",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
+    },
+    {
+      "id": "instrument-thought-trails",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Thought exploration revisit avoidance: create public final class capabilities.InstrumentThoughtTrail with public static int[] unseen(List<String> trail,List<String> candidates,int limit): indices of first occurrence of each candidate not previously in trail, stable order, limit nonnegative, exact strings. Use Java 17 standard library, no input mutation or downloads.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with real behavior. Validate documented input bounds, avoid gratuitous abstractions, implement only the assigned source. No fixture edits or paid API calls."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/InstrumentThoughtTrail.java",
+        "java/tests/SupervisorInstrumentReserve.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/InstrumentThoughtTrail.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/InstrumentThoughtTrail.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/InstrumentThoughtTrail.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorInstrumentReserve.java",
+          "start": 344,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "instrument-thought-trails",
+        "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
+      }
     }
   ]
 }
