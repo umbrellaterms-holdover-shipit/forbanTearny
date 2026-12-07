@@ -167,15 +167,15 @@ public final class GenefallNative {
             var starter=world.forests.get(World.key(x+7,z+14));if(starter!=null&&!starter.isEmpty()){Tree t=starter.get(starter.size()-1);t.age=18;t.nextFruit=19;}
             grow(world.pool.root().bytes(),null,true);
             glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
-            glfwSetCursorPosCallback(window,(w,mx,my)->{if(cursorFree){int[] ww={0},hh={0};glfwGetWindowSize(window,ww,hh);mouseX=(int)(mx*1280/Math.max(1,ww[0]));mouseY=(int)(my*800/Math.max(1,hh[0]));hud.drag();hudDirty=true;}if(mouseReady&&!cursorFree){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw=Genefall.mouseYaw(yaw,mx-lastX,sensitivity);pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*sensitivity));}lastX=mx;lastY=my;mouseReady=true;});
-            glfwSetMouseButtonCallback(window,(w,button,action,mods)->{if(button==GLFW_MOUSE_BUTTON_LEFT&&action==GLFW_RELEASE){hud.endDrag();return;}if(action!=GLFW_PRESS||(button!=GLFW_MOUSE_BUTTON_LEFT&&button!=GLFW_MOUSE_BUTTON_RIGHT))return;boolean right=button==GLFW_MOUSE_BUTTON_RIGHT;if(screen==3&&!right&&hud.beginDrag())return;if(screen!=0)hud.click(right,(mods&GLFW_MOD_SHIFT)!=0,(mods&GLFW_MOD_CONTROL)!=0);else if(!cursorFree&&!follow){if(bag.tool==1)shovel(right);else if(right)harvest(false);else{var supply=bag.supply();if(supply==null||supply.kind()!=GenefallInventory.SEED)say("Select a seed in the supply bar first.");else plant();}}});
-            glfwSetScrollCallback(window,(w,sx,sy)->{if(sy==0)return;if(screen==0&&!cursorFree){int delta=sy>0?1:-1;if(key(GLFW_KEY_LEFT_CONTROL)||key(GLFW_KEY_RIGHT_CONTROL)){bag.scrollTool(delta);report("tool",false,true,0);}else{bag.selectSupply(bag.selected+delta);applySupply();report("material",false,true,0);}hudDirty=true;}});
+            glfwSetCursorPosCallback(window,(w,mx,my)->{if(cursorFree){int[] ww={0},hh={0};glfwGetWindowSize(window,ww,hh);mouseX=(int)(mx*1280/Math.max(1,ww[0]));mouseY=(int)(my*800/Math.max(1,hh[0]));if(screen==7)hud.brain.drag();else hud.drag();hudDirty=true;}if(mouseReady&&!cursorFree){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw=Genefall.mouseYaw(yaw,mx-lastX,sensitivity);pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*sensitivity));}lastX=mx;lastY=my;mouseReady=true;});
+            glfwSetMouseButtonCallback(window,(w,button,action,mods)->{if(screen==7){if(action==GLFW_RELEASE)hud.brain.release();else if(action==GLFW_PRESS)hud.brain.press(button==GLFW_MOUSE_BUTTON_RIGHT,button==GLFW_MOUSE_BUTTON_MIDDLE);hudDirty=true;return;}if(button==GLFW_MOUSE_BUTTON_LEFT&&action==GLFW_RELEASE){hud.endDrag();return;}if(action!=GLFW_PRESS||(button!=GLFW_MOUSE_BUTTON_LEFT&&button!=GLFW_MOUSE_BUTTON_RIGHT))return;boolean right=button==GLFW_MOUSE_BUTTON_RIGHT;if(screen==3&&!right&&hud.beginDrag())return;if(screen!=0)hud.click(right,(mods&GLFW_MOD_SHIFT)!=0,(mods&GLFW_MOD_CONTROL)!=0);else if(!cursorFree&&!follow){if(bag.tool==1)shovel(right);else if(right)harvest(false);else{var supply=bag.supply();if(supply==null||supply.kind()!=GenefallInventory.SEED)say("Select a seed in the supply bar first.");else plant();}}});
+            glfwSetScrollCallback(window,(w,sx,sy)->{if(sy==0)return;if(screen==7){hud.brain.scroll(sy);hudDirty=true;return;}if(screen==0&&!cursorFree){int delta=sy>0?1:-1;if(key(GLFW_KEY_LEFT_CONTROL)||key(GLFW_KEY_RIGHT_CONTROL)){bag.scrollTool(delta);report("tool",false,true,0);}else{bag.selectSupply(bag.selected+delta);applySupply();report("material",false,true,0);}hudDirty=true;}});
             glfwSetWindowCloseCallback(window,w->{glfwSetWindowShouldClose(window,false);openScreen(4);});
-            glfwSetWindowFocusCallback(window,(w,focused)->{events.event("native-focus",true,focused,0);if(!focused){down.clear();mouseReady=false;hud.endDrag();}});
+            glfwSetWindowFocusCallback(window,(w,focused)->{events.event("native-focus",true,focused,0);if(!focused){down.clear();mouseReady=false;hud.endDrag();hud.brain.cancel();}});
             glfwSetKeyCallback(window,(w,key,scan,action,mods)->{
                 if(action==GLFW_RELEASE){down.remove(key);return;}if(action!=GLFW_PRESS)return;down.add(key);
-                if(key==GLFW_KEY_ESCAPE){openScreen(screen==0?1:screen==3||screen==6?2:screen==4||screen==5?1:0);return;}
-                if(key==GLFW_KEY_E){if(screen==0||screen==1)openScreen(2);else if(screen==2||screen==3||screen==6)openScreen(0);return;}
+                if(key==GLFW_KEY_ESCAPE){openScreen(screen==0?1:screen==7?3:screen==3||screen==6?2:screen==4||screen==5?1:0);return;}
+                if(key==GLFW_KEY_E){if(screen==0||screen==1)openScreen(2);else if(screen==2||screen==3||screen==6||screen==7)openScreen(0);return;}
                 if(key==GLFW_KEY_C&&!fly){if(screen==6)openScreen(2);else if(screen==0||screen==2)openScreen(6);return;}
                 if(screen!=0)return;
                 if(key>=GLFW_KEY_1&&key<GLFW_KEY_1+5){bag.selectTool(key-GLFW_KEY_1);report("tool",false,true,0);hudDirty=true;return;}
@@ -211,7 +211,7 @@ public final class GenefallNative {
             double last=glfwGetTime();
             while(!stop.getAsBoolean()&&!glfwWindowShouldClose(window)){
                 glfwPollEvents();double now=glfwGetTime(),elapsed=Math.max(0,now-last),dt=Math.min(.075,elapsed);last=now;frameMs=frameMs==0?elapsed*1000:frameMs*.94+elapsed*60;
-                stream();finishSpawn();if(screen==0){move(dt,now);train(dt);}else if(screen==3)train(dt);if(!paused&&screen==0){int fruit=world.tick(dt,active);if(fruit>0){report("fruit",true,true,0);dirtyPlants=true;}}
+                stream();finishSpawn();if(screen==0){move(dt,now);train(dt);}else if(screen==3||screen==7)train(dt);if(!paused&&screen==0){int fruit=world.tick(dt,active);if(fruit>0){report("fruit",true,true,0);dirtyPlants=true;}}
                 if(screen==0&&now>=nextBag){nextBag=now+.2;bag.sync(world);applySupply();}if(!message.isEmpty()&&now>=messageUntil){message="";hudDirty=true;}
                 if(!headless&&(dirtyPlants||now>=nextPlants)){updateLiving();dirtyPlants=false;nextPlants=now+.22;}
                 if(now>=nextTitle){nextTitle=now+.4;String s=String.format(Locale.ROOT,"Genefall | %d Keflexes | seed %d | %d fruit / %.2f seeds | %s | %s",world.pool.genes.size(),world.selected().id,world.fruitCount,world.fruitCount==0?0:world.seedCount/(double)world.fruitCount,fly?"FLY":follow?"FOLLOW":"WALK",trialInfo());glfwSetWindowTitle(window,s+" | shovel "+new int[]{1,8,32}[brushMode]+" | "+(selectedMaterial<0?"no material":"K"+selectedMaterial+" × "+world.amount(selectedMaterial)));status.accept(inspector());}
@@ -228,7 +228,7 @@ public final class GenefallNative {
                     if(!frustum.box(m.bounds,ox,0,oz))continue;glUniform3f(offset,ox,0,oz);m.draw();}
                 glUniform3f(offset,0,0,0);living.draw();if(displayCreature()!=null)creature.draw();
                 // In-world Maritime Age HUD: no external inventory window.
-                if((hudDirty&&now>=nextHud-.10)||now>=nextHud){hud.update();hudDirty=false;nextHud=now+(screen==3?.045:.15);}
+                if((hudDirty&&now>=nextHud-.10)||now>=nextHud){hud.update();hudDirty=false;nextHud=now+(screen==3||screen==7?.045:.15);}
                 hud.draw(w[0],h[0]);
                 glfwSwapBuffers(window);
             }
@@ -456,6 +456,8 @@ public final class GenefallNative {
         if(next==2){bag.sync(world);report("inventory",false,true,0);}
         if(screen==3&&next!=3)hud.endDrag();
         if(next==6){bag.sync(world);hud.resetCraft();report("seed-crafting",false,true,0);}
+        if(screen==7&&next!=7)hud.brain.cancel();
+        if(next==7){hud.brain.sync();report("brain-management",false,true,0);}
         if(next==3)report("management",false,true,0);
         if(next==1)report("menu",false,true,0);
         screen=next;headless=false;hudDirty=true;setCursor(next!=0);if(next==0)glfwFocusWindow(window);

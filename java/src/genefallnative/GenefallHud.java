@@ -138,8 +138,8 @@ final class GenefallHud implements AutoCloseable {
         }finally{g.dispose();}
     }
 
-    final GenefallNative game;final GenefallInventory bag;final Hud texture=new Hud();
-    GenefallHud(GenefallNative game){this.game=game;bag=game.bag;}
+    final GenefallNative game;final GenefallInventory bag;final Hud texture=new Hud();final GenefallBrainHud brain;
+    GenefallHud(GenefallNative game){this.game=game;bag=game.bag;brain=new GenefallBrainHud(game);}
     static int toolBarX(){return GRID_X+(GenefallInventory.SUPPLIES-GenefallInventory.TOOLS)*SLOT/2;}
     Color materialColor(int id){double t=game.world.pool.genes.get(id).trait(19);return new Color((int)(105+t*100),(int)(85+t*65),(int)(65+t*45));}
     void icon(Graphics2D g,GenefallInventory.Item item,int x,int y,int size){
@@ -204,6 +204,7 @@ final class GenefallHud implements AutoCloseable {
             case 2->inventory(g);
             case 3->creature(g);
             case 6->crafting(g);
+            case 7->brain.draw(g);
             case 4->{panel(g,380,245,520,260);center(g,"Leave this world?",640,295,28,WHITE);center(g,"All terrain edits, trees and inhabitants will be lost.",640,334,17,GOLD);
                 center(g,"A world save is not implemented yet.",640,361,15,MUTED);button(g,"Keep playing",410,410,220,50,true);button(g,"Discard world",650,410,220,50,true);}
             case 5->{panel(g,350,180,580,440);center(g,"Controls",640,230,30,WHITE);String[] rows={"WASD / mouse: move and look","Shift / Space: sprint and jump","E: inventory   Esc: pause   Tab: flight","1 Shovel   2 Pitchfork   Ctrl + wheel: tools","Wheel: supplies   M: brush   F: plant   H: collect","J: direct creature   V: follow creature","- / =: mouse sensitivity"};
@@ -219,11 +220,15 @@ final class GenefallHud implements AutoCloseable {
         panel(g,95,280,480,316);text(g,exists?"Physical anatomy":"Body preview",113,312,20,MINT);
         if(exists)body(g,t,115,325,440,222);else center(g,"Choose a Keflex and grow a creature.",335,435,17,MUTED);
         text(g,orbit?"Drag to inspect · automatic orbit":"Drag to inspect · fixed view",115,582,14,MUTED);button(g,orbit?"Hold":"Orbit",456,557,100,34,true);
-        panel(g,595,162,590,434);text(g,"Brain · live signals",614,195,20,MINT);
-        if(exists){network(g,t,615,215,550,292);String state=t==game.inhabitant?"Living in world":t.paused?"Training paused":t.training?"Learning":"Champion replay";
-            text(g,state+" · "+String.format(Locale.ROOT,"%+.2f m toward goal",t.progress),615,540,17,WHITE);
-            if(training)text(g,"Trials "+game.trial.search.trials+"   Improved "+game.trial.search.accepted+"   Best "+(Double.isFinite(game.trial.search.best)?String.format(Locale.ROOT,"%.3f",game.trial.search.best):"not evaluated"),615,569,15,MUTED);
-        }else center(g,"Sensory regions and muscles appear here.",890,390,18,MUTED);
+        panel(g,595,162,590,434);text(g,"Brain",614,195,25,MINT);
+        if(exists){String state=t==game.inhabitant?"Living in world":t.paused?"Training paused":t.training?"Learning":"Champion replay";
+            text(g,t.policy.regions.size()-1+" neural regions · "+t.policy.sensors+" sensory channels",615,246,19,WHITE);
+            text(g,t.policy.muscles+" muscle outputs · "+t.policy.weights.length+" weights",615,282,19,WHITE);
+            text(g,state+" · "+String.format(Locale.ROOT,"%+.2f m toward goal",t.progress),615,330,18,MUTED);
+            if(training)text(g,"Trials "+game.trial.search.trials+"   Improvements "+game.trial.search.accepted,615,368,18,MUTED);
+        }else text(g,"Grow a creature to develop its brain.",615,246,18,MUTED);
+        button(g,"Brain Management",615,420,550,65,training);
+        text(g,"Open the neural graph, inspect signals, and edit the brain.",615,525,16,MUTED);
         button(g,"Back to inventory",95,620,200,42,true);button(g,"Watch in world",310,620,220,42,exists);
         button(g,training&&game.trial.training&&!game.trial.paused?"Pause learning":"Train creature",545,620,200,42,training);
         button(g,game.inhabitant==null?"Release into world":"Recall inhabitant",760,620,205,42,training);
@@ -345,6 +350,7 @@ final class GenefallHud implements AutoCloseable {
             else if(in(95,162,46,44)){game.world.selected--;game.report("select",false,true,0);}
             else if(in(365,162,46,44)){game.world.selected++;game.report("select",false,true,0);}
             else if(in(95,215,316,44)){game.grow(game.world.selected().bytes(),null,false);}
+            else if(in(615,420,550,65)&&game.trial!=null)game.openScreen(7);
             else if(in(95,620,200,42)){game.report("inventory-back",false,true,0);game.openScreen(2);}
             else if(in(310,620,220,42)&&game.displayCreature()!=null){game.follow=true;game.report("follow",false,true,0);game.openScreen(0);}
             else if(in(545,620,200,42)&&game.trial!=null){if(game.trial.training&&!game.trial.paused){game.trial.paused=true;game.report("trial-pause",false,true,0);}else{game.trial.train();game.trialClock=0;game.report("train",false,true,0);}}
@@ -365,7 +371,7 @@ final class GenefallHud implements AutoCloseable {
             layers.add(new HudDamage06.Layer("crosshair",1,new Rectangle(630,390,20,20),g->{g.setColor(WHITE);g.drawLine(633,400,647,400);g.drawLine(640,393,640,407);}));
         }else{
             // Menu is refreshed at a bounded rate. Inventory/paused panels remain static unless dirty.
-            Object key=game.screen==3||game.screen==6?++serial:Arrays.asList(game.screen,game.mouseX,game.mouseY,bag.page,bag.cursor,new ArrayList<>(bag.slots),bag.selected,bag.tool);
+            Object key=game.screen==3||game.screen==6||game.screen==7?++serial:Arrays.asList(game.screen,game.mouseX,game.mouseY,bag.page,bag.cursor,new ArrayList<>(bag.slots),bag.selected,bag.tool);
             layers.add(new HudDamage06.Layer("menu",key,new Rectangle(0,0,HUD_W,HUD_H),this::menu));
         }
         if(!game.message.isEmpty()&&game.screen!=4)layers.add(new HudDamage06.Layer("message",game.message,new Rectangle(190,12,900,48),g->{panel(g,190,12,900,48);center(g,game.message.length()>105?game.message.substring(0,105):game.message,640,42,16,WHITE);}));
