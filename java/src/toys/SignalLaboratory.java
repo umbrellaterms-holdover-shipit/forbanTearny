@@ -1,6 +1,9 @@
 package toys;
 
-import shared.PythonToy;
+import shared.NativeToy;
+import shared.NativeMicrophonePanel;
+import capabilities.NativeSignal;
+import java.nio.file.Path;
 import shared.Theme;
 import javax.swing.*;
 import java.awt.*;
@@ -12,8 +15,9 @@ import java.util.Locale;
 final class SignalLaboratory {
     enum Mode { SPECTRUM, WAVELETS, CENTROID }
     private final Mode mode;
-    private final PythonToy toy;
-    private final JLabel readout=Theme.caption("Connect to explore a synthetic tone.");
+    private final NativeToy toy;
+    private final NativeSignal signal=new NativeSignal();
+    private final JLabel readout=Theme.caption("Synthetic tone");
     private final JComboBox<String> sample=new JComboBox<>(new String[]{"tone","chirp","pulse","silence"});
     private final JComboBox<String> channel=new JComboBox<>(new String[]{"mono","left","right"});
     private final JSpinner start=new JSpinner(new SpinnerNumberModel(0.,0.,30.,.05));
@@ -28,7 +32,7 @@ final class SignalLaboratory {
     private final Plot plot=new Plot();
     SignalLaboratory(Mode mode){
         this.mode=mode;
-        toy=new PythonToy(switch(mode){case SPECTRUM->"Spectrum & Pitch";case WAVELETS->"Wavelet Laboratory";case CENTROID->"Centroid Trail";},"signal");
+        toy=new NativeToy(switch(mode){case SPECTRUM->"Spectrum & Pitch";case WAVELETS->"Wavelet Laboratory";case CENTROID->"Centroid Trail";});
         frames=new JSpinner(new SpinnerNumberModel(mode==Mode.SPECTRUM?8192:mode==Mode.WAVELETS?4096:512,16,mode==Mode.SPECTRUM?32768:8192,16));
     }
     static void show(Mode mode){Theme.install();new SignalLaboratory(mode).build();}
@@ -43,9 +47,9 @@ final class SignalLaboratory {
     private void analyze(String change,Object... params){
         Object[] values=args();
         toy.use("Analyzing "+op()+"...",()->{
-            var p=toy.worker();
-            if(change!=null)p.call("toy",change,params);
-            return p.call("toy",op(),values);
+            if("sample".equals(change))signal.sample(String.valueOf(params[0]));
+            else if("load".equals(change))signal.load(Path.of((String)params[0]));
+            return signal.analyze(op(),values);
         },v->display((Map<?,?>)v));
     }
     private String fmt(Object x){return x instanceof Number n?String.format(Locale.ROOT,"%.2f",n.doubleValue()):"undefined";}
@@ -61,14 +65,15 @@ final class SignalLaboratory {
     }
     private void add(JPanel p,String name,JComponent field){p.add(new JLabel(name));p.add(field);}
     private void build(){
-        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
-        shared.MicrophonePanel mic=new shared.MicrophonePanel(toy);
-        mic.liveView(()->{
-            Object[] a=args();
-            Object[] q=new Object[a.length+1];q[0]="mic-analyze";q[1]=op();
-            System.arraycopy(a,1,q,2,a.length-1);return q;
-        },v->{if(v.get("view") instanceof Map<?,?> m)display(m);});
-        mic.button("Use mic clip",()->mic.capture("a",v->{start.setValue(0.0);analyze(null);}));
+        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));
+        NativeMicrophonePanel mic=new NativeMicrophonePanel(toy,clip->{
+            start.setValue(0.0);Object[] values=args();
+            toy.use("Freezing microphone clip…",()->{signal.capture(clip);return signal.analyze(op(),values);},this::display);
+        });
+        mic.liveView(clip->{
+            Object[] values=args();values[0]=0.0;
+            toy.use("Analyzing live microphone…",()->NativeSignal.analyze(new NativeSignal.Named(clip,"Live microphone"),op(),values),this::display);
+        });
         top.add(mic);
         JPanel source=Theme.row();source.add(sample);source.add(Theme.action("Use sample",()->analyze("sample",sample.getSelectedItem())));
         source.add(Theme.action("Open WAV…",()->{if(!toy.ready())return;JFileChooser c=new JFileChooser();if(c.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION)analyze("load",c.getSelectedFile().getAbsolutePath());}));
@@ -79,10 +84,10 @@ final class SignalLaboratory {
         controls.add(Theme.action("Analyze",()->analyze(null)));top.add(controls);
         JPanel card=Theme.card();card.add(readout,BorderLayout.NORTH);card.add(plot,BorderLayout.CENTER);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(card,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
-        toy.onConnected(()->analyze(null));
+
         Theme.frame(toy.frame,switch(mode){case SPECTRUM->"Spectrum / pitch";case WAVELETS->"Wavelet / time and frequency";case CENTROID->"Sidewinder / angular moment";},
             switch(mode){case SPECTRUM->"Hann FFT and normalized autocorrelation, not the same measurement.";case WAVELETS->"Explore a Morlet scalogram. Brightness is relative to this capture.";case CENTROID->"Wrap sound around a circle and follow its center of mass.";});
-        toy.frame.setSize(1100,780);toy.frame.setMinimumSize(new Dimension(870,490));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.setSize(1100,780);toy.frame.setMinimumSize(new Dimension(870,490));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);analyze(null);
     }
     private final class Plot extends JPanel{
         Map<?,?> data=Map.of();

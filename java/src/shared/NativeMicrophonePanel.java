@@ -21,6 +21,7 @@ public final class NativeMicrophonePanel extends JPanel{
     private final JButton listen,stop,scan;
     private final Timer timer;
     private Consumer<NativeAudio.Clip> view=c->{};
+    private final JPanel captureBar;
     public NativeMicrophonePanel(NativeToy toy,Consumer<NativeAudio.Clip> use){
         this.toy=toy;setOpaque(false);setLayout(new BoxLayout(this,BoxLayout.Y_AXIS));
         devices.addItem(new Device("default","System default"));
@@ -28,13 +29,17 @@ public final class NativeMicrophonePanel extends JPanel{
         JPanel row=Theme.row();row.add(new JLabel("MIC"));row.add(devices);row.add(rate);row.add(channels);
         scan=Theme.action("Devices",this::scan);listen=Theme.action("Listen",this::start);
         stop=Theme.action("Stop mic",mic::stop);row.add(scan);row.add(listen);row.add(stop);row.add(live);row.add(status);add(row);
-        JPanel capture=Theme.row();capture.add(new JLabel("Capture seconds"));capture.add(seconds);
-        capture.add(Theme.action("Use mic clip",()->{
-            try{NativeAudio.Clip clip=mic.snapshot(duration());live.setSelected(false);use.accept(clip);}
-            catch(Exception e){toy.status.setText("Mic: "+e.getMessage());}
-        }));add(capture);
+        captureBar=Theme.row();captureBar.add(new JLabel("Capture seconds"));captureBar.add(seconds);
+        if(use!=null)captureButton("Use mic clip",use);add(captureBar);
         timer=new Timer(450,e->refresh());timer.start();
         toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){timer.stop();mic.close();}});
+    }
+    public void captureButton(String label,Consumer<NativeAudio.Clip> use){
+        captureBar.add(Theme.action(label,()->{
+            if(!toy.ready())return;
+            try{NativeAudio.Clip clip=mic.snapshot(duration());live.setSelected(false);use.accept(clip);}
+            catch(Exception e){toy.status.setText("Mic: "+e.getMessage());}
+        }));
     }
     public void liveView(Consumer<NativeAudio.Clip> view){this.view=view;}
     private double duration(){return ((Number)seconds.getValue()).doubleValue();}

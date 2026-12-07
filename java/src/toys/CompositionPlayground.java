@@ -1,6 +1,9 @@
 package toys;
 
-import shared.PythonToy;
+import shared.NativeToy;
+import shared.NativeMicrophonePanel;
+import capabilities.NativeComposition;
+import java.nio.file.Path;
 import shared.Theme;
 import javax.swing.*;
 import java.awt.*;
@@ -8,31 +11,42 @@ import java.util.Map;
 import java.util.List;
 
 public final class CompositionPlayground {
-    private final PythonToy toy=new PythonToy("Sample Composition","composition");
+    private final NativeToy toy=new NativeToy("Sample Composition");
+    private final NativeComposition composition=new NativeComposition();
     private final JSpinner overlap=new JSpinner(new SpinnerNumberModel(150,0,5000,10));
     private final JComboBox<String> mode=new JComboBox<>(new String[]{"strict","mono"});
     private final Tracks tracks=new Tracks();
-    private final JLabel readout=Theme.caption("Connect to begin with two synthetic clips.");
+    private final JLabel readout=Theme.caption("Two synthetic clips ready");
     public static void main(String[] args){SwingUtilities.invokeLater(CompositionPlayground::show);}
     public static void show(){Theme.install();new CompositionPlayground().build();}
-    private void call(String op,Object... args){toy.use("Composition: "+op+"...",()->toy.worker().call("toy",op,args),r->{
+    private void call(String op,Object... args){toy.use("Composition: "+op+"...",()->{
+        switch(op){
+            case "load" -> composition.load((String)args[0],Path.of((String)args[1]));
+            case "sample" -> composition.sample();
+            case "join" -> composition.join(((Number)args[0]).doubleValue(),String.valueOf(args[1]));
+            case "info" -> {}
+            default -> throw new IllegalArgumentException("Unknown composition operation");
+        }
+        return composition.info();
+    },r->{
         Map<?,?> m=(Map<?,?>)r;tracks.data=m;tracks.repaint();readout.setText("Actual overlap: "+m.get("overlap_ms")+" ms");
     });}
     private void load(String role){if(!toy.ready())return;JFileChooser c=new JFileChooser();if(c.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION)call("load",role,c.getSelectedFile().getAbsolutePath());}
     private void build(){
-        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(toy.connectionBar());
-        shared.MicrophonePanel mic=new shared.MicrophonePanel(toy);
-        java.util.function.Consumer<Object> captured=v->{Map<?,?> m=(Map<?,?>)v;tracks.data=m;tracks.repaint();readout.setText("Microphone clip captured; crossfade when ready.");};
-        mic.button("Capture to A",()->mic.capture("a",captured));mic.button("Capture to B",()->mic.capture("b",captured));
+        JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));
+        NativeMicrophonePanel mic=new NativeMicrophonePanel(toy,null);
+        for(String role:List.of("a","b"))mic.captureButton("Capture to "+role.toUpperCase(java.util.Locale.ROOT),clip->{
+            toy.use("Freezing microphone…",()->{composition.capture(role,clip,"Microphone capture");return composition.info();},m->{tracks.data=m;tracks.repaint();readout.setText("Microphone clip captured; crossfade when ready.");});
+        });
         top.add(mic);
         JPanel row=Theme.row();row.add(Theme.action("Clip A…",()->load("a")));row.add(Theme.action("Clip B…",()->load("b")));row.add(Theme.action("Samples",()->call("sample")));row.add(new JLabel("Overlap ms"));row.add(overlap);row.add(mode);
         row.add(Theme.action("Crossfade",()->call("join",overlap.getValue(),mode.getSelectedItem())));top.add(row);
-        JPanel actions=Theme.row();actions.add(Theme.action("Audition result / 12%",()->toy.use("Playing result...",()->toy.worker().call("toy","audition"),v->toy.status.setText("Preview complete."))));
-        actions.add(Theme.action("Save new WAV…",()->{if(!toy.ready())return;JFileChooser c=new JFileChooser();c.setSelectedFile(new java.io.File("composition.wav"));if(c.showSaveDialog(toy.frame)==JFileChooser.APPROVE_OPTION){String path=c.getSelectedFile().getAbsolutePath();toy.use("Saving...",()->toy.worker().call("toy","save",path),v->toy.status.setText("Saved "+((Map<?,?>)v).get("saved")));}}));top.add(actions);
+        JPanel actions=Theme.row();actions.add(Theme.action("Audition result / 12%",()->toy.use("Playing result...",composition::audition,v->toy.status.setText("Preview complete."))));
+        actions.add(Theme.action("Save new WAV…",()->{if(!toy.ready())return;JFileChooser c=new JFileChooser();c.setSelectedFile(new java.io.File("composition.wav"));if(c.showSaveDialog(toy.frame)==JFileChooser.APPROVE_OPTION){String path=c.getSelectedFile().getAbsolutePath();toy.use("Saving...",()->composition.save(Path.of(path)),v->toy.status.setText("Saved "+v));}}));actions.add(Theme.action("Stop playback",composition::stop));top.add(actions);
         JPanel card=Theme.card();card.add(readout,BorderLayout.NORTH);card.add(tracks,BorderLayout.CENTER);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(card,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
-        toy.onConnected(()->call("info"));Theme.frame(toy.frame,"Composition / crossfade","Join two clips with the original equal-power crossfade. Strict keeps channel/rate; mono converts both to A's rate.");
-        toy.frame.setSize(1040,750);toy.frame.setMinimumSize(new Dimension(800,490));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
+        toy.frame.addWindowListener(new java.awt.event.WindowAdapter(){public void windowClosed(java.awt.event.WindowEvent e){composition.close();}});Theme.frame(toy.frame,"Composition / crossfade","Join two clips with the original equal-power crossfade. Strict keeps channel/rate; mono converts both to A's rate.");
+        toy.frame.setSize(1040,750);toy.frame.setMinimumSize(new Dimension(800,490));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);call("info");
     }
     private static final class Tracks extends JPanel{
         Map<?,?> data=Map.of();
