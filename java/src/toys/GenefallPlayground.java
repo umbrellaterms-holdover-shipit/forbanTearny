@@ -113,7 +113,7 @@ public final class GenefallPlayground{
         }
         materials.removeAll();for(var stack:view.materials()){int id=stack.gene();materials.add(Theme.action((id==view.material()?"Selected: ":"")+"Keflex "+id+" × "+stack.count(),()->send("material",id)));}
         if(view.materials().isEmpty())materials.add(Theme.caption("Dig to collect material."));materials.revalidate();materials.repaint();
-        seedsPanel.removeAll();for(int id:view.seeds())seedsPanel.add(Theme.action((id==view.selected()?"Selected: ":"")+"Seed "+id,()->send("seed",id)));
+        seedsPanel.removeAll();for(var stack:view.seeds()){int id=stack.gene();seedsPanel.add(Theme.action((id==view.selected()?"Selected: ":"")+"Seed "+id+" × "+stack.count(),()->send("seed",id)));}
         seedsPanel.revalidate();seedsPanel.repaint();
     }
     void launch(){

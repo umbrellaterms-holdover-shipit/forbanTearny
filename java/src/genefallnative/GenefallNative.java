@@ -138,7 +138,7 @@ public final class GenefallNative {
     double sensitivity=.0025;boolean cursorFree;double frameMs;
     final Set<Integer> down=new HashSet<>();
     public record UiCommand(String action,int value){}
-    public record InventoryView(List<Integer> seeds,int selected,List<Stock> materials,int material,int brush){}
+    public record InventoryView(List<Stock> seeds,int selected,List<Stock> materials,int material,int brush){}
     int selectedMaterial=-1,brushMode;
     final BlockingQueue<UiCommand> commands;
     final Consumer<InventoryView> inventory;
@@ -443,7 +443,7 @@ public final class GenefallNative {
         if(open){headless=false;publishInventory();}
         else{inventory.accept(null);glfwFocusWindow(window);}
     }
-    void publishInventory(){inventory.accept(new InventoryView(world.seeds.stream().map(g->g.id).toList(),world.selected().id,world.stacks(),selectedMaterial,brushMode));}
+    void publishInventory(){inventory.accept(new InventoryView(world.seedInventory(),world.selected().id,world.stacks(),selectedMaterial,brushMode));}
     void drainCommands(){
         for(int i=0;i<16;i++){
             UiCommand c=commands.poll();if(c==null)return;if(!inventoryOpen)continue;
@@ -499,12 +499,12 @@ public final class GenefallNative {
     void plant(){
         V dir=aim();double gx=x+dir.x()*8,gz=z+dir.z()*8;
         for(double t=1;t<48;t+=1){V q=new V(x,y,z).add(dir.mul(t));if(world.density(q.x(),q.y(),q.z())>=0){gx=q.x();gz=q.z();break;}}
-        boolean ok=world.plant(gx,gz,world.selected());dirtyPlants=true;report("plant",false,ok,0);
-        status.accept(ok?"Seed planted. Watch it develop.":"Plant on dry, unoccupied ground.");
+        boolean ok=world.plantSelected(gx,gz);dirtyPlants=true;report("plant",false,ok,0);
+        status.accept(ok?"Seed planted. Watch it develop.":world.seedAmount(world.selected().id)==0?"Collect fruit for more planting seeds.":"Plant on dry, unoccupied ground.");
     }
     void harvest(boolean scatter){
         int n=world.harvest(x,z,scatter,active);dirtyPlants=true;report(scatter?"scatter":"harvest",false,n>0,0);
-        status.accept(n==0?"No available new seeds nearby. Approach fallen fruit.":(scatter?"Planted ":"Collected ")+n+" seeds.");
+        status.accept(n==0?"No available new seeds nearby. Approach fallen fruit.":(scatter?"Dispersed / recovered ":"Collected ")+n+" seeds.");
     }
     static float[] pack(List<Face> faces,double ox,double oz){
         float[] out=new float[faces.size()*54];int i=0;
@@ -533,9 +533,11 @@ public final class GenefallNative {
     void updateLiving(){
         ArrayList<Face> faces=new ArrayList<>();
         for(Key k:active){var trees=world.forests.get(k);if(trees!=null)for(Tree t:trees){
-            if(Math.hypot(t.x-x,t.z-z)>150)continue;double g=t.growth();V root=new V(t.x,t.y,t.z);
-            for(Branch b:t.branches){if(g<b.level()*.15)continue;V a=root.add(b.a().mul(g)),end=root.add(b.b().mul(g));prism(faces,a,end,b.radius()*g,0x79634c);if(b.leaf())gem(faces,end,1.05+g*1.25,t.color);}}
-            var fruits=world.fruits.get(k);if(fruits!=null)for(Fruit f:fruits)gem(faces,new V(f.x,f.y,f.z),.62,0xf3b84f);
+            if(Math.hypot(t.x-x,t.z-z)>150&&(inhabitant==null||Math.hypot(t.x-inhabitant.center().x(),t.z-inhabitant.center().z())>100))continue;V root=new V(t.x,t.y,t.z);
+            for(Branch b:t.branches){double g=t.growth(b);if(g<=0)continue;V a=root.add(b.a()),end=root.add(t.end(b));prism(faces,a,end,b.radius()*Math.sqrt(g),t.bark);if(b.leaf()){
+                double s=t.leafSize*g;if(t.form==1)prism(faces,end,end.add(new V(0,-2*s,0)),s*.55,t.color);else if(t.form==3){gem(faces,end.add(new V(s*.7,0,0)),s,t.color);gem(faces,end.add(new V(-s*.7,0,0)),s,t.color);}else gem(faces,end,s,t.color);
+            }}}
+            var fruits=world.fruits.get(k);if(fruits!=null)for(Fruit f:fruits)gem(faces,new V(f.x,f.y,f.z),.62,f.color);
         }living.upload(pack(faces,0,0),GL_DYNAMIC_DRAW);
     }
 }

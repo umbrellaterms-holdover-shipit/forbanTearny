@@ -97,13 +97,14 @@ public final class Genefall {
         public final Map<Key,ArrayList<Tree>> forests=new HashMap<>();
         public final Map<Key,ArrayList<Fruit>> fruits=new HashMap<>();
         public final ArrayList<Gene> seeds=new ArrayList<>();
+        private final Map<Integer,Integer> seedStock=new HashMap<>();
         public int selected;public long serial,fruitCount,seedCount;
         public double time;
         private boolean frozen;
         private final Map<Cell,Edit> edits=new HashMap<>();
         private final Map<Key,Long> revisions=new HashMap<>();
         private final Map<Integer,Integer> stock=new TreeMap<>();
-        public World(byte[] data){pool=new Pool(data);seeds.add(pool.root());}
+        public World(byte[] data){pool=new Pool(data);seeds.add(pool.root());seedStock.put(0,8);}
         public static Key key(double x,double z){return new Key((long)Math.floor(x/CHUNK),(long)Math.floor(z/CHUNK));}
         public int provinceCount(){return provinces.size();}
         Province province(long x,long z){
@@ -273,6 +274,17 @@ public final class Genefall {
             trees.add(new Tree(g,x,surface(x,z),z,++serial));return true;
         }
         public Gene selected(){return seeds.get(Math.floorMod(selected,seeds.size()));}
+        public int seedAmount(int id){return seedStock.getOrDefault(id,0);}
+        public List<Stock> seedInventory(){return seeds.stream().map(g->new Stock(g.id,seedAmount(g.id))).toList();}
+        boolean collect(Gene g){
+            if(!seeds.contains(g))seeds.add(g);
+            int n=seedAmount(g.id);if(n==Integer.MAX_VALUE)return false;
+            seedStock.put(g.id,n+1);selected=seeds.indexOf(g);return true;
+        }
+        public boolean plantSelected(double x,double z){
+            Gene g=selected();int n=seedAmount(g.id);if(n==0||!plant(x,z,g))return false;
+            if(n==1)seedStock.remove(g.id);else seedStock.put(g.id,n-1);return true;
+        }
         public int tick(double dt,Collection<Key> keys){
             time+=dt;int births=0;
             for(Key k:keys){
@@ -289,8 +301,8 @@ public final class Genefall {
                         ArrayList<Gene> offspring=new ArrayList<>();
                         for(int i=0;i<count;i++){long a=id*31+i;Gene child=pool.breed(t.gene,pool.choose(a),soil(t.x,t.z),a);if(child!=null)offspring.add(child);}
                         if(offspring.isEmpty())continue;
-                        Branch b=t.branches.get((int)(r.next(16)%t.branches.size()));V at=b.b.mul(t.growth()).add(new V(t.x,t.y,t.z));
-                        double ground=surface(at.x,at.z);list.add(new Fruit(at.x,Math.max(at.y,ground+.6),at.z,ground+.6,t.color,List.copyOf(offspring)));
+                        Branch b=t.branches.get((int)(r.next(16)%t.branches.size()));V at=t.end(b).add(new V(t.x,t.y,t.z));
+                        double ground=surface(at.x,at.z);list.add(new Fruit(at.x,Math.max(at.y,ground+.6),at.z,ground+.6,t.fruitColor,List.copyOf(offspring)));
                         fruitCount++;seedCount+=offspring.size();births++;
                     }
                 }
@@ -302,8 +314,8 @@ public final class Genefall {
             for(Key k:active){var list=fruits.get(k);if(list==null)continue;for(Fruit f:list){double d=Math.hypot(f.x-x,f.z-z);if(d<distance&&f.y<=f.floor+.1){best=f;owner=list;distance=d;}}}
             if(best==null)return 0;
             int count=0;
-            if(scatter){for(int i=0;i<best.seeds.size();i++){Gene g=best.seeds.get(i);double a=i*2.399963+g.trait(13)*6.28,r=3+i*1.4;if(plant(best.x+Math.cos(a)*r,best.z+Math.sin(a)*r,g))count++;}}
-            else {for(Gene g:best.seeds)if(!seeds.contains(g)&&seeds.size()<512){seeds.add(g);count++;}selected=seeds.size()-1;}
+            if(scatter){for(int i=0;i<best.seeds.size();i++){Gene g=best.seeds.get(i);double a=i*2.399963+g.trait(13)*6.28,r=3+i*1.4;if(plant(best.x+Math.cos(a)*r,best.z+Math.sin(a)*r,g))count++;else if(collect(g))count++;}}
+            else {for(Gene g:best.seeds)if(collect(g))count++;}
             owner.remove(best);return count;
         }
         // Surface Nets adaptation of MaritimeAge.Mesh: halo dual cells, exact edge ownership.
@@ -356,24 +368,45 @@ public final class Genefall {
     }
     public record Branch(V a,V b,double radius,int level,boolean leaf){}
     public static final class Tree{
-        public final Gene gene;public final double x,y,z;public final List<Branch> branches;public final int color;
+        public final Gene gene;public final double x,y,z;public final List<Branch> branches;
+        public final int color,bark,fruitColor,form,levels;
+        public final double leafSize,maturity;
         public double age,nextFruit;
         Tree(Gene g,double x,double y,double z,long key){
-            gene=g;this.x=x;this.y=y;this.z=z;var r=g.read(key);
-            int depth=2+(int)r.next(2),split=2+(int)r.next(1);
-            double len=4+r.next(6)/63.0*7,ratio=.51+r.next(5)/31.0*.28,spread=.15+r.next(6)/63.0*1.3,curl=(r.next(6)/63.0-.5)*2.4;
-            ArrayList<Branch> b=new ArrayList<>();grow(b,r,new V(0,0,0),new V(0,1,0),len,depth,split,ratio,spread,curl,0,.46+r.next(4)*.03);
-            branches=List.copyOf(b);color=java.awt.Color.HSBtoRGB((float)(.12+r.next(8)/255.0*.55),.52f,.80f)&0xffffff;
-            nextFruit=17+r.next(4);
+            gene=g;this.x=x;this.y=y;this.z=z;var r=g.read(11);var orientation=g.read(key);
+            form=(int)r.next(3)%6;int depth=2+(int)r.next(2),split=2+(int)r.next(1);levels=depth;
+            double len=3.5+r.next(6)/63.0*8,ratio=.50+r.next(5)/31.0*.29,spread=.18+r.next(6)/63.0*1.4,curl=(r.next(6)/63.0-.5)*3.4;
+            double heading=orientation.next(16)/65536.0*6.2831853;
+            V initial=new V(Math.cos(heading)*.22,1,Math.sin(heading)*.22).unit();
+            double radius=.35+r.next(4)*.045;
+            ArrayList<Branch> b=new ArrayList<>();grow(b,r,new V(0,0,0),initial,len,depth,split,ratio,spread,curl,0,radius,form,heading);
+            branches=List.copyOf(b);
+            color=java.awt.Color.HSBtoRGB((float)(r.next(8)/255.0),.43f+(float)(r.next(4)/15.0*.35),.70f+(float)(r.next(4)/15.0*.24))&0xffffff;
+            double shade=r.next(8)/255.0;bark=((int)(80+80*shade)<<16)|((int)(55+65*shade)<<8)|(int)(40+65*shade);
+            fruitColor=java.awt.Color.HSBtoRGB((float)(r.next(8)/255.0),.82f,.98f)&0xffffff;
+            leafSize=.65+r.next(6)/63.0*2.0;maturity=12+r.next(4)*.4;
+            nextFruit=maturity+1+r.next(3);
         }
-        public double growth(){return Math.min(1,.08+age/15);}
-        static void grow(ArrayList<Branch> b,FileCreature.Bits r,V start,V dir,double len,int depth,int split,double ratio,double spread,double curl,int level,double radius){
-            if(b.size()>=75)return;V end=start.add(dir.mul(len));b.add(new Branch(start,end,radius,level,depth==0));if(depth==0)return;
-            double phase=r.next(8)/255.0*6.28;
-            for(int i=0;i<split;i++){
-                double a=phase+i*6.2831853/split+curl*level;
-                V next=dir.mul(.7).add(new V(Math.cos(a)*spread,.12+r.next(4)/25.0,Math.sin(a)*spread)).unit();
-                grow(b,r,end,next,len*ratio,depth-1,split,ratio,spread,curl,level+1,radius*.62);
+        public double growth(){return clamp(age/maturity,0,1);}
+        public double growth(Branch b){return clamp(growth()*(levels+1)-b.level,0,1);}
+        public V end(Branch b){return b.a.add(b.b.sub(b.a).mul(growth(b)));}
+        static void grow(ArrayList<Branch> b,FileCreature.Bits r,V start,V dir,double len,int depth,int split,double ratio,double spread,double curl,int level,double radius,int form,double heading){
+            if(b.size()>=100)return;V end=start.add(dir.mul(len));b.add(new Branch(start,end,radius,level,depth==0));if(depth==0)return;
+            double phase=r.next(8)/255.0*6.28+heading;
+            int children=form==4?Math.min(4,split+1):split;
+            for(int i=0;i<children;i++){
+                double a=phase+i*6.2831853/children+curl*level;
+                double up=.12+r.next(4)/25.0,wide=spread,carry=.7,shrink=ratio;
+                switch(form){
+                    case 0->{up+=.65;wide*=.55;shrink=Math.min(.83,ratio+.09);}
+                    case 1->{up=level==0?.28:-.7;wide*=1.35;carry=.40;}
+                    case 2->{a=heading+level*1.9+i*6.2831853/children;up=.30;wide*=1.3;carry=.35;}
+                    case 3->{up=level==0?.20:.02;wide*=1.8;carry=.22;}
+                    case 4->{up=.45;wide*=1.15;shrink*=.86;}
+                    default->{up+=i==0?.85:-.28;wide*=i==0?.35:1.6;}
+                }
+                V next=dir.mul(carry).add(new V(Math.cos(a)*wide,up,Math.sin(a)*wide)).unit();
+                grow(b,r,end,next,len*shrink*(.82+r.next(4)/50.0),depth-1,split,ratio,spread,curl,level+1,radius*.66,form,heading);
             }
         }
     }
