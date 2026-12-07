@@ -33,8 +33,8 @@ public final class NativeWordGarden {
         if (order < 1 || order > 5) throw new IllegalArgumentException("order must be 1-5");
         if (boost < 1) throw new IllegalArgumentException("boost must be positive");
 
-        Map<String, Map<String, Integer>> positive = new HashMap<>();
-        Map<String, Map<String, Integer>> negative = new HashMap<>();
+        Map<String, Map<String, Long>> positive = new HashMap<>();
+        Map<String, Map<String, Long>> negative = new HashMap<>();
 
         for (String word : seeds) {
             if (!LOWERCASE_WORD.matcher(word).matches()) {
@@ -42,7 +42,7 @@ public final class NativeWordGarden {
             }
             for (var entry : transitions(word, order)) {
                 positive.computeIfAbsent(entry.getKey(), k -> new HashMap<>())
-                        .merge(entry.getValue(), 1, Integer::sum);
+                        .merge(entry.getValue(), 1L, Long::sum);
             }
         }
 
@@ -52,11 +52,11 @@ public final class NativeWordGarden {
             if (!LOWERCASE_WORD.matcher(word).matches()) {
                 throw new IllegalArgumentException("feedback words must be lowercase ASCII");
             }
-            Map<String, Map<String, Integer>> target = accepted ? positive : negative;
-            int increment = accepted ? boost : 1;
+            Map<String, Map<String, Long>> target = accepted ? positive : negative;
+            long increment = accepted ? (long) boost : 1L;
             for (var entry : transitions(word, order)) {
                 target.computeIfAbsent(entry.getKey(), k -> new HashMap<>())
-                        .merge(entry.getValue(), increment, Integer::sum);
+                        .merge(entry.getValue(), increment, Long::sum);
             }
         }
 
@@ -68,18 +68,19 @@ public final class NativeWordGarden {
         for (var ctxEntry : positive.entrySet()) {
             String context = ctxEntry.getKey();
             Map<String, Double> probs = new HashMap<>();
-            Map<String, Integer> posCounts = ctxEntry.getValue();
-            Map<String, Integer> negCounts = negative.getOrDefault(context, Map.of());
+            Map<String, Long> posCounts = ctxEntry.getValue();
+            Map<String, Long> negCounts = negative.getOrDefault(context, Map.of());
             for (var charEntry : posCounts.entrySet()) {
                 String ch = charEntry.getKey();
-                double p = charEntry.getValue() / (1.0 + negCounts.getOrDefault(ch, 0));
+                long pv = charEntry.getValue();
+                long nv = negCounts.getOrDefault(ch, 0L);
+                double p = pv / (1.0 + nv);
                 probs.put(ch, p);
             }
-            model.put(context, probs);
+            model.put(context, Collections.unmodifiableMap(probs));
         }
         return Collections.unmodifiableMap(model);
     }
-
     private static List<Map.Entry<String, String>> transitions(String word, int order) {
         List<Map.Entry<String, String>> result = new ArrayList<>();
         String padded = "^".repeat(order) + word + "$";

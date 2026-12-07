@@ -48,6 +48,13 @@ public final class NativeGenetics {
         for(long j=total-count;j<total;j++){long t=rng.nextLong(j+1);if(!positions.add(t))positions.add(j);}
         for(long bit:positions){child[(int)(bit/8)]^=(byte)(1<<(bit%8));if(!changed.add(bit))changed.remove(bit);}
     }
+    public void resetMutations() {
+        if (child == null) throw new IllegalStateException("Breed an offspring first");
+        for (long bit : changed) {
+            child[(int)(bit / 8)] ^= (byte)(1 << (bit % 8));
+        }
+        changed.clear();
+    }
     public String save(Path path)throws IOException{
         if(child==null)throw new IllegalStateException("Breed an offspring first");
         if(!path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".bin"))throw new IOException("Choose a new .bin file");

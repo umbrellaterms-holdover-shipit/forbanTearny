@@ -63,8 +63,12 @@ public final class SparseEvidence {
     }
 
     public static double knownPartitionUtility(int valid, int invalid, int uncertain, int unknown) {
-        int known = valid + invalid;
-        int total = known + uncertain + unknown;
+        if (valid < 0) throw new IllegalArgumentException("valid must be non-negative");
+        if (invalid < 0) throw new IllegalArgumentException("invalid must be non-negative");
+        if (uncertain < 0) throw new IllegalArgumentException("uncertain must be non-negative");
+        if (unknown < 0) throw new IllegalArgumentException("unknown must be non-negative");
+        long known = (long) valid + invalid;
+        long total = known + uncertain + unknown;
         if (known == 0 || total == 0) {
             return 0.0;
         }
@@ -72,8 +76,12 @@ public final class SparseEvidence {
     }
 
     public static double sparseExplorationValue(int valid, int invalid, int uncertain, int unknown) {
-        int known = valid + invalid;
-        int total = known + uncertain + unknown;
+        if (valid < 0) throw new IllegalArgumentException("valid must be non-negative");
+        if (invalid < 0) throw new IllegalArgumentException("invalid must be non-negative");
+        if (uncertain < 0) throw new IllegalArgumentException("uncertain must be non-negative");
+        if (unknown < 0) throw new IllegalArgumentException("unknown must be non-negative");
+        long known = (long) valid + invalid;
+        long total = known + uncertain + unknown;
         if (total == 0) {
             return 0.0;
         }

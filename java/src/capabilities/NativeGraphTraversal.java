@@ -34,46 +34,47 @@ public class NativeGraphTraversal {
          * @param edges    list of edges
          * @param directed true if graph is directed, false for undirected
          */
-        public Graph(List<String> nodes, List<Edge> edges, boolean directed) {
-            // Validate and deduplicate nodes, preserving order
-            LinkedHashSet<String> nodeSet = new LinkedHashSet<>(nodes);
-            if (nodeSet.size() != nodes.size()) {
-                throw new IllegalArgumentException("Duplicate nodes in list");
-            }
-            this.nodes = new ArrayList<>(nodeSet);
-            this.directed = directed;
-            this.adj = new LinkedHashMap<>();
-            for (String node : this.nodes) {
-                adj.put(node, new ArrayList<>());
-            }
-
-            // Validate edges and detect duplicates
-            Set<String> edgeKeys = new HashSet<>();
-            for (Edge e : edges) {
-                if (!adj.containsKey(e.from) || !adj.containsKey(e.to)) {
-                    throw new IllegalArgumentException("Edge node not in graph: " + e);
-                }
-                String key;
-                if (directed) {
-                    key = e.from + "->" + e.to;
-                } else {
-                    // Normalise order so (a,b) and (b,a) are the same undirected edge
-                    key = e.from.compareTo(e.to) < 0
-                        ? e.from + "<->" + e.to
-                        : e.to + "<->" + e.from;
-                }
-                if (edgeKeys.contains(key)) {
-                    throw new IllegalArgumentException("Duplicate edge: " + key);
-                }
-                edgeKeys.add(key);
-
-                adj.get(e.from).add(e.to);
-                if (!directed) {
-                    adj.get(e.to).add(e.from);
-                }
-            }
+    public Graph(List<String> nodes, List<Edge> edges, boolean directed) {
+        // Validate and deduplicate nodes, preserving order
+        LinkedHashSet<String> nodeSet = new LinkedHashSet<>(nodes);
+        if (nodeSet.size() != nodes.size()) {
+            throw new IllegalArgumentException("Duplicate nodes in list");
+        }
+        this.nodes = new ArrayList<>(nodeSet);
+        this.directed = directed;
+        this.adj = new LinkedHashMap<>();
+        for (String node : this.nodes) {
+            adj.put(node, new ArrayList<>());
         }
 
+        // Validate edges and detect duplicates using pair keys to avoid delimiter collisions
+        Set<List<String>> edgeKeys = new HashSet<>();
+        for (Edge e : edges) {
+            if (!adj.containsKey(e.from) || !adj.containsKey(e.to)) {
+                throw new IllegalArgumentException("Edge node not in graph: " + e);
+            }
+            List<String> key;
+            if (directed) {
+                key = Arrays.asList(e.from, e.to);
+            } else {
+                // Normalise order so (a,b) and (b,a) are the same undirected edge
+                if (e.from.compareTo(e.to) <= 0) {
+                    key = Arrays.asList(e.from, e.to);
+                } else {
+                    key = Arrays.asList(e.to, e.from);
+                }
+            }
+            if (edgeKeys.contains(key)) {
+                throw new IllegalArgumentException("Duplicate edge: " + e);
+            }
+            edgeKeys.add(key);
+
+            adj.get(e.from).add(e.to);
+            if (!directed && !e.from.equals(e.to)) {
+                adj.get(e.to).add(e.from);
+            }
+        }
+    }
         public List<String> getNodes() {
             return Collections.unmodifiableList(nodes);
         }

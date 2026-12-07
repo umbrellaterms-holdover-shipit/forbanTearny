@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  */
 public final class NativeLanguage {
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}\\p{M}]+");
-    private static final Pattern SPACE = Pattern.compile("\\s+");
+    private static final Pattern SPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern PUNCT = Pattern.compile("\\p{P}+");
     private static final int MAX_LENGTH = 1_000_000;
 

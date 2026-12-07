@@ -7,6 +7,8 @@ public final class NativeEmbeddings {
         if(text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>8192)throw new IllegalArgumentException("Input exceeds 8192 bytes");
         List<String> words=text.lines().map(String::strip).filter(s->!s.isEmpty()).toList();
         int n=words.size();if(n<1||n>32)throw new IllegalArgumentException("Enter 1–32 words or phrases");
+        if(!metric.equals("euclidean") && !metric.equals("cosine"))
+            throw new IllegalArgumentException("Unsupported metric: " + metric);
         double[][] raw=new double[n][], geometry=new double[n][];
         for(int i=0;i<n;i++){
             raw[i]=NativeKeflex.vector(keflex.original(),words.get(i),count,offset);
@@ -22,6 +24,8 @@ public final class NativeEmbeddings {
             double sum=0;for(int k=0;k<count;k++){double d=geometry[i][k]-geometry[j][k];sum+=d*d;}
             distances[i][j]=Math.sqrt(sum);g[i][j]=sum;mean[i]+=sum/n;totalMean+=sum/(n*(double)n);
         }
+        // Compute neighbor ordering from original-space distances (ascending, tie by index)
+        List<List<Integer>> neighbors = neighborsList(distances, n);
         for(int i=0;i<n;i++){axes[i][i]=1;for(int j=0;j<n;j++)g[i][j]=-.5*(g[i][j]-mean[i]-mean[j]+totalMean);}
         // Symmetric Jacobi eigensolver for at most 32 x 32 classical MDS matrix.
         for(int step=0;step<100*n*n;step++){
@@ -50,9 +54,24 @@ public final class NativeEmbeddings {
             error+=(d-projected)*(d-projected);denom+=d*d;
         }
         Map<String,Object> out=new LinkedHashMap<>();
-        out.put("words",words);out.put("vectors",rows(raw));out.put("distances",rows(distances));out.put("points",rows(points));
+        out.put("words",words);out.put("vectors",rows(raw));out.put("distances",rows(distances));out.put("neighbors",neighbors);out.put("points",rows(points));
         out.put("dimensions",count);out.put("offset",offset);out.put("metric",metric);out.put("source",keflex.source());
         out.put("genome_sha256",NativeKeflex.hash(keflex.original()));out.put("retained",total==0?1:kept/total);
         out.put("stress",denom==0?0:Math.sqrt(error/denom));return out;
+    }
+    private static List<List<Integer>> neighborsList(double[][] distances, int n) {
+        List<List<Integer>> result = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            final int row = i;
+            Integer[] indices = new Integer[n - 1];
+            int idx = 0;
+            for (int j = 0; j < n; j++) {
+                if (j == i) continue;
+                indices[idx++] = j;
+            }
+            Arrays.sort(indices, Comparator.comparingDouble((Integer j) -> distances[row][j]).thenComparingInt(j -> j));
+            result.add(Collections.unmodifiableList(Arrays.asList(indices)));
+        }
+        return Collections.unmodifiableList(result);
     }
 }

@@ -4,6 +4,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -25,7 +26,24 @@ public class NativeQuoteAnchors {
 
     public record QuoteMatch(int startOffset, int endOffset, int startLine, int endLine, String matchedText) {}
 
-    public record FindResult(String sourceId, String sourceTextSha256, List<QuoteMatch> matches, boolean ambiguous) {}
+public static final class FindResult {
+    private final String sourceId;
+    private final String sourceTextSha256;
+    private final List<QuoteMatch> matches;
+    private final boolean ambiguous;
+
+    public FindResult(String sourceId, String sourceTextSha256, List<QuoteMatch> matches, boolean ambiguous) {
+        this.sourceId = sourceId;
+        this.sourceTextSha256 = sourceTextSha256;
+        this.matches = Collections.unmodifiableList(new ArrayList<>(matches));
+        this.ambiguous = ambiguous;
+    }
+
+    public String sourceId() { return sourceId; }
+    public String sourceTextSha256() { return sourceTextSha256; }
+    public List<QuoteMatch> matches() { return matches; }
+    public boolean ambiguous() { return ambiguous; }
+}
 
     public record ContextWindow(String beforeContext, String matchLine, String afterContext,
                                 boolean truncatedBefore, boolean truncatedAfter, boolean ambiguous) {}

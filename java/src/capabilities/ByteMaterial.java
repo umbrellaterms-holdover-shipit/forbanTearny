@@ -49,4 +49,40 @@ public final class ByteMaterial {
         }
         return out.toString();
     }
+    public static double entropy(byte[] data, int from, int to) {
+        if (from < 0 || to < from || to > data.length) throw new IndexOutOfBoundsException();
+        int len = to - from;
+        if (len == 0) return 0.0;
+        int[] counts = new int[256];
+        for (int i = from; i < to; i++) {
+            counts[data[i] & 0xFF]++;
+        }
+        double entropy = 0.0;
+        double log2 = Math.log(2);
+        for (int c : counts) {
+            if (c > 0) {
+                double p = (double) c / len;
+                entropy -= p * Math.log(p) / log2;
+            }
+        }
+        return entropy;
+    }
+
+    public static double[] entropyProfile(byte[] data, int window, int hop) {
+        if (window <= 0 || hop <= 0) throw new IllegalArgumentException("Window and hop must be positive");
+        int n = 0;
+        int start = 0;
+        while (start + window <= data.length) {
+            n++;
+            start += hop;
+        }
+        double[] profile = new double[n];
+        int idx = 0;
+        start = 0;
+        while (start + window <= data.length) {
+            profile[idx++] = entropy(data, start, start + window);
+            start += hop;
+        }
+        return profile;
+    }
 }
