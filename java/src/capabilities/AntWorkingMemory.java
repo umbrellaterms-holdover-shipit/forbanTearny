@@ -22,8 +22,47 @@ final class AntWorkingMemory {
     void note(Object o){
         if(o instanceof String s&&!s.isBlank()){notes.addLast(clip(s,600));while(notes.size()>8)notes.removeFirst();}
     }
+    static Object savedEvidence(Object value){
+        if(value instanceof String s)try{return Json.read(s);}catch(IllegalArgumentException ignored){return s;}
+        return value;
+    }
+    static final List<String> EVIDENCE_PRIORITY=List.of("error","message","verification","repair_context","diagnostics","missing_deliverables","instruction","restored_files","writable_sources","paths","tool_result","previous_result","preloaded");
+    static Object boundedEvidence(Object value,int cap){return boundedEvidence(value,cap,0);}
+    private static Object boundedEvidence(Object value,int cap,int depth){
+        if(Json.write(value).length()<=cap)return value;
+        if(depth>=6||cap<80)return Map.of("_truncated",true);
+        if(value instanceof String s){
+            int low=0,high=Math.min(s.length(),cap);
+            while(low<high){int mid=(low+high+1)/2;if(Json.write(s.substring(0,mid)+" [truncated]").length()<=cap)low=mid;else high=mid-1;}
+            return s.substring(0,low)+" [truncated]";
+        }
+        if(value instanceof Map<?,?> input){
+            var out=new LinkedHashMap<String,Object>();out.put("_truncated",true);
+            var keys=new LinkedHashSet<String>();for(String key:EVIDENCE_PRIORITY)if(input.containsKey(key))keys.add(key);
+            for(Object key:input.keySet())if(key instanceof String s)keys.add(s);
+            for(String key:keys){
+                if(out.size()>=64)break;
+                int remaining=cap-Json.write(out).length()-Json.write(key).length()-4;
+                if(remaining<80)continue;
+                Object item=boundedEvidence(input.get(key),remaining,depth+1);
+                out.put(key,item);if(Json.write(out).length()>cap)out.remove(key);
+            }
+            return out;
+        }
+        if(value instanceof List<?> input){
+            var out=new ArrayList<Object>();out.add(Map.of("_truncated",true));
+            for(Object entry:input){
+                if(out.size()>=32)break;
+                int remaining=cap-Json.write(out).length()-1;if(remaining<80)break;
+                Object item=boundedEvidence(entry,remaining,depth+1);
+                out.add(out.size()-1,item);if(Json.write(out).length()>cap){out.remove(out.size()-2);break;}
+            }
+            return out;
+        }
+        return Map.of("_truncated",true);
+    }
     void record(Object command,Object result){
-        turns.addLast(new Turn(clip(Json.write(command),5000),clip(Json.write(result),18000)));
+        turns.addLast(new Turn(Json.write(boundedEvidence(command,5000)),Json.write(boundedEvidence(result,18000))));
         while(turns.size()>12)turns.removeFirst();
     }
     boolean markNew(String observation,Object result){
@@ -33,7 +72,7 @@ final class AntWorkingMemory {
     }
     Map<String,Object> checkpoint(Object latest){
         return Map.of("turns",turns.stream().map(t->Map.of("command",t.command(),"result",t.result())).toList(),
-            "notes",List.copyOf(notes),"seen",List.copyOf(seenEvidence),"latest",clip(Json.write(latest),18000));
+            "notes",List.copyOf(notes),"seen",List.copyOf(seenEvidence),"latest",Json.write(boundedEvidence(latest,18000)));
     }
     void restore(Map<?,?> snapshot){
         for(Object item:AntWorkspace.list(snapshot.get("turns"))){
@@ -65,7 +104,7 @@ final class AntWorkingMemory {
     static Object get(Map<?,?> m,String k,Object fallback){return m.containsKey(k)?m.get(k):fallback;}
     List<Map<String,String>> messages(int turn,int max,Object progress,Object latest){
         String guidance=Json.write(Map.of("turn",turn,"remaining",max-turn,"progress",progress,"notes",notes,
-            "latest_result",clip(Json.write(latest),20000)));
+            "latest_result",boundedEvidence(latest,20000)));
         List<Turn> keep=new ArrayList<>(turns);
         List<Map<String,String>> messages;
         while(true){
@@ -81,7 +120,7 @@ final class AntWorkingMemory {
             if(!keep.isEmpty()){keep.remove(0);continue;}
             // Keep the complete task and notes, reduce only latest observation.
             guidance=Json.write(Map.of("turn",turn,"remaining",max-turn,"progress",progress,"notes",notes,
-                "latest_result_preview",clip(Json.write(latest),4000),"truncated",true));
+                "latest_result_preview",boundedEvidence(latest,4000),"truncated",true));
             messages.set(messages.size()-1,Map.of("role","user","content","Current job state:\n"+guidance));
             if(Json.write(messages).length()>CAP)throw new IllegalArgumentException("Working context cap");
             return messages;

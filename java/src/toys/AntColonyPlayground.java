@@ -15,6 +15,7 @@ public final class AntColonyPlayground {
     private final NativeToy toy=new NativeToy("Ant Colony");
     private volatile capabilities.AntColony colony;
     private final JSpinner parallel=new JSpinner(new SpinnerNumberModel(4,1,16,1));
+    private final JSpinner compileParallel=new JSpinner(new SpinnerNumberModel(4,1,8,1));
     private final JSpinner budget=new JSpinner(new SpinnerNumberModel(.25,0.,10.,.05));
     private final JTextField model=new JTextField("deepseek/deepseek-v4-flash",24);
     private final JCheckBox apply=new JCheckBox("Apply authorized jobs",true);
@@ -59,7 +60,7 @@ public final class AntColonyPlayground {
             long began=System.nanoTime();boolean ok=false;
             try{
                 var result=c.start(((Number)args[0]).intValue(),String.valueOf(args[1]),((Number)args[2]).doubleValue(),
-                    "yes".equals(args[3]),String.valueOf(args[4]));ok=true;return result;
+                    "yes".equals(args[3]),String.valueOf(args[4]),((Number)args[5]).intValue());ok=true;return result;
             }finally{UsageTelemetry.nativeOperation(toy.frame,operation,false,ok,(System.nanoTime()-began)/1_000_000);}
         },this::display);
     }
@@ -107,7 +108,7 @@ public final class AntColonyPlayground {
         }
         if(cap>0 && !confirm("Authorize this run",
             String.format(Locale.ROOT,"Wake colony with up to %d parallel inference calls and a $%.2f estimated allowance?\n\nScoped local source and instructions go to OpenRouter. Full conversations remain local. Unfinished objectives resume from saved work. Historical unknown charges are separate; new unpriced requests are estimated at $0.01 each. The allowance is not a guaranteed provider limit.",workers,cap)))return;
-        command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac);
+        command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac,((Number)compileParallel.getValue()).intValue());
     }
     private void discoverCompilers(){
         changingCompiler=true;
@@ -171,7 +172,9 @@ public final class AntColonyPlayground {
         poll.setRepeats(true);
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(Theme.caption("JAVA NATIVE  /  No Python environment or connector required"));
         JPanel config=Theme.row();
-        config.add(new JLabel("Inference slots"));config.add(parallel);config.add(new JLabel("Run allowance $"));config.add(budget);
+        config.add(new JLabel("Inference slots"));config.add(parallel);config.add(new JLabel("Compiler slots"));config.add(compileParallel);
+        compileParallel.setToolTipText("Independent compiler processes per Wake; final repository integration is serialized.");
+        config.add(new JLabel("Run allowance $"));config.add(budget);
         config.add(model);config.add(apply);top.add(config);
         JPanel actions=Theme.row();
         actions.add(Theme.action("Wake colony",this::begin));actions.add(Theme.action("Pause colony",()->command("ant-pause")));
@@ -206,8 +209,8 @@ public final class AntColonyPlayground {
         String state=text(m,"state");armed=!(state.equals("idle")||state.equals("blocked"));
         Map<?,?> b=m.get("budget") instanceof Map<?,?> map?map:Map.of();
         List<?> active=list(m.get("active"));long thinking=active.stream().filter(x->x instanceof Map<?,?> a&&"thinking".equals(a.get("phase"))).count();
-        summary.setText(String.format(Locale.ROOT,"%s%s | %d workers / %d thinking | inference slots %s",
-            state.toUpperCase(Locale.ROOT),Boolean.TRUE.equals(m.get("paused"))?" (paused)":"",active.size(),thinking,m.get("limit")));
+        summary.setText(String.format(Locale.ROOT,"%s%s | %d workers | inference %s/%s | compiler %s/%s",
+            state.toUpperCase(Locale.ROOT),Boolean.TRUE.equals(m.get("paused"))?" (paused)":"",active.size(),m.get("inference_active"),m.get("limit"),m.get("compiler_active"),m.get("compiler_limit")));
         billingSummary.setText(String.format(Locale.ROOT,"$%.4f confirmed + $%.4f estimated + $%.4f reserved / $%.2f new-run allowance | %d historical unresolved | %d new unpriced",
             number(b.get("spent"))/1e6,number(b.get("estimated"))/1e6,number(b.get("reserved"))/1e6,number(b.get("cap"))/1e6,
             number(b.get("prior_unknown")),number(b.get("unknown"))));

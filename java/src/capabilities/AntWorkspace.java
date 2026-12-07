@@ -399,7 +399,8 @@ public final class AntWorkspace {
             return Map.of("status",result.code()==0?"passed":"failed","check","javac","mode",targets.isEmpty()?"full":"targeted","sources",sources.size(),"diagnostics",detail.substring(0,Math.min(12000,detail.length())));
         }finally{removeTree(stage);}
     }
-    public Map<String,Object> verify(String compiler)throws Exception{
+    public Map<String,Object> verify(String compiler)throws Exception{return verify(compiler,this);}
+    Map<String,Object> verify(String compiler,Object checkoutLock)throws Exception{
         for(var row:manifest()){
             String p=text(row,"path");byte[] b=changes.get(p);
             if(b!=null&&p.endsWith(".xml")){
@@ -410,7 +411,7 @@ public final class AntWorkspace {
             }
         }
         if(changes.keySet().stream().noneMatch(p->p.endsWith(".java")))return Map.of("status","passed","check","structural-only");
-        if(live)return verifyLive(compiler);
+        if(live)return verifyLive(compiler,compileTargets(),checkoutLock);
         Path stage=Files.createTempDirectory(folder,"compile-");
         try{
             Map<String,String> all=compilerInventory(root,revision);
@@ -441,19 +442,39 @@ public final class AntWorkspace {
         }
         return out;
     }
+    // Disposable isolated inputs need no per-file durable fsync/rename.
+    static void writeCompilerSnapshot(Path stage,Map<String,byte[]> source)throws IOException{
+        long total=0;
+        for(var e:source.entrySet()){
+            total+=e.getValue().length;if(total>MAX_STAGE)throw new IOException("Compiler snapshot cap");
+            Path p=stage.resolve(compilerName(e.getKey()));
+            Files.createDirectories(p.getParent());Files.write(p,e.getValue(),StandardOpenOption.CREATE_NEW);
+        }
+    }
+    static Map<String,Object> compileWorking(Path root,Path diagnostics,String compiler,Object checkoutLock)throws Exception{
+        Map<String,byte[]> sources;
+        synchronized(checkoutLock){sources=workingJava(root);}
+        Path stage=Files.createTempDirectory("ant-audit-");
+        try{writeCompilerSnapshot(stage,sources);return compile(stage,root.resolve("lib"),diagnostics,compiler);}
+        finally{removeTree(stage);}
+    }
     static Map<String,String> hashes(Map<String,byte[]> source){
         Map<String,String> result=new TreeMap<>();
         source.forEach((p,b)->result.put(p,sha(b)));return result;
     }
     // Final integration checks the actual combined local sources, not only HEAD.
     // Existing changes in other files are compiler inputs, never model context.
-    public Map<String,Object> applyVerified(String compiler)throws Exception{
-        if(changes.keySet().stream().noneMatch(AntWorkspace::javaSource))return Map.of("status","applied","applied",apply());
+    public Map<String,Object> applyVerified(String compiler)throws Exception{return applyVerified(compiler,this);}
+    Map<String,Object> applyVerified(String compiler,Object checkoutLock)throws Exception{
+        if(changes.keySet().stream().noneMatch(AntWorkspace::javaSource)){
+            synchronized(checkoutLock){return Map.of("status","applied","applied",apply());}
+        }
         // Check touched/evidence paths before spending time compiling.
         Set<String> touched=new HashSet<>(evidence);touched.addAll(changes.keySet());
         for(String p:touched)if(!Arrays.equals(normalize(working(path(root,p))),normalize(original(p))))
             return Map.of("status","candidate","reason","Touched source changed; candidate retained");
-        Map<String,byte[]> baseline=workingJava(root);
+        Map<String,byte[]> baseline;
+        synchronized(checkoutLock){baseline=workingJava(root);}
         Map<String,String> before=hashes(baseline);
         Map<String,byte[]> combined=new TreeMap<>(baseline);
         for(var e:changes.entrySet())if(javaSource(e.getKey())){
@@ -463,11 +484,13 @@ public final class AntWorkspace {
         if(size>MAX_STAGE)throw new IOException("Combined Java snapshot cap");
         Path stage=Files.createTempDirectory(folder,"integration-");
         try{
-            for(var e:combined.entrySet())atomic(stage.resolve(compilerName(e.getKey())),e.getValue());
+            writeCompilerSnapshot(stage,combined);
             Map<String,Object> check=compile(stage,root.resolve("lib"),folder.resolve("integration-javac.txt"),compiler,live?compileTargets():List.of());
             if(!"passed".equals(check.get("status")))return Map.of("status","candidate","reason","Combined local source did not compile","verification",check);
-            if(!before.equals(hashes(workingJava(root))))return Map.of("status","candidate","reason","Local Java changed during verification");
-            return Map.of("status","applied","applied",apply(),"verification",check);
+            synchronized(checkoutLock){
+                if(!before.equals(hashes(workingJava(root))))return Map.of("status","candidate","reason","Local Java changed during verification");
+                return Map.of("status","applied","applied",apply(),"verification",check);
+            }
         }finally{removeTree(stage);}
     }
 
@@ -483,19 +506,22 @@ public final class AntWorkspace {
         }
         return targets;
     }
-    Map<String,Object> verifyExisting(String compiler,List<String> required)throws Exception{
-        return verifyLive(compiler,required.stream().filter(AntWorkspace::javaSource).toList());
+    Map<String,Object> verifyExisting(String compiler,List<String> required)throws Exception{return verifyExisting(compiler,required,this);}
+    Map<String,Object> verifyExisting(String compiler,List<String> required,Object checkoutLock)throws Exception{
+        return verifyLive(compiler,required.stream().filter(AntWorkspace::javaSource).toList(),checkoutLock);
     }
-    Map<String,Object> verifyLive(String compiler)throws Exception{return verifyLive(compiler,compileTargets());}
-    Map<String,Object> verifyLive(String compiler,List<String> targets)throws Exception{
-        Map<String,byte[]> combined=workingJava(root);
+    Map<String,Object> verifyLive(String compiler)throws Exception{return verifyLive(compiler,compileTargets(),this);}
+    Map<String,Object> verifyLive(String compiler,List<String> targets)throws Exception{return verifyLive(compiler,targets,this);}
+    Map<String,Object> verifyLive(String compiler,List<String> targets,Object checkoutLock)throws Exception{
+        Map<String,byte[]> combined;
+        synchronized(checkoutLock){combined=workingJava(root);}
         for(var e:changes.entrySet())if(javaSource(e.getKey())){
             if(e.getValue()==null)combined.remove(e.getKey());else combined.put(e.getKey(),e.getValue());
         }
         Path stage=Files.createTempDirectory(folder,"targeted-");
         try{
             if(combined.values().stream().mapToLong(b->b.length).sum()>MAX_STAGE)throw new IOException("Compiler snapshot cap");
-            for(var e:combined.entrySet())atomic(stage.resolve(compilerName(e.getKey())),e.getValue());
+            writeCompilerSnapshot(stage,combined);
             return compile(stage,root.resolve("lib"),folder.resolve("javac.txt"),compiler,targets);
         }finally{removeTree(stage);}
     }

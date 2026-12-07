@@ -20,7 +20,7 @@ final class AntManagementReport {
     static final int SCAN_LIMIT=4096, FILE_LIMIT=256*1024, REPORT_LIMIT=2*1024*1024;
     static final long SCAN_BYTES=16L*1024*1024,SCAN_NANOS=java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
     static final Set<String> STATES=Set.of("queued","running","passed","failed","blocked","applied","reported","already-present","candidate","sleeping","yielded","interrupted");
-    static final Set<String> PHASES=Set.of("starting","thinking","waiting-slot","mechanical","tool","verify","integrate","queued","passed","failed","blocked","applied","reported","already-present","candidate","sleeping","yielded","interrupted","error","ready","retry","billing");
+    static final Set<String> PHASES=Set.of("starting","thinking","waiting-slot","waiting-compiler","mechanical","tool","verify","integrate","queued","passed","failed","blocked","applied","reported","already-present","candidate","sleeping","yielded","interrupted","error","ready","retry","billing");
     static final Set<String> KINDS=Set.of("code","remodel","research","idea-audit","telemetry-audit","java-compile","reviewed-test");
     static final Set<String> ERROR_TYPES=Set.of("IOException","IllegalArgumentException","IllegalStateException","SecurityException","AssertionError","NoSuchFileException","FileSystemException","AccessDeniedException","AtomicMoveNotSupportedException","InterruptedException","TimeoutException","HttpTimeoutException","HttpConnectTimeoutException","ConnectException","UnknownHostException","SocketException","ExecutionException","NullPointerException","NumberFormatException","UnsupportedOperationException");
     static final List<String> COUNTERS=List.of("tool_list","tool_read","tool_search","tool_actions","tool_verify","tool_rejected","repeat_observation","mutation_batches","new_observations","verify_passed","verify_failed","exceptions","calls");
@@ -282,6 +282,9 @@ final class AntManagementReport {
         out.put("colony_state",pick(snapshot.get("state"),Set.of("idle","starting","running","waiting","draining","blocked")));
         out.put("paused",Boolean.TRUE.equals(snapshot.get("paused")));out.put("apply_authorized",Boolean.TRUE.equals(snapshot.get("apply")));
         out.put("inference_slots",count(snapshot.get("limit")));out.put("active_work_slices",active.size());
+        if(snapshot.containsKey("inference_active"))out.put("inference_active",count(snapshot.get("inference_active")));
+        if(snapshot.containsKey("compiler_limit"))out.put("compiler_slots",count(snapshot.get("compiler_limit")));
+        if(snapshot.containsKey("compiler_active"))out.put("compiler_active",count(snapshot.get("compiler_active")));
         out.put("thinking_work_slices",active.values().stream().filter(a->"thinking".equals(a.get("phase"))).count());
         out.put("job_count",board.size());out.put("status_counts",stateCounts);
         out.put("admission",nums(obj(snapshot.get("admission")),List.of("ready","dependencies","unfinished","done","write_wait","attempted","other","running","slices","slice_cap")));
