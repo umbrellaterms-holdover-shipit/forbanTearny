@@ -69,7 +69,10 @@ public final class UsageTelemetry {
             Path dir=root.resolve("telemetry/sessions");Files.createDirectories(dir);
             String id=UUID.randomUUID().toString(),day=LocalDate.now(ZoneOffset.UTC).toString();
             file=dir.resolve(day+"-java-"+id+".jsonl");Files.createFile(file);enabled=true;
-            emit(Map.of("event","session_start","schema",1,"session",id,"client","java","utc_day",day,"started_epoch_ms",System.currentTimeMillis()-elapsed()));
+            writer.execute(() -> {
+                Map<String, String> rev = TelemetryRevision.probe();
+                emit(Map.of("event","session_start","schema",1,"session",id,"client","java","utc_day",day,"started_epoch_ms",System.currentTimeMillis()-elapsed(),"revision",rev.get("revision"),"dirty",rev.get("dirty")));
+            });
             listener=UsageTelemetry::input;
             Toolkit.getDefaultToolkit().addAWTEventListener(listener,AWTEvent.MOUSE_EVENT_MASK|AWTEvent.MOUSE_MOTION_EVENT_MASK|AWTEvent.MOUSE_WHEEL_EVENT_MASK|AWTEvent.KEY_EVENT_MASK);
             last=System.nanoTime();
