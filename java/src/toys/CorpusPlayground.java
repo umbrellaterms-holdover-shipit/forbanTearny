@@ -44,7 +44,7 @@ public final class CorpusPlayground {
     private final Timer poll = new Timer(800,e->poll());
     private boolean scanning,refreshPending;
     private String queuedQuery;
-    private long searchVersion;
+    private volatile long searchVersion;
     private final Timer searchTimer=new Timer(100,e->flushSearch());
     private String selectedPath;
     private Map<?,?> displayed;
@@ -172,8 +172,9 @@ public final class CorpusPlayground {
         if(!toy.ready()){searchTimer.start();return;}
         searchTimer.stop();String q=queuedQuery;queuedQuery=null;long version=searchVersion;
         toy.use("Searching…",()->{
-            long start=System.nanoTime();var rows=corpus.repository.search(q,40);
-            return new SearchResult(rows,(System.nanoTime()-start)/1_000_000);
+            long start=System.nanoTime();
+            try{var rows=corpus.repository.search(q,40,()->version!=searchVersion);return new SearchResult(rows,(System.nanoTime()-start)/1_000_000);}
+            catch(java.util.concurrent.CancellationException ignored){return new SearchResult(List.of(),(System.nanoTime()-start)/1_000_000);}
         },r->{
             if(version!=searchVersion)return;
             readVersion++;pendingRead=false;selectionTimer.stop();replacingResults=true;
@@ -301,7 +302,7 @@ public final class CorpusPlayground {
         content.add(main,BorderLayout.CENTER);toy.status.setForeground(MUTED);toy.status.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));content.add(toy.status,BorderLayout.SOUTH);
         toy.frame.setContentPane(content);shared.UsageTelemetry.register(toy.frame);
         showEmpty("A place for your words.","Add a folder of notes, documents or ChatGPT and Claude exports. Once indexed, search your own library or let other playgrounds draw from it.\n\nYour collection stays on this computer.\n\nIf you used the previous SQLite index, add the original sources again. The old database is preserved.");
-        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){poll.stop();selectionTimer.stop();searchTimer.stop();corpus.close();}});
+        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){searchVersion++;poll.stop();selectionTimer.stop();searchTimer.stop();corpus.close();}});
         toy.frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F,InputEvent.CTRL_DOWN_MASK),"find");
         toy.frame.getRootPane().getActionMap().put("find",new AbstractAction(){public void actionPerformed(ActionEvent e){query.requestFocusInWindow();query.selectAll();}});
         toy.frame.setSize(1350,850);toy.frame.setMinimumSize(new Dimension(950,650));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);

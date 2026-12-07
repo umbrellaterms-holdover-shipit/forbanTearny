@@ -29,8 +29,9 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
     private final Consumer<Passage> growAction,feedAction,aAction,bAction;
     private List<String> nearby=List.of();
     private Passage passage;
-    private long version;
-    private boolean running,closed,changing;
+    private volatile long version;
+    private volatile boolean closed;
+    private boolean running,changing;
     private Runnable pending;
     GermariumLibrary(JFrame frame,Consumer<Passage> growAction,Consumer<Passage> feedAction,Consumer<Passage> aAction,Consumer<Passage> bAction){
         super(new BorderLayout(8,8));this.frame=frame;this.growAction=growAction;this.feedAction=feedAction;this.aAction=aAction;this.bAction=bAction;
@@ -72,12 +73,12 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
     private void updateActions(){boolean has=passage!=null;grow.setEnabled(has);feed.setEnabled(has);parentA.setEnabled(has);parentB.setEnabled(has);}
     private void apply(Consumer<Passage> action){Passage selected=passage;if(selected!=null)action.accept(selected);}
     private void search(){
-        String q=query.getText().strip();beginSearch();
-        submit("Searching your library…","corpus-search",()->corpus.search(q,30),rows->showResults(rows,q.isBlank()?"Recent passages":"Matching passages"));
+        String q=query.getText().strip();beginSearch();long ticket=version+1;
+        submit("Searching your library…","corpus-search",()->corpus.search(q,30,()->closed||version!=ticket),rows->showResults(rows,q.isBlank()?"Recent passages":"Matching passages"));
     }
     private void searchNeighbors(){
-        List<String> terms=nearby;if(terms.isEmpty())return;beginSearch();
-        submit("Searching three nearby words…","corpus-search",()->CorpusExploration.neighborhood(corpus,terms,30),rows->showResults(rows,"Lexical matches for "+String.join(" / ",terms)));
+        List<String> terms=nearby;if(terms.isEmpty())return;beginSearch();long ticket=version+1;
+        submit("Searching three nearby words…","corpus-search",()->CorpusExploration.neighborhood(corpus,terms,30,()->closed||version!=ticket),rows->showResults(rows,"Lexical matches for "+String.join(" / ",terms)));
     }
     private void beginSearch(){
         changing=true;try{results.clear();matches.clearSelection();}finally{changing=false;}
@@ -114,9 +115,10 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
         pending=()->{
             running=true;new SwingWorker<T,Void>(){
                 protected T doInBackground()throws Exception{
-                    long start=System.nanoTime();boolean ok=false;
+                    long start=System.nanoTime();boolean ok=false,cancelled=false;
                     try{T result=job.call();ok=true;return result;}
-                    finally{UsageTelemetry.nativeOperation(frame,operation,false,ok,(System.nanoTime()-start)/1_000_000);}
+                    catch(java.util.concurrent.CancellationException e){cancelled=true;throw e;}
+                    finally{if(!cancelled)UsageTelemetry.nativeOperation(frame,operation,false,ok,(System.nanoTime()-start)/1_000_000);}
                 }
                 protected void done(){
                     try{

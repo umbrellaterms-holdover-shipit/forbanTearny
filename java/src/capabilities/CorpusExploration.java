@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.Pattern;
+import java.util.function.BooleanSupplier;
 
 /** Reusable bridge between a word geometry and lexical corpus retrieval. */
 public final class CorpusExploration {
@@ -35,13 +36,16 @@ public final class CorpusExploration {
     /** Each neighbor is searched independently; reciprocal-rank fusion rewards overlaps.
         This deliberately does NOT assert semantic similarity. */
     public static List<Map<String,Object>> neighborhood(NativeCorpus corpus,List<String> terms,int limit)throws IOException{
+        return neighborhood(corpus,terms,limit,()->false);
+    }
+    public static List<Map<String,Object>> neighborhood(NativeCorpus corpus,List<String> terms,int limit,BooleanSupplier cancelled)throws IOException{
         int cap=Math.max(1,Math.min(40,limit));
         Map<String,Map<String,Object>> hits=new LinkedHashMap<>();
         Map<String,Double> scores=new HashMap<>();
         Map<String,List<String>> matched=new HashMap<>();
         for(String raw:new LinkedHashSet<>(terms).stream().limit(3).toList()){
             String term=raw.strip().replace("\"","");if(term.isBlank())continue;
-            var results=corpus.search("\""+term+"\"",cap);
+            var results=corpus.search("\""+term+"\"",cap,cancelled);
             for(int i=0;i<results.size();i++){
                 Map<String,Object> hit=results.get(i);String id=String.valueOf(hit.get("id"));
                 hits.putIfAbsent(id,hit);scores.merge(id,1.0/(60+i+1),Double::sum);

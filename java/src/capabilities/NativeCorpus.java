@@ -6,6 +6,9 @@ import java.nio.channels.FileChannel;
 import java.nio.ByteBuffer;
 import java.nio.file.attribute.FileTime;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -26,6 +29,8 @@ public final class NativeCorpus {
     private static final Pattern QUERY=Pattern.compile("\"([^\"]+)\"|([^\\s\"]+)");
     private static final class Store {
         Map<String,Source> catalog;
+        final AtomicBoolean maintenance=new AtomicBoolean();
+        final AtomicInteger interactive=new AtomicInteger();
         FileTime stamp;
         String revision;
         Map<String,Source> generations=new HashMap<>();
@@ -80,6 +85,21 @@ public final class NativeCorpus {
             Files.createDirectories(dir.resolve("sources"));Files.createDirectories(dir.resolve("segments"));
             try(FileChannel channel=FileChannel.open(dir.resolve("lock"),StandardOpenOption.CREATE,StandardOpenOption.WRITE);
                 var ignored=channel.lock()){return work.run();}
+        }
+    }
+    private <T>T interactive(Work<T> work)throws IOException{
+        store.interactive.incrementAndGet();
+        try{return locked(work);}finally{store.interactive.decrementAndGet();}
+    }
+    private static void checkpoint(BooleanSupplier cancelled){
+        if(cancelled.getAsBoolean()||Thread.currentThread().isInterrupted())throw new CancellationException();
+    }
+    // Do not contend with the reader at segment boundaries. Never wait while
+    // holding the manifest lock. A reader can finish on the published snapshot.
+    private void yieldToSearch(BooleanSupplier cancelled){
+        checkpoint(cancelled);
+        while(store.interactive.get()>0){
+            LockSupport.parkNanos(10_000_000L);checkpoint(cancelled);
         }
     }
     private Path manifest(String path){return dir.resolve("sources").resolve(digest(path)+".json");}
@@ -282,6 +302,7 @@ public final class NativeCorpus {
         return result;
     }
     private void scanOne(Path file,Path root,Map<String,Object> counts,BooleanSupplier cancelled)throws IOException{
+        yieldToSearch(cancelled);
         BasicFileAttributes attrs=Files.readAttributes(file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
         if(!attrs.isRegularFile()||attrs.size()<1||attrs.size()>CorpusImport.limit(file)){increment(counts,"skipped");return;}
         String path=file.toRealPath().toString();long mtime=attrs.lastModifiedTime().toMillis(),size=attrs.size();
@@ -294,9 +315,9 @@ public final class NativeCorpus {
             CorpusImport.parse(file,(locator,body)->{
                 if(cancelled.getAsBoolean())throw new CancellationException();
                 pending.add(new Doc(locator,body));
-                if(pending.size()==BATCH){segments.add(writeSegment(stage,"s"+segments.size(),pending));pending.clear();}
+                if(pending.size()==BATCH){yieldToSearch(cancelled);segments.add(writeSegment(stage,"s"+segments.size(),pending));pending.clear();}
             });
-            if(!pending.isEmpty())segments.add(writeSegment(stage,"s"+segments.size(),pending));
+            if(!pending.isEmpty()){yieldToSearch(cancelled);segments.add(writeSegment(stage,"s"+segments.size(),pending));}
             if(cancelled.getAsBoolean())throw new CancellationException();
             var latest=Files.readAttributes(file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
             if(latest.size()!=size||latest.lastModifiedTime().toMillis()!=mtime)throw new IOException("File changed during indexing");
@@ -314,6 +335,10 @@ public final class NativeCorpus {
     private static void increment(Map<String,Object> counts,String key){counts.put(key,((Number)counts.get(key)).longValue()+1);}
     /** Add routing metadata to v1 segments without opening the original source files. */
     public void optimize(Consumer<Map<String,Object>> progress,BooleanSupplier cancelled)throws IOException{
+        if(!store.maintenance.compareAndSet(false,true))throw new IOException("Another window is already indexing or optimizing this repository");
+        try{optimizeInternal(progress,cancelled);}finally{store.maintenance.set(false);}
+    }
+    private void optimizeInternal(Consumer<Map<String,Object>> progress,BooleanSupplier cancelled)throws IOException{
         List<Source> snapshot=locked(this::sources);
         Map<String,Object> counts=new HashMap<>();for(String key:List.of("found","indexed","unchanged","skipped","errors"))counts.put(key,0L);
         counts.put("running",true);counts.put("mode","optimize");counts.put("outcome","");counts.put("current","");counts.put("last_error","");
@@ -326,6 +351,7 @@ public final class NativeCorpus {
                 for(Segment seg:source.segments){
                     if(cancelled.getAsBoolean())break;
                     if(seg.route!=null&&seg.lengths!=null){improved.add(seg);continue;}
+                    yieldToSearch(cancelled);
                     try(SegmentReader reader=open(new Ref(source,seg))){
                         improved.add(new Segment(seg.id,seg.count,seg.words,seg.route==null?reader.route():seg.route,seg.lengths==null?reader.lengths():seg.lengths));
                     }
@@ -337,12 +363,17 @@ public final class NativeCorpus {
                     publish(new Source(current.path,current.root,current.modified,current.size,current.generation,improved));return true;
                 });
                 increment(counts,updated?"indexed":"skipped");
-            }catch(Exception e){increment(counts,"errors");counts.put("last_error",source.path+": "+e.getMessage());}
+            }catch(CancellationException e){break;}
+            catch(Exception e){increment(counts,"errors");counts.put("last_error",source.path+": "+e.getMessage());}
             progress.accept(Map.copyOf(counts));
         }
         counts.put("running",false);counts.put("current","");counts.put("outcome",cancelled.getAsBoolean()?"cancelled":"complete");progress.accept(Map.copyOf(counts));
     }
     public void scan(Path selected,Consumer<Map<String,Object>> progress,BooleanSupplier cancelled)throws IOException{
+        if(!store.maintenance.compareAndSet(false,true))throw new IOException("Another window is already indexing or optimizing this repository");
+        try{scanInternal(selected,progress,cancelled);}finally{store.maintenance.set(false);}
+    }
+    private void scanInternal(Path selected,Consumer<Map<String,Object>> progress,BooleanSupplier cancelled)throws IOException{
         Path root=selected.toAbsolutePath().normalize();if(Files.isSymbolicLink(root))throw new IOException("Choose a real source");
         final Path actual=root.toRealPath();
         Map<String,Object> counts=new HashMap<>();for(String key:List.of("found","indexed","unchanged","skipped","errors"))counts.put(key,0L);
@@ -396,16 +427,18 @@ public final class NativeCorpus {
         while(m.find()){List<String> t=tokens(m.group());if(!t.isEmpty()&&terms.contains(t.get(0))){at=Math.max(0,m.start()-70);break;}}
         int end=Math.min(flat.length(),at+350);return (at>0?"… ":"")+flat.substring(at,end)+(end<flat.length()?" …":"");
     }
-    public List<Map<String,Object>> search(String input,int limit)throws IOException{
+    public List<Map<String,Object>> search(String input,int limit)throws IOException{return search(input,limit,()->false);}
+    public List<Map<String,Object>> search(String input,int limit,BooleanSupplier cancelled)throws IOException{
+        checkpoint(cancelled);
         int cap=Math.max(1,Math.min(50,limit));Query q=query(input);
-        return locked(()->searchCached(q,cap));
+        return interactive(()->searchCached(q,cap,cancelled));
     }
-    private List<Map<String,Object>> searchCached(Query q,int cap)throws IOException{
-        refreshCatalog();SearchKey key=new SearchKey(q,cap);List<Map<String,Object>> cached=store.results.get(key);
+    private List<Map<String,Object>> searchCached(Query q,int cap,BooleanSupplier cancelled)throws IOException{
+        checkpoint(cancelled);refreshCatalog();SearchKey key=new SearchKey(q,cap);List<Map<String,Object>> cached=store.results.get(key);
         if(cached!=null)return cached;
-        List<Map<String,Object>> found=List.copyOf(searchUnlocked(q,cap));store.results.put(key,found);return found;
+        List<Map<String,Object>> found=List.copyOf(searchUnlocked(q,cap,cancelled));checkpoint(cancelled);store.results.put(key,found);return found;
     }
-    private List<Map<String,Object>> searchUnlocked(Query q,int cap)throws IOException{
+    private List<Map<String,Object>> searchUnlocked(Query q,int cap,BooleanSupplier cancelled)throws IOException{
         List<Source> sources=sources();List<Ref> refs=refs(sources);
         long total=sources.stream().mapToLong(Source::passages).sum();double avg=total==0?1:Math.max(1,sources.stream().mapToLong(Source::words).sum()/(double)total);
         Map<String,Long> df=new HashMap<>();List<Hit> hits=new ArrayList<>();
@@ -418,6 +451,7 @@ public final class NativeCorpus {
             record Candidate(Ref ref,Map<String,int[]> cached){}
             List<Candidate> candidates=new ArrayList<>();long cachedBytes=0;
             for(Ref r:refs){
+                checkpoint(cancelled);
                 Set<String> possible=new HashSet<>();
                 for(String term:q.terms)if(r.segment.mightContain(term))possible.add(term);
                 if(possible.isEmpty())continue;
@@ -439,6 +473,7 @@ public final class NativeCorpus {
             for(String term:q.terms){long d=df.get(term);weights.put(term,Math.log1p((total-d+.5)/(d+.5)));}
             PriorityQueue<Hit> best=new PriorityQueue<>(Comparator.comparingDouble(Hit::score));
             for(Candidate candidate:candidates){
+                checkpoint(cancelled);
                 Ref r=candidate.ref();
                 try(SegmentReader reader=open(r)){
                     Map<String,int[]> postings=candidate.cached()!=null?candidate.cached():reader.postings(q.terms);
@@ -463,13 +498,13 @@ public final class NativeCorpus {
         }
         List<Map<String,Object>> results=new ArrayList<>();
         for(Hit h:hits)try(SegmentReader reader=open(h.ref)){
-            Doc d=reader.doc(h.ordinal);results.add(Map.of("id",id(h),"source",h.ref.source.path,"locator",d.locator,"preview",snippet(d.body,q.terms)));
+            checkpoint(cancelled);Doc d=reader.doc(h.ordinal);results.add(Map.of("id",id(h),"source",h.ref.source.path,"locator",d.locator,"preview",snippet(d.body,q.terms)));
         }
         return results;
     }
     public Map<String,Object> passage(Object identifier)throws IOException{
         String id=String.valueOf(identifier);String[] p=id.split(":");if(p.length!=3)throw new IOException("Invalid passage ID");
-        return locked(()->passageUnlocked(p,id));
+        return interactive(()->passageUnlocked(p,id));
     }
     private Map<String,Object> passageUnlocked(String[] p,String id)throws IOException{
         int index=Integer.parseInt(p[2]);
@@ -480,10 +515,10 @@ public final class NativeCorpus {
     }
     public List<String> words(String input,int count)throws IOException{
         int n=Math.max(1,Math.min(32,count));Query q=query(input);
-        return locked(()->{
+        return interactive(()->{
             Set<String> candidates=new HashSet<>();Random rng=new Random();
             if(!q.terms.isEmpty()){
-                for(var hit:searchCached(q,64)){
+                for(var hit:searchCached(q,64,()->false)){
                     String id=String.valueOf(hit.get("id"));String body=(String)passageUnlocked(id.split(":"),id).get("body");candidates.addAll(tokens(body));
                 }
             }else{
