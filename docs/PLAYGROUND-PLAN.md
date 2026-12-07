@@ -227,6 +227,12 @@ The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable 
 
 | `c01-corpus-benchmark-delivery` | C01 · Corpus performance | Deliver standalone synthetic index/search/concurrency benchmark source via zero-inference mechanical execution; local run evidence separate |
 
+| `reviewed-corpus-benchmark-baseline` | C01/C03 delivery verification | Execute reviewed committed synthetic fixture; local actual output and exit |
+| `reviewed-quote-anchors-baseline` | C01/C03 delivery verification | Execute reviewed committed synthetic fixture; local actual output and exit |
+| `reviewed-error-summary-baseline` | C01/C03 delivery verification | Execute reviewed committed synthetic fixture; local actual output and exit |
+| `repair-quote-anchor-contract` | C03/C14 reviewed repair | Correct delivered production contract and behavioral regression together |
+| `repair-error-summary-contract` | C03/C14 reviewed repair | Correct delivered production contract and behavioral regression together |
+
 ### Development work, not colony busywork
 
 The five new milestone work packages above implement actual reusable capabilities and regression sources. These are first increments, not completed numbered builds: later instrument assembly must provide standalone themed GUI/IDEA launch, meaningful interaction, telemetry and catalogue coverage under the original completion rule. Build 11 still needs recognition and streaming; Build 12 still needs a tokenizer/sentence instrument and optional model support; Build 14 still needs the existing BM25/Boolean comparison UI and postings; Build 15 still needs archive and code-window interaction; Build 22 still needs graph layout and draggable visualization. Keep these remaining acceptance items on the plan. No artificial research job should replace an implementable milestone merely because an LLM is available.
@@ -303,3 +309,7 @@ First execution target: C01, begin with a real benchmark fixture and baseline, t
 ### C01 colony management gate
 
 First assign `c01-corpus-benchmark-delivery` as an exact deterministic delivery, not a paid research job. Do not enqueue the optimization until the actual local receipt/checkout and benchmark output establish a baseline. If the existing worker cannot execute the benchmark, record that limitation and add a trusted narrowly allowlisted fixture runner in a later implementation package, not arbitrary model shell access. Do not alter current paid attempts, upload local logs, or require repeated manual evaluations. The planner receives committed source via ordinary Git and user-provided summary evidence; no Kit Bridge dependency. A planner commit does not wake or execute the local colony.
+
+### Colony review of Ant commit 3
+
+Committed source f66dd7da2aefb96904360f3e549571bbc80a7e5d delivers the exact C01 benchmark and two partial native helpers. Retire their original three delivery assignments from active scheduling (keep historical rows and all receipts); no repurchase. Reissue only the specific quote-anchor and safe-error-summary repairs above. Require actual changes in both deliverables; mere file presence is insufficient. Keep all unrelated paid definitions intact. A reviewed-test job is zero-inference execution of explicit committed revision and exact Git blob pins, never staged or arbitrary code. Planner must review the source dependency closure before adding pins. Fixed profiles, no external jars or ambient sourcepath, bounded output/time/heap, minimal environment and temporary working directory. This is NOT a security sandbox. Wake authorizes explicitly listed reviewed synthetic fixtures; no model-chosen execution. Actual output stays in local Selected job receipt. No Kit Bridge, automatic Git writes or upload of logs. C01 optimization awaits baseline. New repair results require review and new pins before behavioral acceptance. Ant code and plans/board only in planner changes; product implementation belongs to ants.

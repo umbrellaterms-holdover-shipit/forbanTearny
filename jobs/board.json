@@ -2,32 +2,180 @@
   "schema": 1,
   "jobs": [
     {
-      "id": "c01-corpus-benchmark-delivery",
+      "id": "reviewed-corpus-benchmark-baseline",
       "lane": "stabilization",
-      "kind": "remodel",
-      "objective": "C01: deliver a real standalone synthetic corpus benchmark to the local checkout without inference. Measure index time, first and repeated query latency, concurrent search latency and synthetic EDT heartbeat; verify result stability and passage provenance.",
+      "kind": "reviewed-test",
+      "objective": "Execute the exact committed corpus-benchmark synthetic fixture at the reviewed pre-repair revision. Record actual exit and bounded output; no inference or checkout changes.",
       "acceptance": [
-        "Create exactly java/tests/NativeCorpusBenchmark.java using supplied source; compile and apply through journaled local delivery. No Git write, paid calls or access to personal data.",
-        "Benchmark uses synthetic temporary files and separate index, no model/network, compares first and cached results and checks passage provenance.",
-        "Compiler success is delivery only. Run main separately and retain actual stdout before optimizing; first queries are not OS-cache-cold. Full C01 requires baseline, measured improvement, cancellation and memory checks."
+        "Compile pinned source closure only and execute fixed main in temporary working directory; retain local receipt, actual exit and output.",
+        "A failed test is evidence, not success; no private corpus, hardware, paid inference or Git writes."
       ],
       "depends_on": [],
       "scope": [
         "java/tests/NativeCorpusBenchmark.java",
-        "java/src/capabilities/NativeCorpus.java"
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/CorpusImport.java",
+        "java/src/capabilities/CorpusRouting.java",
+        "java/src/shared/Json.java"
       ],
-      "write_scope": [
-        "java/tests/NativeCorpusBenchmark.java"
+      "test_profile": "corpus-benchmark",
+      "test_revision": "f66dd7da2aefb96904360f3e549571bbc80a7e5d",
+      "test_blobs": {
+        "java/tests/NativeCorpusBenchmark.java": "7951e018b79565cb19e700e58c7b0ccc6ceec8c3",
+        "java/src/capabilities/NativeCorpus.java": "e52d9e81fe35eb6e79ab20b66b2a567fd6a14ee7",
+        "java/src/capabilities/CorpusImport.java": "4b88e9b675fc55beefc2e9f7a46726a7adbe5a1a",
+        "java/src/capabilities/CorpusRouting.java": "4af3306f03c4decfeb774e816131d43e19b1a6a0",
+        "java/src/shared/Json.java": "5ea0cc0037e90cfb61356d7c9b504b6f0f4735c2"
+      },
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "reviewed-quote-anchors-baseline",
+      "lane": "stabilization",
+      "kind": "reviewed-test",
+      "objective": "Execute the exact committed quote-anchors synthetic fixture at the reviewed pre-repair revision. Record actual exit and bounded output; no inference or checkout changes.",
+      "acceptance": [
+        "Compile pinned source closure only and execute fixed main in temporary working directory; retain local receipt, actual exit and output.",
+        "A failed test is evidence, not success; no private corpus, hardware, paid inference or Git writes."
       ],
-      "required_files": [
-        "java/tests/NativeCorpusBenchmark.java"
+      "depends_on": [],
+      "scope": [
+        "java/tests/NativeQuoteAnchorsTest.java",
+        "java/src/capabilities/NativeQuoteAnchors.java"
+      ],
+      "test_profile": "quote-anchors",
+      "test_revision": "f66dd7da2aefb96904360f3e549571bbc80a7e5d",
+      "test_blobs": {
+        "java/tests/NativeQuoteAnchorsTest.java": "3d02f16cff5a068ea30307c9b0efc28bb00d49ca",
+        "java/src/capabilities/NativeQuoteAnchors.java": "268bc60198fc4cd8a7f6ecebb2232b5d55876416"
+      },
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "reviewed-error-summary-baseline",
+      "lane": "stabilization",
+      "kind": "reviewed-test",
+      "objective": "Execute the exact committed error-summary synthetic fixture at the reviewed pre-repair revision. Record actual exit and bounded output; no inference or checkout changes.",
+      "acceptance": [
+        "Compile pinned source closure only and execute fixed main in temporary working directory; retain local receipt, actual exit and output.",
+        "A failed test is evidence, not success; no private corpus, hardware, paid inference or Git writes."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/tests/UsageErrorSummaryTest.java",
+        "java/src/shared/UsageErrorSummary.java",
+        "java/src/shared/RepositoryRoot.java"
+      ],
+      "test_profile": "error-summary",
+      "test_revision": "f66dd7da2aefb96904360f3e549571bbc80a7e5d",
+      "test_blobs": {
+        "java/tests/UsageErrorSummaryTest.java": "8eb6c9eb66a762e4853deef7e10d77cc2447c695",
+        "java/src/shared/UsageErrorSummary.java": "3e03687da31fa0a8049855fc815583c9aabd63e9",
+        "java/src/shared/RepositoryRoot.java": "40fa4d796cc68f423a61ed8308b45096dc4a760b"
+      },
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "repair-quote-anchor-contract",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Repair delivered NativeQuoteAnchors and its tests after review of Ant commit 3. Preserve public records and literal UTF-16 offsets; fix multiline context, bounds and incorrect tests.",
+      "acceptance": [
+        "Use both matchStartOffset and exclusive matchEndOffset; validate nonempty in-range offsets and nonnegative bounded context counts. Match text spans all touched lines including original CRLF and Unicode. Context counts begin outside entire matched span. Truncated flags mean actual source lines exist outside selected window; no phantom trailing empty line. Document contract.",
+        "Bound source and quote sizes, context line count and total matches (reject overflow explicitly instead of claiming uniqueness). Preserve overlapping matches, immutable result lists and source hash. Tests: multiline, invalid offsets, end-of-source, trailing newline, repeated quotes, match cap and context limit; correct inconsistent truncation assertions and remove fake hash placeholder.",
+        "Both production and test files must change. Java 17 standalone main, no JUnit. Compile and apply; planner will pin and execute reviewed result in next verification turn."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
       ],
       "apply": true,
-      "actions": [
+      "max_calls": 12,
+      "required_files": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
+      ],
+      "read_first": [
         {
-          "op": "create",
-          "path": "java/tests/NativeCorpusBenchmark.java",
-          "text": "import capabilities.NativeCorpus;\nimport java.nio.file.*;\nimport java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.AtomicBoolean;\nimport javax.swing.SwingUtilities;\n\n/** Synthetic-only repeatable baseline. Run main in IDEA; no private corpus or network. */\npublic final class NativeCorpusBenchmark {\n    static final int FILES=96, PARAGRAPHS=48, QUERIES=24;\n    static long ms(long ns){return TimeUnit.NANOSECONDS.toMillis(ns);}\n    static String marker(int n){return \"marker\"+(char)('a'+n/26)+(char)('a'+n%26);}\n    static long percentile(List<Long> values,double p){\n        if(values.isEmpty())return -1;\n        var sorted=new ArrayList<>(values);Collections.sort(sorted);\n        return sorted.get(Math.max(0,(int)Math.ceil(p*sorted.size())-1));\n    }\n    static void check(boolean b,String reason){if(!b)throw new AssertionError(reason);}\n    static long heap(){Runtime r=Runtime.getRuntime();return r.totalMemory()-r.freeMemory();}\n    public static void main(String[] args)throws Exception{\n        Path temp=Files.createTempDirectory(\"corpus-benchmark\");\n        ScheduledExecutorService ticker=Executors.newSingleThreadScheduledExecutor();\n        ExecutorService scanThread=Executors.newSingleThreadExecutor();\n        AtomicBoolean pending=new AtomicBoolean();\n        List<Long> beats=Collections.synchronizedList(new ArrayList<>());\n        try{\n            Path input=Files.createDirectory(temp.resolve(\"texts\"));\n            for(int i=0;i<FILES;i++){\n                StringBuilder b=new StringBuilder();\n                for(int j=0;j<PARAGRAPHS;j++){\n                    b.append(marker(i)).append(\" river garden water passage \")\n                     .append(j).append(\" synthetic benchmark repeated terms.\\n\\n\");\n                }\n                Files.writeString(input.resolve(\"note-\"+i+\".md\"),b);\n            }\n            SwingUtilities.invokeAndWait(()->{});\n            ticker.scheduleAtFixedRate(()->{\n                if(pending.compareAndSet(false,true)){\n                    long start=System.nanoTime();\n                    SwingUtilities.invokeLater(()->{\n                        beats.add(System.nanoTime()-start);pending.set(false);\n                    });\n                }\n            },0,20,TimeUnit.MILLISECONDS);\n            NativeCorpus writer=new NativeCorpus(temp.resolve(\"index\"));\n            NativeCorpus reader=new NativeCorpus(temp.resolve(\"index\"));\n            long initialHeap=heap(),start=System.nanoTime();\n            Future<?> scan=scanThread.submit(()->{\n                try{writer.scan(input,m->{},()->Thread.currentThread().isInterrupted());}\n                catch(Exception ex){throw new CompletionException(ex);}\n            });\n            List<Long> concurrent=new ArrayList<>();\n            int probes=0;\n            while(!scan.isDone()&&probes++<100){\n                long q=System.nanoTime();reader.search(marker(0),10);\n                concurrent.add(System.nanoTime()-q);\n                Thread.sleep(20);\n            }\n            scan.get(120,TimeUnit.SECONDS);\n            long indexNs=System.nanoTime()-start;\n            ticker.shutdownNow();\n            SwingUtilities.invokeAndWait(()->{});\n            check(((Number)writer.stats().get(\"files\")).intValue()==FILES,\"source count\");\n            List<Long> first=new ArrayList<>(),warm=new ArrayList<>();\n            for(int i=1;i<=QUERIES;i++){\n                String query=marker(i)+\" river\";\n                long q=System.nanoTime();var a=reader.search(query,10);first.add(System.nanoTime()-q);\n                check(!a.isEmpty(),\"expected hit \"+i);\n                q=System.nanoTime();var b=reader.search(query,10);warm.add(System.nanoTime()-q);\n                check(a.equals(b),\"cached results differ\");\n                check(reader.passage(a.get(0).get(\"id\")).get(\"body\").toString().contains(marker(i)),\"provenance\");\n            }\n            check(reader.search(\"nonexistentzzmarker\",10).isEmpty(),\"absent term\");\n            System.out.printf(Locale.ROOT,\"files=%d input_paragraphs=%d index_ms=%d files_per_second=%.2f%n\",\n                FILES,FILES*PARAGRAPHS,ms(indexNs),FILES*1e9/indexNs);\n            System.out.printf(\"first_query_p50_ms=%d first_query_p95_ms=%d warm_p95_ms=%d%n\",\n                ms(percentile(first,.50)),ms(percentile(first,.95)),ms(percentile(warm,.95)));\n            System.out.printf(\"concurrent_queries=%d concurrent_p95_ns=%d edt_samples=%d edt_p95_ns=%d heap_delta_bytes=%d%n\",\n                concurrent.size(),percentile(concurrent,.95),beats.size(),percentile(beats,.95),heap()-initialHeap);\n            System.out.println(\"First-query measurements are not OS-cache-cold; heap delta is not peak memory.\");\n            System.out.println(\"NativeCorpusBenchmark completed; compare identical fixture and environment before/after.\");\n        }finally{\n            ticker.shutdownNow();scanThread.shutdownNow();\n            if(!scanThread.awaitTermination(10,TimeUnit.SECONDS)){\n                System.err.println(\"Scan still stopping; synthetic temporary directory retained.\");\n            }else try(var paths=Files.walk(temp)){\n                for(Path path:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);\n            }\n        }\n    }\n}\n"
+          "path": "java/src/capabilities/NativeQuoteAnchors.java",
+          "start": 1,
+          "count": 150
+        },
+        {
+          "path": "java/tests/NativeQuoteAnchorsTest.java",
+          "start": 1,
+          "count": 180
+        }
+      ],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "repair-error-summary-contract",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Repair delivered UsageErrorSummary and fixture. Use existing shared.Json; return safe repeatable schema-1 session aggregates, not arbitrary log metadata.",
+      "acceptance": [
+        "Remove static processedFiles and bespoke JSON parser; use shared.Json. Each call independently scans bounded regular local JSONL files, identifies valid schema-1 session_start with valid session ID, deduplicates sessions deterministically, tolerates malformed/incomplete tails, skips unreadable files and malformed frames without discarding valid groups. Avoid symlinks and oversized reads; enforce file count/total-byte/group/count caps.",
+        "Never emit arbitrary instrument, operation, type or frame source strings. Use conservative finite known-ID allowlists informed by UsageTelemetry/ErrorDetails; unknowns map to fixed other categories. Source is a known repository identifier, not a path. No raw exception message or user content. Preserve ErrorGroup API; document counting of multiple frames.",
+        "Tests: repeated call stability, same session under two filenames, append/new error visibility, malformed frames/tails, unsafe metadata rejection, count bounds and real schema-1 writer shape. Java 17 standalone main, both files change. Compile/apply; planner will pin and execute reviewed result next."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java",
+        "java/src/shared/Json.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/shared/ErrorDetails.java",
+        "docs/PLAYGROUND-TELEMETRY.md"
+      ],
+      "apply": true,
+      "max_calls": 16,
+      "required_files": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java"
+      ],
+      "write_scope": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/shared/UsageErrorSummary.java",
+          "start": 1,
+          "count": 145
+        },
+        {
+          "path": "java/tests/UsageErrorSummaryTest.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 18,
+          "count": 50
+        },
+        {
+          "path": "java/src/shared/ErrorDetails.java",
+          "start": 1,
+          "count": 50
+        },
+        {
+          "path": "java/src/shared/Json.java",
+          "start": 1,
+          "count": 100
         }
       ],
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
@@ -253,48 +401,6 @@
       }
     },
     {
-      "id": "build-15-quote-anchors",
-      "lane": "exploration",
-      "kind": "code",
-      "objective": "Implement a native quote anchoring and code-window capability for Playground Build 15. It must preserve exact source provenance and distinguish unique matches, ambiguity and no match. Do not invent or alter existing conversation import formats.",
-      "acceptance": [
-        "Create NativeQuoteAnchors.java and NativeQuoteAnchorsTest.java only. Accept explicit source identifier, bounded text and literal nonempty quote; report exact UTF-16 start/end offsets, 1-based line numbers, SHA-256 of source text and all bounded matches, including overlapping matches if documented.",
-        "Offer a bounded source-line context window around a selected match, preserving original line endings and exact quote. Label ambiguity and truncation; never choose an arbitrary duplicate as uniquely anchored; no fuzzy matching or filesystem mutation.",
-        "Regression source covers repeated quotes, CRLF, Unicode, no match, context boundaries and limit behavior. Compile and apply.",
-        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
-      ],
-      "depends_on": [],
-      "scope": [
-        "java/src/capabilities/NativeQuoteAnchors.java",
-        "java/tests/NativeQuoteAnchorsTest.java",
-        "java/src/capabilities/CorpusImport.java",
-        "java/src/capabilities/NativeCorpus.java"
-      ],
-      "apply": true,
-      "read_first": [
-        {
-          "path": "java/src/capabilities/CorpusImport.java",
-          "start": 20,
-          "count": 40
-        },
-        {
-          "path": "java/src/capabilities/NativeCorpus.java",
-          "start": 238,
-          "count": 57
-        }
-      ],
-      "max_calls": 10,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
-      "required_files": [
-        "java/src/capabilities/NativeQuoteAnchors.java",
-        "java/tests/NativeQuoteAnchorsTest.java"
-      ],
-      "write_scope": [
-        "java/src/capabilities/NativeQuoteAnchors.java",
-        "java/tests/NativeQuoteAnchorsTest.java"
-      ]
-    },
-    {
       "id": "build-22-graph-traversal",
       "lane": "exploration",
       "kind": "code",
@@ -374,56 +480,6 @@
         "java/src/shared/UsageTelemetry.java",
         "java/src/shared/TelemetryRevision.java",
         "java/tests/TelemetryRevisionTest.java"
-      ]
-    },
-    {
-      "id": "review-error-groups",
-      "lane": "stabilization",
-      "kind": "code",
-      "objective": "Add an independent native Java error-summary helper (shared/UsageErrorSummary.java), reading local schema-1 JSONL and grouping safe fixed instrument, operation, type, source location and counts. No modifications to existing telemetry writer or colony engine. Do not expose raw log content.",
-      "acceptance": [
-        "Native helper and fixture regression source; deduplicate session IDs, skip malformed or incomplete tails, bound file reads, filter unsafe metadata; no raw error messages",
-        "Make actual Java changes and verify them; no Python or external dependencies.",
-        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
-      ],
-      "depends_on": [
-        "audit-telemetry"
-      ],
-      "scope": [
-        "java/src/shared/UsageErrorSummary.java",
-        "java/tests/UsageErrorSummaryTest.java",
-        "docs/PLAYGROUND-TELEMETRY.md",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/shared/ErrorDetails.java",
-        "java/src/shared/Json.java"
-      ],
-      "max_calls": 10,
-      "apply": true,
-      "read_first": [
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 150,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/ErrorDetails.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/Json.java",
-          "start": 1,
-          "count": 110
-        }
-      ],
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
-      "required_files": [
-        "java/src/shared/UsageErrorSummary.java",
-        "java/tests/UsageErrorSummaryTest.java"
-      ],
-      "write_scope": [
-        "java/src/shared/UsageErrorSummary.java",
-        "java/tests/UsageErrorSummaryTest.java"
       ]
     }
   ]

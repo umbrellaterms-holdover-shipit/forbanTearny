@@ -120,7 +120,7 @@ public final class AntWorkspace {
         safe(p);
         if(scope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Outside job scope: "+p);
         if(write&&writeScope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Write outside authorized deliverables: "+p);
-        if(write&&(PROTECTED.contains(p)||p.startsWith("java/src/capabilities/Ant")||p.startsWith("src/forbantearny/llm/")||
+        if(write&&(PROTECTED.contains(p)||p.startsWith("java/src/capabilities/Ant")||p.equals("docs/PLAYGROUND-PLAN.md")||p.equals("docs/WORKER-ANTS.md")||p.startsWith("src/forbantearny/llm/")||
             p.startsWith("src/forbantearny/playground/error_details")||p.startsWith("java/src/shared/Json")))
             throw new IllegalArgumentException("Worker infrastructure protected");
         path(root,p);return p;
