@@ -55,7 +55,12 @@ public final class GenefallGraph {
             else{
                 int off=0;for(int p:new int[]{n.parent(),n.extra()})if(p>=0){float[] v=values[p];System.arraycopy(v,0,in,off,v.length);off+=v.length;}
                 if(kind.equals("muscle")){
-                    for(int k=0;k<out.length;k++){float v=in.length==0?0:in[k%in.length];out[k]=Float.isFinite(v)?Math.max(0,Math.min(1,v)):0;motors[starts[i]+k]=out[k];}
+                    float[] primary=n.parent()<0?null:values[n.parent()],secondary=n.extra()<0?null:values[n.extra()];
+                    for(int k=0;k<out.length;k++){float v=0;int contributors=0;
+                        if(primary!=null&&primary.length>0){v+=primary[k%primary.length];contributors++;}
+                        if(secondary!=null&&secondary.length>0){v+=secondary[k%secondary.length];contributors++;}
+                        v/=Math.max(1,contributors);out[k]=Float.isFinite(v)?Math.max(0,Math.min(1,v)):0;motors[starts[i]+k]=out[k];
+                    }
                 }else if(in.length==0)Arrays.fill(out,0);
                 else{
                     Arrays.fill(out,0);float[] past=history[i];int channels=in.length,width=out.length;
@@ -91,7 +96,7 @@ public final class GenefallGraph {
                     for(int tap=0;tap<b.taps();tap++)for(int z=0;z<width;z++){
                         int dest=b.start()+(tap*b.inputs()+off+k)*b.width()+z;
                         if(oldOff>=0&&from>=0&&from<regions.get(original).width()){next.weights[dest]=sign*champion[a.start()+(tap*a.inputs()+oldOff+from)*a.width()+z];copied++;}
-                        else next.weights[dest]=0;
+                        else if(anatomy!=null)next.weights[dest]=0; // new anatomical channels do not disrupt inherited behavior; deliberate wires use genetic initialization
                     }
                 }off+=len;
             }

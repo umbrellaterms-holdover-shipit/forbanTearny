@@ -118,7 +118,7 @@ final class GenefallBrainHud {
                 label(g,"Activation: "+n.activation(),1004,213,15,INK);button(g,"Change activation",1004,226,252,34,true);
             }else if(!legacy()){
                 int first=policy.channelStart(selected),count=policy.channelCount(selected);label(g,count+" automatically assigned channels",1004,171,14,INK);
-                label(g,sensor(selected)?"Measured physical signals":"Continuous contraction 0–1",1004,195,14,MUTED);
+                label(g,sensor(selected)?"Measured physical signals":"Continuous pull · mean of inputs",1004,195,13,MUTED);
                 for(int j=0;j<Math.min(count,3);j++)label(g,sensor(selected)?sensorName(first+j):"Muscle "+(first+j+1),1004,218+j*20,13,INK);
             }
             if(!legacy()&&!sensor(selected)){
@@ -152,8 +152,8 @@ final class GenefallBrainHud {
         if(placing==null)return;String kind=placing;placing=null;
         var specs=new ArrayList<>(policy.specs());if(specs.size()>=GenefallGraph.LIMIT){game.say("128-block graph budget reached.");return;}
         specs.add(switch(kind){case "sensor"->new Spec(-1,-1,1,"sensor");case "muscle"->new Spec(-1,-1,1,"muscle");case "Conv1D"->new Spec(-1,-1,8,"tanh",3);default->new Spec(-1,-1,8,"tanh");});
-        if(edit(specs,true,null)){selected=specs.size()-1;positions.get(selected).setLocation(point.x-NW*.5,point.y-NH*.5);}
-        game.report("brain-add-block",false,true,0);
+        boolean ok=edit(specs,true,null);if(ok){selected=specs.size()-1;positions.get(selected).setLocation(point.x-NW*.5,point.y-NH*.5);}
+        game.report("brain-add-block",false,ok,0);
     }
     void grow(){
         if(legacy()){game.say("Use Random Graph to upgrade the legacy graph first.");return;}prepare();

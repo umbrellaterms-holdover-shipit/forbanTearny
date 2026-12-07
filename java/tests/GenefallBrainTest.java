@@ -87,6 +87,8 @@ public final class GenefallBrainTest{
         check(Arrays.equals(routed.act(new float[]{.1f,.4f,.7f,.9f}),new float[]{.1f,.4f,.7f,.9f}),"independent sensor and muscle routing");
         var changed=new ArrayList<>(explicit);changed.set(2,new GenefallBrain.Spec(-1,-1,1,"muscle"));
         var detached=new GenefallBrain.Policy(bytes,4,4,changed);check(Arrays.equals(detached.act(new float[]{.1f,.4f,.7f,.9f}),new float[]{0,0,.7f,.9f}),"unwired muscles relaxed");
+        var mixed=new GenefallBrain.Policy(bytes,4,2,List.of(new GenefallBrain.Spec(-1,-1,1,"sensor"),new GenefallBrain.Spec(-1,-1,1,"sensor"),new GenefallBrain.Spec(0,1,1,"muscle")));
+        float[] mixedOut=mixed.act(new float[]{.2f,.4f,.6f,.8f});check(Math.abs(mixedOut[0]-.4f)<1e-6&&Math.abs(mixedOut[1]-.6f)<1e-6,"both incoming motor wires contribute");
         var outOfOrder=List.of(new GenefallBrain.Spec(2,-1,1,"muscle"),new GenefallBrain.Spec(-1,-1,1,"sensor"),new GenefallBrain.Spec(1,-1,1,"linear"));
         var explicitPolicy=new GenefallBrain.Policy(bytes,1,1,outOfOrder);explicitPolicy.weights[0]=1;check(explicitPolicy.act(new float[]{.35f})[0]==.35f,"arbitrary node placement order");
         var cyclic=new ArrayList<>(outOfOrder);cyclic.set(2,new GenefallBrain.Spec(3,-1,1,"linear"));cyclic.add(new GenefallBrain.Spec(2,-1,1,"linear"));
