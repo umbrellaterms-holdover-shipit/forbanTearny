@@ -24,51 +24,78 @@ final class AntInference {
     private final String arm=UUID.randomUUID().toString();
     private final long cap;
     private final String apiKey,model;
-    private long spent,reserved,callsMade,unknown;
+    private long spent,reserved,callsMade,unknown,priorUnknown,estimated,reconciled;
 
     AntInference(Path root,Path local,String model,double budget)throws Exception{
         this.model=model;this.cap=Math.round(budget*1_000_000);this.apiKey=key(root);
         calls=local.resolve("calls");archiveRoot=root.resolve("telemetry/conversations");
         Files.createDirectories(calls);Files.createDirectories(archiveRoot);
+        Map<String,Path> unsettled=new HashMap<>();
         try(var paths=Files.list(calls)){
             for(Path p:paths.filter(x->x.getFileName().toString().endsWith(".json")).toList()){
                 Map<?,?> m=readJson(p);
-                if(!"known".equals(m.get("state"))){
-                    unknown++;
-                    if("pending".equals(m.get("state"))){
-                        Map<String,Object> row=new LinkedHashMap<>();m.forEach((k,v)->row.put(String.valueOf(k),v));
-                        row.put("state","unknown");json(p,row);
-                    }
-                }
+                if(!"known".equals(m.get("state")))unsettled.put(text(m,"id"),p);
             }
         }
-        // The retired Python ledger cannot be read with standard Java. Archived
-        // request/reply records are checked for uncertain legacy charges below.
+        // The provider response is archived before settlement. An interrupted
+        // write can therefore leave a valid charge in the archive but no receipt.
+        Map<String,Long> recovered=new HashMap<>();Set<String> inconsistent=new HashSet<>();
+        Set<String> legacyUnresolved=new HashSet<>();
         try(var paths=Files.list(archiveRoot)){
-            for(Path p:paths.filter(x->x.getFileName().toString().endsWith(".jsonl")).toList()){
-                if(p.getFileName().toString().startsWith("native-"))continue;
-                Set<String> unresolved=new HashSet<>();
+            for(Path p:paths.filter(x->x.getFileName().toString().endsWith(".jsonl")&&
+                Files.isRegularFile(x,LinkOption.NOFOLLOW_LINKS)).toList()){
+                boolean nativeLog=p.getFileName().toString().startsWith("native-");
+                if(nativeLog&&unsettled.isEmpty())continue;
+                // Archives are never pruned. Oversized logs remain unresolved,
+                // rather than risking unbounded recovery memory on startup.
+                if(Files.size(p)>32L*1024*1024)continue;
+                Set<String> pending=new HashSet<>();
                 try(var lines=Files.lines(p,StandardCharsets.UTF_8)){
                     var iterator=lines.iterator();
                     while(iterator.hasNext()){
-                        String line=iterator.next();
                         try{
-                            Map<?,?> event=map(Json.read(line));Object id=event.get("request_id");
+                            Map<?,?> event=map(Json.read(iterator.next()));Object id=event.get("request_id");
                             if(!(id instanceof String rid))continue;
-                            if("request".equals(event.get("event")))unresolved.add(rid);
-                            if("response".equals(event.get("event"))&&cost(event.get("response"))!=null)unresolved.remove(rid);
-                        }catch(RuntimeException ignored){/* interrupted or legacy record */}
+                            if(!nativeLog&&"request".equals(event.get("event")))pending.add(rid);
+                            if(!"response".equals(event.get("event")))continue;
+                            Long charge=archivedCost(event);
+                            if(charge==null)continue;
+                            pending.remove(rid);
+                            if(unsettled.containsKey(rid)){
+                                Long previous=recovered.putIfAbsent(rid,charge);
+                                if(previous!=null&&!previous.equals(charge))inconsistent.add(rid);
+                            }
+                        }catch(IllegalArgumentException ignored){/* incomplete or invalid archive line */}
                     }
-                }
-                unknown+=unresolved.size();
+                }catch(java.io.UncheckedIOException ignored){/* preserve unresolved state */}
+                if(!nativeLog)legacyUnresolved.addAll(pending);
             }
         }
+        for(var e:unsettled.entrySet()){
+            Map<?,?> old=readJson(e.getValue());
+            Map<String,Object> row=new LinkedHashMap<>();old.forEach((k,v)->row.put(String.valueOf(k),v));
+            Long charge=inconsistent.contains(e.getKey())?null:recovered.get(e.getKey());
+            if(charge!=null){
+                row.put("state","known");row.put("cost",charge);row.put("reconciled_from","conversation_archive");reconciled++;
+            }else{
+                row.put("state","unknown");priorUnknown++;
+            }
+            json(e.getValue(),row);
+        }
+        legacyUnresolved.removeAll(unsettled.keySet());priorUnknown+=legacyUnresolved.size();
+    }
+    static Long archivedCost(Map<?,?> event){
+        Object raw=event.get("raw");
+        if(raw instanceof String body){
+            try{return cost(Json.read(body));}catch(IllegalArgumentException ex){return null;}
+        }
+        return cost(event.get("response"));
     }
     static String key(Path root)throws IOException{return shared.PlaygroundCredentials.openRouterKey(root);}
-    synchronized Map<String,Object> metrics(){return Map.of("calls",callsMade,"spent",spent,"reserved",reserved,"unknown",unknown,"cap",cap);}
-    synchronized boolean available(){return !apiKey.isBlank()&&unknown==0&&callsMade<128&&spent+reserved+RESERVE<=cap;}
+    synchronized Map<String,Object> metrics(){return Map.of("calls",callsMade,"spent",spent,"reserved",reserved,"unknown",unknown,"prior_unknown",priorUnknown,"estimated",estimated,"reconciled",reconciled,"cap",cap);}
+    synchronized boolean available(){return !apiKey.isBlank()&&callsMade<128&&spent+estimated+reserved+RESERVE<=cap;}
     String unavailable(){
-        synchronized(this){if(apiKey.isBlank())return "Set your OpenRouter key in Playground Settings, then Drain and Wake again";if(unknown>0)return "Unknown charge; paid work paused";return "Estimated run allowance exhausted";}
+        synchronized(this){if(apiKey.isBlank())return "Set your OpenRouter key in Playground Settings, then Drain and Wake again";if(callsMade>=128)return "Run request limit reached";return "Estimated run allowance exhausted (including unpriced requests)";}
     }
     synchronized String reserve(String job)throws Exception{
         if(!available())throw new IOException(unavailable());
@@ -87,7 +114,7 @@ final class AntInference {
         Map<String,Object> row=new LinkedHashMap<>();prior.forEach((k,v)->row.put(String.valueOf(k),v));
         row.put("state",cost==null?"unknown":"known");if(cost!=null)row.put("cost",cost);
         json(p,row);reserved-=RESERVE;
-        if(cost==null)unknown++;else spent+=cost;
+        if(cost==null){unknown++;estimated+=RESERVE;}else spent+=cost;
     }
     Path archive(String attempt){return archiveRoot.resolve("native-"+attempt+".jsonl");}
     static void append(Path path,Map<String,?> data)throws IOException{
@@ -112,7 +139,8 @@ final class AntInference {
             append(archive,Map.of("event","response","request_id",id,"http_status",reply.statusCode(),"raw",reply.body()));
             Map<?,?> response=map(Json.read(reply.body()));
             Long charge=cost(response);settle(id,charge);settled=true;
-            if(charge==null)throw new IOException("Provider did not report cost; paid work paused");
+            // Missing cost is estimated against this arm; a usable reply is
+            // still usable. Never claim an estimated charge is provider-confirmed.
             if(reply.statusCode()<200||reply.statusCode()>=300||response.containsKey("error"))throw new IOException("Provider rejected request");
             return response;
         }catch(Exception e){

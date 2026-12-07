@@ -123,6 +123,26 @@ public final class NativeAntTest {
             require(AntColony.blocker(Map.of("status","failed","report",Map.of("message","Compiler missing"))).equals("Compiler missing"));
             require(AntInference.cost(Map.of("usage",Map.of("cost",.001)))==1000L);
             require(AntInference.cost(Map.of("usage",Map.of()))==null);
+            require(AntInference.archivedCost(Map.of("raw","{\"usage\":{\"cost\":0.00125}}"))==1250L);
+            require(AntInference.archivedCost(Map.of("raw","not JSON"))==null);
+            require(AntInference.archivedCost(Map.of("response",Map.of("usage",Map.of("cost",.002))))==2000L);
+            // No network calls. A stale reservation can be settled from the
+            // saved raw response, while unpriced new requests consume allowance.
+            Path billRoot=root.resolve("billing-fixture");Files.createDirectories(billRoot);
+            Files.writeString(billRoot.resolve("openrouter.key"),"fixture-key");
+            Path ledger=billRoot.resolve(".worker-ants/native"),calls=ledger.resolve("calls");
+            String recoveredId="00000000-0000-0000-0000-000000000004",unknownId="00000000-0000-0000-0000-000000000005";
+            json(calls.resolve(recoveredId+".json"),Map.of("id",recoveredId,"state","pending"));
+            json(calls.resolve(unknownId+".json"),Map.of("id",unknownId,"state","unknown"));
+            AntInference.append(billRoot.resolve("telemetry/conversations/native-fixture.jsonl"),Map.of("event","response","request_id",recoveredId,"raw","{\"usage\":{\"cost\":0.00125}}"));
+            var bill=new AntInference(billRoot,ledger,AntInference.DEFAULT_MODEL,.025);
+            require(num(bill.metrics().get("reconciled"))==1&&num(bill.metrics().get("prior_unknown"))==1);
+            require(bill.available());
+            require("known".equals(readJson(calls.resolve(recoveredId+".json")).get("state")));
+            String firstCall=bill.reserve("fixture");bill.settle(firstCall,null);
+            require(num(bill.metrics().get("estimated"))==AntInference.RESERVE&&bill.available());
+            String secondCall=bill.reserve("fixture");bill.settle(secondCall,null);
+            require(!bill.available()&&num(bill.metrics().get("unknown"))==2);
             Path log=root.resolve("telemetry/conversations/test.jsonl");
             AntInference.append(log,Map.of("event","response","raw","{\"reasoning\":\"retained\"}"));
             require(Files.readString(log).contains("retained"));

@@ -22,6 +22,7 @@ public final class AntColonyPlayground {
     private boolean changingCompiler;
     private CompilerDiscovery.Choice lastCompiler=CompilerDiscovery.AUTO;
     private final JLabel summary=Theme.caption("Reading local job board / Java native…");
+    private final JLabel billingSummary=Theme.caption("");
     private final DefaultTableModel rows=new DefaultTableModel(new Object[]{"Job","Kind","State","Staged","In checkout","Blocker / objective"},0){
         @Override public boolean isCellEditable(int r,int c){return false;}
     };
@@ -99,7 +100,7 @@ public final class AntColonyPlayground {
             }catch(Exception e){UsageTelemetry.reportFailure(toy.frame,"settings-read",e);toy.status.setText("Credential configuration unavailable. Open Settings.");return;}
         }
         if(cap>0 && JOptionPane.showConfirmDialog(toy.frame,
-            "Run the local job board using OpenRouter? Scoped committed source and job instructions will be sent to the configured model. Full conversations stay in local telemetry. The USD allowance is an estimate, not a guaranteed provider limit.",
+            "Run the local job board using OpenRouter? Scoped committed source and job instructions will be sent to the configured model. Full conversations stay in local telemetry. The USD allowance applies to this new run; earlier unknown charges remain recorded separately. Interrupted jobs may retry. Unpriced new requests count as estimated $0.01 each. The allowance is an estimate, not a guaranteed provider limit.",
             "Authorize this run",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac);
     }
@@ -169,7 +170,7 @@ public final class AntColonyPlayground {
         actions.add(Theme.action("Set parallelism",()->command("ant-limit",parallel.getValue())));
         actions.add(new JLabel("Compiler"));compiler.setPrototypeDisplayValue(new CompilerDiscovery.Choice("Installed JDK / choose file…",""));compiler.addActionListener(e->selectCompiler());actions.add(compiler);
         actions.add(Theme.action("Conversations…",this::openArchives));top.add(actions);
-        top.add(summary);
+        top.add(summary);top.add(billingSummary);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getSelectionModel().addListSelectionListener(e->{if(!e.getValueIsAdjusting())showReceipt();});
         for(JTextArea a:new JTextArea[]{events,receipt}){a.setEditable(false);a.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));a.setLineWrap(true);a.setWrapStyleWord(true);}
@@ -202,9 +203,11 @@ public final class AntColonyPlayground {
         String state=text(m,"state");armed=!(state.equals("idle")||state.equals("blocked"));
         Map<?,?> b=m.get("budget") instanceof Map<?,?> map?map:Map.of();
         List<?> active=list(m.get("active"));long thinking=active.stream().filter(x->x instanceof Map<?,?> a&&"thinking".equals(a.get("phase"))).count();
-        summary.setText(String.format(Locale.ROOT,"%s%s  |  %d workers  /  %d thinking  /  limit %s  |  $%.4f charged  +  $%.4f reserved  /  $%.2f allowance  |  %d unknown charges",
-            state.toUpperCase(Locale.ROOT),Boolean.TRUE.equals(m.get("paused"))?" (paused)":"",active.size(),thinking,m.get("limit"),
-            number(b.get("spent"))/1e6,number(b.get("reserved"))/1e6,number(b.get("cap"))/1e6,number(b.get("unknown"))));
+        summary.setText(String.format(Locale.ROOT,"%s%s | %d workers / %d thinking | limit %s",
+            state.toUpperCase(Locale.ROOT),Boolean.TRUE.equals(m.get("paused"))?" (paused)":"",active.size(),thinking,m.get("limit")));
+        billingSummary.setText(String.format(Locale.ROOT,"$%.4f confirmed + $%.4f estimated + $%.4f reserved / $%.2f new-run allowance | %d historical unresolved | %d new unpriced",
+            number(b.get("spent"))/1e6,number(b.get("estimated"))/1e6,number(b.get("reserved"))/1e6,number(b.get("cap"))/1e6,
+            number(b.get("prior_unknown")),number(b.get("unknown"))));
         long staged=0,matching=0,appliedJobs=0;
         for(Object o:list(m.get("jobs")))if(o instanceof Map<?,?> j){
             if(j.get("delivery") instanceof Map<?,?> d){staged+=number(d.get("staged"));matching+=number(d.get("matching_checkout"));}
@@ -234,8 +237,7 @@ public final class AntColonyPlayground {
             log.append(text(e,"seq")).append("  ").append(text(e,"job")).append("  /  ").append(text(e,"phase")).append("  ").append(text(e,"detail")).append('\n');
         String s=log.toString();if(!s.equals(events.getText())){events.setText(s);events.setCaretPosition(events.getDocument().getLength());}
         field.active=active;field.jobs=jobs;field.waitingReason=text(m,"waiting_reason");field.repaint();
-        if(number(b.get("unknown"))>0)toy.status.setText("Unknown charge: paid requests paused. Local mechanics remain available.");
-        else if(state.equals("waiting"))toy.status.setText(text(m,"waiting_reason"));
+        if(state.equals("waiting"))toy.status.setText(text(m,"waiting_reason"));
         else if(m.get("paid_status") instanceof String reason&&!reason.isBlank())toy.status.setText(reason);
     }
     private void showReceipt(){

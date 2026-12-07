@@ -171,6 +171,7 @@ public final class AntColony {
             for(Path p:paths.filter(x->x.getFileName().toString().endsWith(".json")).toList()){
                 Map<?,?> old=readJson(p);if("running".equals(old.get("status"))){
                     Map<String,Object> row=new LinkedHashMap<>();old.forEach((k,v)->row.put(String.valueOf(k),v));row.put("status","interrupted");
+                    row.put("report",Map.of("reason","Previous process ended before job completed; saved files and paid archives retained"));
                     json(p,row);
                 }
             }
@@ -192,12 +193,13 @@ public final class AntColony {
         }
         return String.valueOf(receipt.get("status"));
     }
-    int requeue(List<Job> board,boolean includePaid)throws Exception{
+    int requeue(List<Job> board,boolean includePaid)throws Exception{return requeue(board,includePaid,false);}
+    int requeue(List<Job> board,boolean includePaid,boolean interruptedOnly)throws Exception{
         int count=0;
         Path history=local.resolve("receipt-history");Files.createDirectories(history);
         for(Job j:board){
             Map<?,?> r=result(j);String status=text(r,"status");
-            if(!retryable(status)||(!includePaid&&!freeJob(j)))continue;
+            if(!retryable(status)||(!includePaid&&!freeJob(j)&&!(interruptedOnly&&"interrupted".equals(status))))continue;
             // Move the current receipt to a unique historical path under the
             // colony OS lease. The absent current receipt means queued.
             Path prior=receipt(j);
@@ -213,8 +215,10 @@ public final class AntColony {
         try(FileChannel channel=FileChannel.open(lock,CREATE,WRITE);FileLock held=channel.tryLock()){
             if(held==null)throw new IOException("Another colony is running");
             recover();inference=new AntInference(root,local,model,budget);
-            int freeRetries=requeue(load(),false);
-            if(freeRetries>0)event("colony","retry",freeRetries+" unfinished zero-inference jobs requeued");
+            int freeRetries=requeue(load(),false,budget>0);
+            if(freeRetries>0)event("colony","retry",freeRetries+" unfinished mechanical or interrupted jobs requeued");
+            var billing=inference.metrics();
+            event("colony","billing",billing.get("reconciled")+" historical charges recovered; "+billing.get("prior_unknown")+" unresolved historical charges retained separately");
             event("colony","ready","Watching local job board (Java native)");
             ExecutorService pool=Executors.newFixedThreadPool(16,r->{Thread t=new Thread(r,"native-ant");t.setDaemon(true);return t;});
             Map<Future<?>,String> running=new LinkedHashMap<>();int submitted=0;
