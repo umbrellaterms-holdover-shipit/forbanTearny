@@ -2,6 +2,222 @@
   "schema": 1,
   "jobs": [
     {
+      "id": "kanban-first-repair-grid",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Make the existing Kanban UI invoke real model editing operations.",
+      "acceptance": [
+        "Remove ID substring membership heuristics, global collapse boolean, placeholder add/rename/edit and no-op drop/moveCard. Use actual model card lane/column IDs and ordered cell membership. All visible add, rename, delete, drop and menu move actions must mutate authoritative model or report validation failure. Provide editor callback and per-lane collapse; actual add/reorder/delete lanes/columns, search/filter and drop mapping preserve hidden card order.",
+        "Render titles as plain text, not unescaped HTML. Drop indicator must be drawn in actual target cell coordinates without out-of-bounds component indices. Use Swing TransferHandler or headless-safe conditional native DnD. Align row labels and column headers when scrolling/resizing. Tests must instantiate in headless mode without reflection, exercise public move/add/rename operations and assert actual post-edit model state, cross-lane, invalid moves, hidden ordering and independent collapse. Manual Windows drag/drop remains separate.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-repair-model"
+      ],
+      "scope": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/toys/KanbanCardEditor.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/KanbanGrid.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/KanbanGridTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/toys/KanbanCardEditor.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 32,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "kanban-first-assemble",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Priority Kanban workspace: Deliver runnable Kanban workspace before dashboard.",
+      "acceptance": [
+        "Standalone IDEA Kanban config (toys.KanbanPlayground), default board, board picker/create/rename/delete, editable columns and definable collapsible swimlanes, create/edit/drag/reorder cards, labels/comments/checklists/dependencies/search. Reuse actual model/grid/editor/store. Separate from jobs/board.json; task creation/movement never wakes colony or creates assignment. No server, account or runtime inference.",
+        "Background serialized coalesced saves of immutable snapshots; visible saved/unsaved/error state; no overwrite after failed load; flush latest edits on close without freezing EDT or silent data loss. Test controller wiring and reopen. Standalone IDEA config first, launcher link later to avoid competing writers.",
+        "Register stable kanban instrument and fixed action/operation IDs in UsageTelemetry; preserve other IDs, no board/card titles, IDs, paths or contents logged. Catalogue/progress entries with actual verification only. Responsive 930x580 and 1250x800 with scroll; manual Windows drag and resize remain separate.",
+        "Java 17, existing dependencies only, standalone main regression with explicit assertions. Actual scoped changes in every required file. No paid runtime calls, automatic colony execution or Git writes. No private card data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-store",
+        "kanban-first-canvas",
+        "kanban-first-card-editor",
+        "kanban-first-repair-grid",
+        "kanban-first-repair-store",
+        "kanban-first-repair-editor"
+      ],
+      "scope": [
+        "java/src/toys/KanbanPlayground.java",
+        "java/tests/KanbanWorkspaceTest.java",
+        ".run/Kanban.run.xml",
+        "java/src/shared/UsageTelemetry.java",
+        "docs/PLAYGROUND-CATALOG.md",
+        "docs/PLAYGROUND-PROGRESS.md",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/capabilities/KanbanStore.java",
+        "java/src/toys/KanbanGrid.java",
+        "java/src/toys/KanbanCardEditor.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/NativeToy.java",
+        ".run/Germarium.run.xml"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KanbanPlayground.java",
+        "java/tests/KanbanWorkspaceTest.java",
+        ".run/Kanban.run.xml",
+        "java/src/shared/UsageTelemetry.java",
+        "docs/PLAYGROUND-CATALOG.md",
+        "docs/PLAYGROUND-PROGRESS.md"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KanbanPlayground.java",
+        "java/tests/KanbanWorkspaceTest.java",
+        ".run/Kanban.run.xml",
+        "java/src/shared/UsageTelemetry.java",
+        "docs/PLAYGROUND-CATALOG.md",
+        "docs/PLAYGROUND-PROGRESS.md"
+      ],
+      "write_scope": [
+        "java/src/toys/KanbanPlayground.java",
+        "java/tests/KanbanWorkspaceTest.java",
+        ".run/Kanban.run.xml",
+        "java/src/shared/UsageTelemetry.java",
+        "docs/PLAYGROUND-CATALOG.md",
+        "docs/PLAYGROUND-PROGRESS.md"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/KanbanStore.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/KanbanGrid.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/KanbanCardEditor.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 32,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "c03-dashboard-shell-integration",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "C03 dashboard: Assemble approved dashboard in existing Ant Colony window.",
+      "acceptance": [
+        "Match approved mockup: compact header and controls, KPI cards, dials/donut, active work table, grouped dependencies, timeline, attention, trends, jobs and inspector. Responsive scroll/split/tabs at 930x580, prioritize status/budget/delivery, no overlap/clipping at 1250x800 or 1575x960. Dark Theme, existing app entry.",
+        "Use existing snapshot polling; preserve Wake confirmation and authorization, budget, parallelism, compiler, model, apply flag, Pause/Resume/Drain/Resume unfinished, Settings/Conversations and immediate X disposal/nonblocking drain. Existing commands semantically unchanged. No direct engine/credential access from widgets, no new paid calls. Existing telemetry ant-info/ant-refresh/nativeInput and error handling; never log user content.",
+        "Sync selection across timeline/graph/attention/inspector, stop history on close. Explain staged candidate, matching checkout, applied locally not committed, passed check type, reserved pending estimate and historical unknown. Live data only. Headless snapshot wiring fixture, manual Windows resize/lifecycle gate.",
+        "Java 17 Swing, existing Theme, no dependencies/downloads. Read-only monitoring; no Git writes, credentials, model calls, automatic wake or budget changes. Bounded data, nonblocking EDT, standalone main regression fixture; actual scoped source delivery."
+      ],
+      "depends_on": [
+        "c03-dashboard-dials",
+        "c03-dashboard-trends",
+        "c03-dashboard-activity",
+        "c03-dashboard-workgraph",
+        "c03-dashboard-job-inspector",
+        "c03-dashboard-slot-labels"
+      ],
+      "scope": [
+        "java/src/toys/AntColonyPlayground.java",
+        "java/tests/ColonyDashboardIntegrationTest.java",
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/src/toys/ColonyDashboardDials.java",
+        "java/src/toys/ColonyDashboardTrends.java",
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/src/toys/ColonyDashboardWorkGraph.java",
+        "java/src/toys/ColonyDashboardJobs.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/NativeToy.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/AntColonyPlayground.java",
+        "java/tests/ColonyDashboardIntegrationTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/AntColonyPlayground.java",
+        "java/tests/ColonyDashboardIntegrationTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/AntColonyPlayground.java",
+        "java/tests/ColonyDashboardIntegrationTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ColonyDashboardMetrics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/ColonyDashboardDials.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/ColonyDashboardTrends.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/ColonyDashboardActivity.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
       "id": "supervisor-corpus-index-io",
       "lane": "stabilization",
       "kind": "code",
@@ -46,7 +262,806 @@
       "acceptance_test": {
         "profile": "corpus-index-io",
         "fixture_blob": "134a2728f6eac6ca101b065712c9fe29efc0664d"
-      }
+      },
+      "planner_priority": true
+    },
+    {
+      "id": "c02-embedding-query-queue",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Keep Keflex Embedding Lab responsive during corpus word sampling.",
+      "acceptance": [
+        "Move actual corpus words and embedding generation off EDT with independent latest requests, show progress/errors, retain original word source and no stale rendering. Test rapid request/close using actual helper.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c02-latest-work-queue",
+        "c02-germarium-library-queue"
+      ],
+      "scope": [
+        "java/src/toys/KeflexEmbeddingLab.java",
+        "java/tests/EmbeddingQueryQueueTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/NativeEmbeddings.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KeflexEmbeddingLab.java",
+        "java/tests/EmbeddingQueryQueueTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KeflexEmbeddingLab.java",
+        "java/tests/EmbeddingQueryQueueTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/KeflexEmbeddingLab.java",
+        "java/tests/EmbeddingQueryQueueTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/KeflexEmbeddingLab.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeLatestWork.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "c06-germarium-lineage-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Extend actual Germarium with seeded passage exploration and reversible specimen lineage.",
+      "acceptance": [
+        "Pin passages, seed/breed/branch/back, show actual retrieval query/parent provenance, save/reopen explicit specimen collection, preserve reading room and existing 64 KiB controls. Fixture proves lineage callbacks/use of actual data; no private input or auto-index.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c06-genome-neighborhood",
+        "c08-genome-specimen-store",
+        "c02-germarium-library-queue",
+        "c02-embedding-query-queue"
+      ],
+      "scope": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumLineageIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/GenomeNeighborhood.java",
+        "java/src/capabilities/GenomeLineage.java",
+        "java/src/capabilities/GenomeSpecimenStore.java",
+        "java/src/capabilities/PassageMaterial.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumLineageIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumLineageIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumLineageIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/GermariumPlayground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/GermariumLibrary.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/GenomeNeighborhood.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "c07-resonance-terrarium-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Integrate actual Sound Terrarium into Resonance, preserving analysis and audio controls.",
+      "acceptance": [
+        "Navigable field, inspect/select/capture/breed real clips, save/reopen world, select creature into Resonance analysis, explicit play/stop and microphone reuse, close cleanup. Bounded render and no implicit monitoring. Headless model/controller regression.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c07-acoustic-field",
+        "c08-sound-world-store",
+        "c06-germarium-lineage-ui"
+      ],
+      "scope": [
+        "java/src/toys/ResonancePlayground.java",
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/TerrariumPanelTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/src/capabilities/TerrariumMix.java",
+        "java/src/capabilities/SoundLineage.java",
+        "java/src/capabilities/SoundWorldStore.java",
+        "java/src/capabilities/NativeAudio.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ResonancePlayground.java",
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/TerrariumPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ResonancePlayground.java",
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/TerrariumPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ResonancePlayground.java",
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/TerrariumPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ResonancePlayground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/SoundTerrarium.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/TerrariumMix.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "c09-thought-breeder-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Add source-backed offline thought breeding to Germarium, not a separate monolith.",
+      "acceptance": [
+        "Select two actual parent passages, explore associations/prompt, reject/pin/branch/revisit, display exact source and ancestry; offline by default. No live paid calls in this increment. Preserve earlier garden UI. Test panel's data flow and stale results.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c09-offline-thought-exploration",
+        "c06-germarium-lineage-ui",
+        "c07-resonance-terrarium-ui"
+      ],
+      "scope": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/ThoughtBreederPanel.java",
+        "java/tests/ThoughtBreederPanelTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/ThoughtExploration.java",
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/src/capabilities/ThoughtNovelty.java",
+        "java/src/capabilities/GenomeLineage.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/ThoughtBreederPanel.java",
+        "java/tests/ThoughtBreederPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/ThoughtBreederPanel.java",
+        "java/tests/ThoughtBreederPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/ThoughtBreederPanel.java",
+        "java/tests/ThoughtBreederPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/GermariumPlayground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ThoughtExploration.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ThoughtCollisions.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "c11-acoustic-ecology-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Extend Resonance terrarium with visible acoustic observation and controller response.",
+      "acceptance": [
+        "Selectable offline fixture controller and visible real signal vectors, adjustable perception/action mapping, actual sound/creature response, pause/reset, explicit playback. Clearly label nonlearned controller; external Ganglion not claimed. Fixture tests real controller updates.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c11-acoustic-controller",
+        "c07-resonance-terrarium-ui",
+        "c09-thought-breeder-ui"
+      ],
+      "scope": [
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/AcousticEcologyIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/AcousticController.java",
+        "java/src/capabilities/AcousticObservation.java",
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/src/capabilities/TerrariumMix.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/AcousticEcologyIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/AcousticEcologyIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/AcousticEcologyIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/TerrariumPanel.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AcousticController.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AcousticObservation.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 18,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "c12-patch-laboratory-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Deliver standalone native visual patch laboratory using real patch recipes.",
+      "acceptance": [
+        "Existing Theme style, standalone IDEA config + launcher, display named typed ports, connect/disconnect, manual run/step, inspect actual values and trace, save/reopen, three real sample patches; no auto-play or paid calls. Test model actions/invalid cables. Own launcher changes in this job only.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c12-patch-recipes",
+        "c11-acoustic-ecology-ui"
+      ],
+      "scope": [
+        "java/src/toys/PatchLaboratory.java",
+        "java/tests/PatchLaboratoryTest.java",
+        ".run/Patch Laboratory.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/NativePatchGraph.java",
+        "java/src/capabilities/NativePatchRecipes.java",
+        "java/src/capabilities/NativeOperation.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/NativeToy.java",
+        ".run/Germarium.run.xml"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/PatchLaboratory.java",
+        "java/tests/PatchLaboratoryTest.java",
+        ".run/Patch Laboratory.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/PatchLaboratory.java",
+        "java/tests/PatchLaboratoryTest.java",
+        ".run/Patch Laboratory.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/PatchLaboratory.java",
+        "java/tests/PatchLaboratoryTest.java",
+        ".run/Patch Laboratory.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/Playground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativePatchGraph.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativePatchRecipes.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "c13-language-garden-ui",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Deliver standalone language garden with real invented-word feedback and span inspection.",
+      "acceptance": [
+        "Offline text default; accept/reject/edit seed and compare exact spans, history/reset, optional installed speech only when API available; no downloads. Existing Theme and launcher/IDEA config, immediate sample. Headless controller tests.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c13-word-learning",
+        "c13-language-inspection",
+        "c12-patch-laboratory-ui"
+      ],
+      "scope": [
+        "java/src/toys/LanguageGarden.java",
+        "java/tests/LanguageGardenTest.java",
+        ".run/Language Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/NativeWordGarden.java",
+        "java/src/capabilities/LanguageInspection.java",
+        "java/src/capabilities/NativeSpeech.java",
+        "java/src/shared/Theme.java",
+        ".run/Germarium.run.xml"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/LanguageGarden.java",
+        "java/tests/LanguageGardenTest.java",
+        ".run/Language Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/LanguageGarden.java",
+        "java/tests/LanguageGardenTest.java",
+        ".run/Language Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/LanguageGarden.java",
+        "java/tests/LanguageGardenTest.java",
+        ".run/Language Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/Playground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeWordGarden.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/LanguageInspection.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 22,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "c14-corpus-evidence-ui",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Extend Corpus Playground with Boolean comparison, quote anchors and interactive document neighborhoods.",
+      "acceptance": [
+        "Selected-scope Boolean vs lexical, exact passage quote matches and ambiguity, draggable bounded graph and click to provenance; preserve existing search and cancellation. No semantic claims or global completeness. Test selected-scope integration.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c14-corpus-boolean-adapter",
+        "c14-anchored-passage",
+        "c14-document-neighborhood",
+        "c02-corpus-ui-queue",
+        "c13-language-garden-ui"
+      ],
+      "scope": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/src/toys/CorpusEvidencePanel.java",
+        "java/tests/CorpusEvidencePanelTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/CorpusBooleanAdapter.java",
+        "java/src/capabilities/AnchoredPassage.java",
+        "java/src/capabilities/DocumentNeighborhood.java",
+        "java/src/capabilities/NativeCorpus.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/src/toys/CorpusEvidencePanel.java",
+        "java/tests/CorpusEvidencePanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/src/toys/CorpusEvidencePanel.java",
+        "java/tests/CorpusEvidencePanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/src/toys/CorpusEvidencePanel.java",
+        "java/tests/CorpusEvidencePanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/CorpusPlayground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/CorpusBooleanAdapter.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AnchoredPassage.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "c15-experiment-garden-ui",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Make sparse learning and assertion reasoning playable in a standalone instrument.",
+      "acceptance": [
+        "Step/reset an offline oracle experiment, inspect known/unknown evidence, edit assertions and see exact finite-propositional results, clearly label limitations. Existing style and launch config, headless interaction fixture.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c15-experiment-game",
+        "c15-assertion-sandbox",
+        "c14-corpus-evidence-ui"
+      ],
+      "scope": [
+        "java/src/toys/ExperimentGarden.java",
+        "java/tests/ExperimentGardenTest.java",
+        ".run/Experiment Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/EvidenceExperimentGame.java",
+        "java/src/capabilities/SparseEvidence.java",
+        "java/src/capabilities/AssertionSandbox.java",
+        "java/src/shared/Theme.java",
+        ".run/Germarium.run.xml"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ExperimentGarden.java",
+        "java/tests/ExperimentGardenTest.java",
+        ".run/Experiment Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ExperimentGarden.java",
+        "java/tests/ExperimentGardenTest.java",
+        ".run/Experiment Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ExperimentGarden.java",
+        "java/tests/ExperimentGardenTest.java",
+        ".run/Experiment Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/Playground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/EvidenceExperimentGame.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/SparseEvidence.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 22,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_priority": true
+    },
+    {
+      "id": "supervisor-fft-convolution",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Add reusable linear convolution for sample composition and signal experiments: public static double[] convolve(double[] a,double[] b). Use existing FFT for nontrivial lengths, exact linear rather than circular shape, empty input returns empty, finite input and allocation bounds; preserve inputs.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeFft.java",
+        "java/tests/SupervisorNativeFftContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeFft.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeFft.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeFft.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeFftContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "fft-convolution",
+        "fixture_blob": "2ef179b329b831ffd4e9b90a67a1337f4c45d089"
+      },
+      "planner_priority": true
+    },
+    {
+      "id": "supervisor-word-feedback",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Make learned Word Garden transition models deeply immutable and preserve positive feedback weights without integer overflow. Preserve original spelling mechanics, weighted draws and negative feedback semantics.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeWordGarden.java",
+        "java/tests/SupervisorNativeWordGardenContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeWordGarden.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/NativeWordGarden.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeWordGarden.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorNativeWordGardenContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "word-feedback",
+        "fixture_blob": "7ddca973f4374b545320d5dfe1af238f10d3e55f"
+      },
+      "planner_priority": true
+    },
+    {
+      "id": "supervisor-experiment-observations",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Ensure experiment steps are unique observable evidence acquisitions: reject duplicate IDs and null oracle judgments without recording or incrementing a step; expose immutable point-in-time observation snapshots rather than live views; preserve selection algorithm.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/EvidenceExperimentGame.java",
+        "java/src/capabilities/SparseEvidence.java",
+        "java/tests/SupervisorEvidenceExperimentGameContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/EvidenceExperimentGame.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/EvidenceExperimentGame.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/EvidenceExperimentGame.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorEvidenceExperimentGameContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "experiment-observations",
+        "fixture_blob": "fc329fbea44b903d25410e09516458b2d7b0de18"
+      },
+      "planner_priority": true
+    },
+    {
+      "id": "supervisor-neighborhood-links",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Repair document neighborhoods with repeated Markdown links: retain each provenance-bearing link observation, deduplicate graph edges by endpoint pair, preserve unresolved status, and return immutable edge/unresolved snapshots. Bound graph construction without fabricating links.",
+      "acceptance": [
+        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/DocumentNeighborhood.java",
+        "java/src/capabilities/NativeGraphTraversal.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/CorpusImport.java",
+        "java/src/capabilities/CorpusRouting.java",
+        "java/src/capabilities/CorpusExploration.java",
+        "java/src/shared/Json.java",
+        "java/tests/SupervisorDocumentNeighborhoodContractTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/DocumentNeighborhood.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/DocumentNeighborhood.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/DocumentNeighborhood.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDocumentNeighborhoodContractTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "neighborhood-links",
+        "fixture_blob": "4a0b8449e3a548fb6cff47b45465c943ce149cc0"
+      },
+      "planner_priority": true
     },
     {
       "id": "kanban-first-model",
@@ -226,90 +1241,6 @@
       "admission_after": [
         "kanban-first-repair-model"
       ]
-    },
-    {
-      "id": "kanban-first-assemble",
-      "lane": "cultivation",
-      "kind": "code",
-      "objective": "Priority Kanban workspace: Deliver runnable Kanban workspace before dashboard.",
-      "acceptance": [
-        "Standalone IDEA Kanban config (toys.KanbanPlayground), default board, board picker/create/rename/delete, editable columns and definable collapsible swimlanes, create/edit/drag/reorder cards, labels/comments/checklists/dependencies/search. Reuse actual model/grid/editor/store. Separate from jobs/board.json; task creation/movement never wakes colony or creates assignment. No server, account or runtime inference.",
-        "Background serialized coalesced saves of immutable snapshots; visible saved/unsaved/error state; no overwrite after failed load; flush latest edits on close without freezing EDT or silent data loss. Test controller wiring and reopen. Standalone IDEA config first, launcher link later to avoid competing writers.",
-        "Register stable kanban instrument and fixed action/operation IDs in UsageTelemetry; preserve other IDs, no board/card titles, IDs, paths or contents logged. Catalogue/progress entries with actual verification only. Responsive 930x580 and 1250x800 with scroll; manual Windows drag and resize remain separate.",
-        "Java 17, existing dependencies only, standalone main regression with explicit assertions. Actual scoped changes in every required file. No paid runtime calls, automatic colony execution or Git writes. No private card data in telemetry."
-      ],
-      "depends_on": [
-        "kanban-first-store",
-        "kanban-first-canvas",
-        "kanban-first-card-editor",
-        "kanban-first-repair-grid",
-        "kanban-first-repair-store",
-        "kanban-first-repair-editor"
-      ],
-      "scope": [
-        "java/src/toys/KanbanPlayground.java",
-        "java/tests/KanbanWorkspaceTest.java",
-        ".run/Kanban.run.xml",
-        "java/src/shared/UsageTelemetry.java",
-        "docs/PLAYGROUND-CATALOG.md",
-        "docs/PLAYGROUND-PROGRESS.md",
-        "java/src/capabilities/KanbanBoard.java",
-        "java/src/capabilities/KanbanStore.java",
-        "java/src/toys/KanbanGrid.java",
-        "java/src/toys/KanbanCardEditor.java",
-        "java/src/shared/Theme.java",
-        "java/src/shared/NativeToy.java",
-        ".run/Germarium.run.xml"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/KanbanPlayground.java",
-        "java/tests/KanbanWorkspaceTest.java",
-        ".run/Kanban.run.xml",
-        "java/src/shared/UsageTelemetry.java",
-        "docs/PLAYGROUND-CATALOG.md",
-        "docs/PLAYGROUND-PROGRESS.md"
-      ],
-      "required_changed_files": [
-        "java/src/toys/KanbanPlayground.java",
-        "java/tests/KanbanWorkspaceTest.java",
-        ".run/Kanban.run.xml",
-        "java/src/shared/UsageTelemetry.java",
-        "docs/PLAYGROUND-CATALOG.md",
-        "docs/PLAYGROUND-PROGRESS.md"
-      ],
-      "write_scope": [
-        "java/src/toys/KanbanPlayground.java",
-        "java/tests/KanbanWorkspaceTest.java",
-        ".run/Kanban.run.xml",
-        "java/src/shared/UsageTelemetry.java",
-        "docs/PLAYGROUND-CATALOG.md",
-        "docs/PLAYGROUND-PROGRESS.md"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/capabilities/KanbanBoard.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/KanbanStore.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/toys/KanbanGrid.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/toys/KanbanCardEditor.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 32,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     },
     {
       "id": "reviewed-corpus-benchmark-baseline",
@@ -2939,636 +3870,6 @@
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     },
     {
-      "id": "c02-embedding-query-queue",
-      "lane": "stabilization",
-      "kind": "code",
-      "objective": "Keep Keflex Embedding Lab responsive during corpus word sampling.",
-      "acceptance": [
-        "Move actual corpus words and embedding generation off EDT with independent latest requests, show progress/errors, retain original word source and no stale rendering. Test rapid request/close using actual helper.",
-        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
-        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
-      ],
-      "depends_on": [
-        "c02-latest-work-queue",
-        "c02-germarium-library-queue"
-      ],
-      "scope": [
-        "java/src/toys/KeflexEmbeddingLab.java",
-        "java/tests/EmbeddingQueryQueueTest.java",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/capabilities/NativeLatestWork.java",
-        "java/src/capabilities/NativeCorpus.java",
-        "java/src/capabilities/NativeEmbeddings.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/KeflexEmbeddingLab.java",
-        "java/tests/EmbeddingQueryQueueTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/KeflexEmbeddingLab.java",
-        "java/tests/EmbeddingQueryQueueTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "write_scope": [
-        "java/src/toys/KeflexEmbeddingLab.java",
-        "java/tests/EmbeddingQueryQueueTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/KeflexEmbeddingLab.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/NativeLatestWork.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/NativeCorpus.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 16,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "c06-germarium-lineage-ui",
-      "lane": "cultivation",
-      "kind": "code",
-      "objective": "Extend actual Germarium with seeded passage exploration and reversible specimen lineage.",
-      "acceptance": [
-        "Pin passages, seed/breed/branch/back, show actual retrieval query/parent provenance, save/reopen explicit specimen collection, preserve reading room and existing 64 KiB controls. Fixture proves lineage callbacks/use of actual data; no private input or auto-index.",
-        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
-        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
-      ],
-      "depends_on": [
-        "c06-genome-neighborhood",
-        "c08-genome-specimen-store",
-        "c02-germarium-library-queue",
-        "c02-embedding-query-queue"
-      ],
-      "scope": [
-        "java/src/toys/GermariumPlayground.java",
-        "java/src/toys/GermariumLibrary.java",
-        "java/tests/GermariumLineageIntegrationTest.java",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/capabilities/GenomeNeighborhood.java",
-        "java/src/capabilities/GenomeLineage.java",
-        "java/src/capabilities/GenomeSpecimenStore.java",
-        "java/src/capabilities/PassageMaterial.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/GermariumPlayground.java",
-        "java/src/toys/GermariumLibrary.java",
-        "java/tests/GermariumLineageIntegrationTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/GermariumPlayground.java",
-        "java/src/toys/GermariumLibrary.java",
-        "java/tests/GermariumLineageIntegrationTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "write_scope": [
-        "java/src/toys/GermariumPlayground.java",
-        "java/src/toys/GermariumLibrary.java",
-        "java/tests/GermariumLineageIntegrationTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/GermariumPlayground.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/toys/GermariumLibrary.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/GenomeNeighborhood.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 20,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "c07-resonance-terrarium-ui",
-      "lane": "cultivation",
-      "kind": "code",
-      "objective": "Integrate actual Sound Terrarium into Resonance, preserving analysis and audio controls.",
-      "acceptance": [
-        "Navigable field, inspect/select/capture/breed real clips, save/reopen world, select creature into Resonance analysis, explicit play/stop and microphone reuse, close cleanup. Bounded render and no implicit monitoring. Headless model/controller regression.",
-        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
-        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
-      ],
-      "depends_on": [
-        "c07-acoustic-field",
-        "c08-sound-world-store",
-        "c06-germarium-lineage-ui"
-      ],
-      "scope": [
-        "java/src/toys/ResonancePlayground.java",
-        "java/src/toys/TerrariumPanel.java",
-        "java/tests/TerrariumPanelTest.java",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/capabilities/SoundTerrarium.java",
-        "java/src/capabilities/TerrariumMix.java",
-        "java/src/capabilities/SoundLineage.java",
-        "java/src/capabilities/SoundWorldStore.java",
-        "java/src/capabilities/NativeAudio.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/ResonancePlayground.java",
-        "java/src/toys/TerrariumPanel.java",
-        "java/tests/TerrariumPanelTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/ResonancePlayground.java",
-        "java/src/toys/TerrariumPanel.java",
-        "java/tests/TerrariumPanelTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "write_scope": [
-        "java/src/toys/ResonancePlayground.java",
-        "java/src/toys/TerrariumPanel.java",
-        "java/tests/TerrariumPanelTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/ResonancePlayground.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/SoundTerrarium.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/TerrariumMix.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 24,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "c09-thought-breeder-ui",
-      "lane": "cultivation",
-      "kind": "code",
-      "objective": "Add source-backed offline thought breeding to Germarium, not a separate monolith.",
-      "acceptance": [
-        "Select two actual parent passages, explore associations/prompt, reject/pin/branch/revisit, display exact source and ancestry; offline by default. No live paid calls in this increment. Preserve earlier garden UI. Test panel's data flow and stale results.",
-        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
-        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
-      ],
-      "depends_on": [
-        "c09-offline-thought-exploration",
-        "c06-germarium-lineage-ui",
-        "c07-resonance-terrarium-ui"
-      ],
-      "scope": [
-        "java/src/toys/GermariumPlayground.java",
-        "java/src/toys/ThoughtBreederPanel.java",
-        "java/tests/ThoughtBreederPanelTest.java",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/capabilities/ThoughtExploration.java",
-        "java/src/capabilities/ThoughtCollisions.java",
-        "java/src/capabilities/ThoughtNovelty.java",
-        "java/src/capabilities/GenomeLineage.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/GermariumPlayground.java",
-        "java/src/toys/ThoughtBreederPanel.java",
-        "java/tests/ThoughtBreederPanelTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/GermariumPlayground.java",
-        "java/src/toys/ThoughtBreederPanel.java",
-        "java/tests/ThoughtBreederPanelTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "write_scope": [
-        "java/src/toys/GermariumPlayground.java",
-        "java/src/toys/ThoughtBreederPanel.java",
-        "java/tests/ThoughtBreederPanelTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/GermariumPlayground.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/ThoughtExploration.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/ThoughtCollisions.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 20,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "c11-acoustic-ecology-ui",
-      "lane": "cultivation",
-      "kind": "code",
-      "objective": "Extend Resonance terrarium with visible acoustic observation and controller response.",
-      "acceptance": [
-        "Selectable offline fixture controller and visible real signal vectors, adjustable perception/action mapping, actual sound/creature response, pause/reset, explicit playback. Clearly label nonlearned controller; external Ganglion not claimed. Fixture tests real controller updates.",
-        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
-        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
-      ],
-      "depends_on": [
-        "c11-acoustic-controller",
-        "c07-resonance-terrarium-ui",
-        "c09-thought-breeder-ui"
-      ],
-      "scope": [
-        "java/src/toys/TerrariumPanel.java",
-        "java/tests/AcousticEcologyIntegrationTest.java",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/capabilities/AcousticController.java",
-        "java/src/capabilities/AcousticObservation.java",
-        "java/src/capabilities/SoundTerrarium.java",
-        "java/src/capabilities/TerrariumMix.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/TerrariumPanel.java",
-        "java/tests/AcousticEcologyIntegrationTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/TerrariumPanel.java",
-        "java/tests/AcousticEcologyIntegrationTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "write_scope": [
-        "java/src/toys/TerrariumPanel.java",
-        "java/tests/AcousticEcologyIntegrationTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/TerrariumPanel.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/AcousticController.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/AcousticObservation.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 18,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "c12-patch-laboratory-ui",
-      "lane": "cultivation",
-      "kind": "code",
-      "objective": "Deliver standalone native visual patch laboratory using real patch recipes.",
-      "acceptance": [
-        "Existing Theme style, standalone IDEA config + launcher, display named typed ports, connect/disconnect, manual run/step, inspect actual values and trace, save/reopen, three real sample patches; no auto-play or paid calls. Test model actions/invalid cables. Own launcher changes in this job only.",
-        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
-        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
-      ],
-      "depends_on": [
-        "c12-patch-recipes",
-        "c11-acoustic-ecology-ui"
-      ],
-      "scope": [
-        "java/src/toys/PatchLaboratory.java",
-        "java/tests/PatchLaboratoryTest.java",
-        ".run/Patch Laboratory.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/capabilities/NativePatchGraph.java",
-        "java/src/capabilities/NativePatchRecipes.java",
-        "java/src/capabilities/NativeOperation.java",
-        "java/src/shared/Theme.java",
-        "java/src/shared/NativeToy.java",
-        ".run/Germarium.run.xml"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/PatchLaboratory.java",
-        "java/tests/PatchLaboratoryTest.java",
-        ".run/Patch Laboratory.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/PatchLaboratory.java",
-        "java/tests/PatchLaboratoryTest.java",
-        ".run/Patch Laboratory.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "write_scope": [
-        "java/src/toys/PatchLaboratory.java",
-        "java/tests/PatchLaboratoryTest.java",
-        ".run/Patch Laboratory.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/Playground.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/NativePatchGraph.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/NativePatchRecipes.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 24,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "c13-language-garden-ui",
-      "lane": "exploration",
-      "kind": "code",
-      "objective": "Deliver standalone language garden with real invented-word feedback and span inspection.",
-      "acceptance": [
-        "Offline text default; accept/reject/edit seed and compare exact spans, history/reset, optional installed speech only when API available; no downloads. Existing Theme and launcher/IDEA config, immediate sample. Headless controller tests.",
-        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
-        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
-      ],
-      "depends_on": [
-        "c13-word-learning",
-        "c13-language-inspection",
-        "c12-patch-laboratory-ui"
-      ],
-      "scope": [
-        "java/src/toys/LanguageGarden.java",
-        "java/tests/LanguageGardenTest.java",
-        ".run/Language Garden.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/capabilities/NativeWordGarden.java",
-        "java/src/capabilities/LanguageInspection.java",
-        "java/src/capabilities/NativeSpeech.java",
-        "java/src/shared/Theme.java",
-        ".run/Germarium.run.xml"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/LanguageGarden.java",
-        "java/tests/LanguageGardenTest.java",
-        ".run/Language Garden.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/LanguageGarden.java",
-        "java/tests/LanguageGardenTest.java",
-        ".run/Language Garden.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "write_scope": [
-        "java/src/toys/LanguageGarden.java",
-        "java/tests/LanguageGardenTest.java",
-        ".run/Language Garden.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/Playground.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/NativeWordGarden.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/LanguageInspection.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 22,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "c14-corpus-evidence-ui",
-      "lane": "exploration",
-      "kind": "code",
-      "objective": "Extend Corpus Playground with Boolean comparison, quote anchors and interactive document neighborhoods.",
-      "acceptance": [
-        "Selected-scope Boolean vs lexical, exact passage quote matches and ambiguity, draggable bounded graph and click to provenance; preserve existing search and cancellation. No semantic claims or global completeness. Test selected-scope integration.",
-        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
-        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
-      ],
-      "depends_on": [
-        "c14-corpus-boolean-adapter",
-        "c14-anchored-passage",
-        "c14-document-neighborhood",
-        "c02-corpus-ui-queue",
-        "c13-language-garden-ui"
-      ],
-      "scope": [
-        "java/src/toys/CorpusPlayground.java",
-        "java/src/toys/CorpusEvidencePanel.java",
-        "java/tests/CorpusEvidencePanelTest.java",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/capabilities/CorpusBooleanAdapter.java",
-        "java/src/capabilities/AnchoredPassage.java",
-        "java/src/capabilities/DocumentNeighborhood.java",
-        "java/src/capabilities/NativeCorpus.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/CorpusPlayground.java",
-        "java/src/toys/CorpusEvidencePanel.java",
-        "java/tests/CorpusEvidencePanelTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/CorpusPlayground.java",
-        "java/src/toys/CorpusEvidencePanel.java",
-        "java/tests/CorpusEvidencePanelTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "write_scope": [
-        "java/src/toys/CorpusPlayground.java",
-        "java/src/toys/CorpusEvidencePanel.java",
-        "java/tests/CorpusEvidencePanelTest.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/CorpusPlayground.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/CorpusBooleanAdapter.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/AnchoredPassage.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 24,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "c15-experiment-garden-ui",
-      "lane": "exploration",
-      "kind": "code",
-      "objective": "Make sparse learning and assertion reasoning playable in a standalone instrument.",
-      "acceptance": [
-        "Step/reset an offline oracle experiment, inspect known/unknown evidence, edit assertions and see exact finite-propositional results, clearly label limitations. Existing style and launch config, headless interaction fixture.",
-        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
-        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
-      ],
-      "depends_on": [
-        "c15-experiment-game",
-        "c15-assertion-sandbox",
-        "c14-corpus-evidence-ui"
-      ],
-      "scope": [
-        "java/src/toys/ExperimentGarden.java",
-        "java/tests/ExperimentGardenTest.java",
-        ".run/Experiment Garden.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/capabilities/EvidenceExperimentGame.java",
-        "java/src/capabilities/SparseEvidence.java",
-        "java/src/capabilities/AssertionSandbox.java",
-        "java/src/shared/Theme.java",
-        ".run/Germarium.run.xml"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/ExperimentGarden.java",
-        "java/tests/ExperimentGardenTest.java",
-        ".run/Experiment Garden.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/ExperimentGarden.java",
-        "java/tests/ExperimentGardenTest.java",
-        ".run/Experiment Garden.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "write_scope": [
-        "java/src/toys/ExperimentGarden.java",
-        "java/tests/ExperimentGardenTest.java",
-        ".run/Experiment Garden.run.xml",
-        "java/src/Playground.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/Playground.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/EvidenceExperimentGame.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/capabilities/SparseEvidence.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 22,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
       "id": "c03-dashboard-metrics",
       "lane": "cultivation",
       "kind": "code",
@@ -3897,77 +4198,6 @@
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     },
     {
-      "id": "c03-dashboard-shell-integration",
-      "lane": "cultivation",
-      "kind": "code",
-      "objective": "C03 dashboard: Assemble approved dashboard in existing Ant Colony window.",
-      "acceptance": [
-        "Match approved mockup: compact header and controls, KPI cards, dials/donut, active work table, grouped dependencies, timeline, attention, trends, jobs and inspector. Responsive scroll/split/tabs at 930x580, prioritize status/budget/delivery, no overlap/clipping at 1250x800 or 1575x960. Dark Theme, existing app entry.",
-        "Use existing snapshot polling; preserve Wake confirmation and authorization, budget, parallelism, compiler, model, apply flag, Pause/Resume/Drain/Resume unfinished, Settings/Conversations and immediate X disposal/nonblocking drain. Existing commands semantically unchanged. No direct engine/credential access from widgets, no new paid calls. Existing telemetry ant-info/ant-refresh/nativeInput and error handling; never log user content.",
-        "Sync selection across timeline/graph/attention/inspector, stop history on close. Explain staged candidate, matching checkout, applied locally not committed, passed check type, reserved pending estimate and historical unknown. Live data only. Headless snapshot wiring fixture, manual Windows resize/lifecycle gate.",
-        "Java 17 Swing, existing Theme, no dependencies/downloads. Read-only monitoring; no Git writes, credentials, model calls, automatic wake or budget changes. Bounded data, nonblocking EDT, standalone main regression fixture; actual scoped source delivery."
-      ],
-      "depends_on": [
-        "c03-dashboard-dials",
-        "c03-dashboard-trends",
-        "c03-dashboard-activity",
-        "c03-dashboard-workgraph",
-        "c03-dashboard-job-inspector",
-        "c03-dashboard-slot-labels"
-      ],
-      "scope": [
-        "java/src/toys/AntColonyPlayground.java",
-        "java/tests/ColonyDashboardIntegrationTest.java",
-        "java/src/toys/ColonyDashboardMetrics.java",
-        "java/src/toys/ColonyDashboardDials.java",
-        "java/src/toys/ColonyDashboardTrends.java",
-        "java/src/toys/ColonyDashboardActivity.java",
-        "java/src/toys/ColonyDashboardWorkGraph.java",
-        "java/src/toys/ColonyDashboardJobs.java",
-        "java/src/capabilities/AntColony.java",
-        "java/src/shared/Theme.java",
-        "java/src/shared/NativeToy.java",
-        "java/src/shared/UsageTelemetry.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/AntColonyPlayground.java",
-        "java/tests/ColonyDashboardIntegrationTest.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/AntColonyPlayground.java",
-        "java/tests/ColonyDashboardIntegrationTest.java"
-      ],
-      "write_scope": [
-        "java/src/toys/AntColonyPlayground.java",
-        "java/tests/ColonyDashboardIntegrationTest.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/ColonyDashboardMetrics.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/toys/ColonyDashboardDials.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/toys/ColonyDashboardTrends.java",
-          "start": 1,
-          "count": 100
-        },
-        {
-          "path": "java/src/toys/ColonyDashboardActivity.java",
-          "start": 1,
-          "count": 100
-        }
-      ],
-      "max_calls": 24,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
       "id": "review-signal-value-bounds",
       "lane": "stabilization",
       "kind": "code",
@@ -4179,64 +4409,6 @@
         },
         {
           "path": "java/src/toys/KanbanGrid.java",
-          "start": 1,
-          "count": 160
-        }
-      ],
-      "max_calls": 32,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
-    },
-    {
-      "id": "kanban-first-repair-grid",
-      "lane": "stabilization",
-      "kind": "code",
-      "objective": "Make the existing Kanban UI invoke real model editing operations.",
-      "acceptance": [
-        "Remove ID substring membership heuristics, global collapse boolean, placeholder add/rename/edit and no-op drop/moveCard. Use actual model card lane/column IDs and ordered cell membership. All visible add, rename, delete, drop and menu move actions must mutate authoritative model or report validation failure. Provide editor callback and per-lane collapse; actual add/reorder/delete lanes/columns, search/filter and drop mapping preserve hidden card order.",
-        "Render titles as plain text, not unescaped HTML. Drop indicator must be drawn in actual target cell coordinates without out-of-bounds component indices. Use Swing TransferHandler or headless-safe conditional native DnD. Align row labels and column headers when scrolling/resizing. Tests must instantiate in headless mode without reflection, exercise public move/add/rename operations and assert actual post-edit model state, cross-lane, invalid moves, hidden ordering and independent collapse. Manual Windows drag/drop remains separate.",
-        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
-      ],
-      "depends_on": [
-        "kanban-first-repair-model"
-      ],
-      "scope": [
-        "java/src/toys/KanbanGrid.java",
-        "java/tests/KanbanGridTest.java",
-        "java/src/capabilities/KanbanBoard.java",
-        "java/src/toys/KanbanCardEditor.java",
-        "java/src/shared/Theme.java"
-      ],
-      "apply": true,
-      "required_files": [
-        "java/src/toys/KanbanGrid.java",
-        "java/tests/KanbanGridTest.java"
-      ],
-      "required_changed_files": [
-        "java/src/toys/KanbanGrid.java",
-        "java/tests/KanbanGridTest.java"
-      ],
-      "write_scope": [
-        "java/src/toys/KanbanGrid.java",
-        "java/tests/KanbanGridTest.java"
-      ],
-      "read_first": [
-        {
-          "path": "java/src/toys/KanbanGrid.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/tests/KanbanGridTest.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/capabilities/KanbanBoard.java",
-          "start": 1,
-          "count": 160
-        },
-        {
-          "path": "java/src/toys/KanbanCardEditor.java",
           "start": 1,
           "count": 160
         }
@@ -4828,43 +5000,6 @@
       }
     },
     {
-      "id": "supervisor-fft-convolution",
-      "kind": "code",
-      "lane": "cultivation",
-      "objective": "Add reusable linear convolution for sample composition and signal experiments: public static double[] convolve(double[] a,double[] b). Use existing FFT for nontrivial lengths, exact linear rather than circular shape, empty input returns empty, finite input and allocation bounds; preserve inputs.",
-      "acceptance": [
-        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
-      ],
-      "depends_on": [],
-      "scope": [
-        "java/src/capabilities/NativeFft.java",
-        "java/tests/SupervisorNativeFftContractTest.java"
-      ],
-      "write_scope": [
-        "java/src/capabilities/NativeFft.java"
-      ],
-      "required_files": [
-        "java/src/capabilities/NativeFft.java"
-      ],
-      "required_changed_files": [
-        "java/src/capabilities/NativeFft.java"
-      ],
-      "apply": true,
-      "read_first": [
-        {
-          "path": "java/tests/SupervisorNativeFftContractTest.java",
-          "start": 1,
-          "count": 120
-        }
-      ],
-      "max_calls": 12,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
-      "acceptance_test": {
-        "profile": "fft-convolution",
-        "fixture_blob": "2ef179b329b831ffd4e9b90a67a1337f4c45d089"
-      }
-    },
-    {
       "id": "supervisor-genetic-reset",
       "kind": "code",
       "lane": "cultivation",
@@ -5050,124 +5185,6 @@
       "acceptance_test": {
         "profile": "sparse-large-counts",
         "fixture_blob": "cb19a4f2cb3904f01ecdb3bd94379dd634093f14"
-      }
-    },
-    {
-      "id": "supervisor-word-feedback",
-      "kind": "code",
-      "lane": "cultivation",
-      "objective": "Make learned Word Garden transition models deeply immutable and preserve positive feedback weights without integer overflow. Preserve original spelling mechanics, weighted draws and negative feedback semantics.",
-      "acceptance": [
-        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
-      ],
-      "depends_on": [],
-      "scope": [
-        "java/src/capabilities/NativeWordGarden.java",
-        "java/tests/SupervisorNativeWordGardenContractTest.java"
-      ],
-      "write_scope": [
-        "java/src/capabilities/NativeWordGarden.java"
-      ],
-      "required_files": [
-        "java/src/capabilities/NativeWordGarden.java"
-      ],
-      "required_changed_files": [
-        "java/src/capabilities/NativeWordGarden.java"
-      ],
-      "apply": true,
-      "read_first": [
-        {
-          "path": "java/tests/SupervisorNativeWordGardenContractTest.java",
-          "start": 1,
-          "count": 120
-        }
-      ],
-      "max_calls": 12,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
-      "acceptance_test": {
-        "profile": "word-feedback",
-        "fixture_blob": "7ddca973f4374b545320d5dfe1af238f10d3e55f"
-      }
-    },
-    {
-      "id": "supervisor-experiment-observations",
-      "kind": "code",
-      "lane": "cultivation",
-      "objective": "Ensure experiment steps are unique observable evidence acquisitions: reject duplicate IDs and null oracle judgments without recording or incrementing a step; expose immutable point-in-time observation snapshots rather than live views; preserve selection algorithm.",
-      "acceptance": [
-        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
-      ],
-      "depends_on": [],
-      "scope": [
-        "java/src/capabilities/EvidenceExperimentGame.java",
-        "java/src/capabilities/SparseEvidence.java",
-        "java/tests/SupervisorEvidenceExperimentGameContractTest.java"
-      ],
-      "write_scope": [
-        "java/src/capabilities/EvidenceExperimentGame.java"
-      ],
-      "required_files": [
-        "java/src/capabilities/EvidenceExperimentGame.java"
-      ],
-      "required_changed_files": [
-        "java/src/capabilities/EvidenceExperimentGame.java"
-      ],
-      "apply": true,
-      "read_first": [
-        {
-          "path": "java/tests/SupervisorEvidenceExperimentGameContractTest.java",
-          "start": 1,
-          "count": 120
-        }
-      ],
-      "max_calls": 12,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
-      "acceptance_test": {
-        "profile": "experiment-observations",
-        "fixture_blob": "fc329fbea44b903d25410e09516458b2d7b0de18"
-      }
-    },
-    {
-      "id": "supervisor-neighborhood-links",
-      "kind": "code",
-      "lane": "cultivation",
-      "objective": "Repair document neighborhoods with repeated Markdown links: retain each provenance-bearing link observation, deduplicate graph edges by endpoint pair, preserve unresolved status, and return immutable edge/unresolved snapshots. Bound graph construction without fabricating links.",
-      "acceptance": [
-        "Pass the immutable supervisor acceptance fixture. Implement actual behavior, not a mock or hardcoded fixture response. Preserve existing API and consumers; no new dependencies, downloads or paid API calls. Write only the implementation; tests are supervisor-owned."
-      ],
-      "depends_on": [],
-      "scope": [
-        "java/src/capabilities/DocumentNeighborhood.java",
-        "java/src/capabilities/NativeGraphTraversal.java",
-        "java/src/capabilities/NativeCorpus.java",
-        "java/src/capabilities/CorpusImport.java",
-        "java/src/capabilities/CorpusRouting.java",
-        "java/src/capabilities/CorpusExploration.java",
-        "java/src/shared/Json.java",
-        "java/tests/SupervisorDocumentNeighborhoodContractTest.java"
-      ],
-      "write_scope": [
-        "java/src/capabilities/DocumentNeighborhood.java"
-      ],
-      "required_files": [
-        "java/src/capabilities/DocumentNeighborhood.java"
-      ],
-      "required_changed_files": [
-        "java/src/capabilities/DocumentNeighborhood.java"
-      ],
-      "apply": true,
-      "read_first": [
-        {
-          "path": "java/tests/SupervisorDocumentNeighborhoodContractTest.java",
-          "start": 1,
-          "count": 120
-        }
-      ],
-      "max_calls": 12,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
-      "acceptance_test": {
-        "profile": "neighborhood-links",
-        "fixture_blob": "4a0b8449e3a548fb6cff47b45465c943ce149cc0"
       }
     },
     {
