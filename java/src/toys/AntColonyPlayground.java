@@ -64,7 +64,7 @@ public final class AntColonyPlayground {
             long began=System.nanoTime();boolean ok=false;
             try{
                 var result=c.start(((Number)args[0]).intValue(),String.valueOf(args[1]),((Number)args[2]).doubleValue(),
-                    "yes".equals(args[3]),String.valueOf(args[4]),((Number)args[5]).intValue(),((Number)args[6]).intValue(),Boolean.TRUE.equals(args[7]),Boolean.TRUE.equals(args[8]));ok=true;return result;
+                    "yes".equals(args[3]),String.valueOf(args[4]),((Number)args[5]).intValue(),((Number)args[6]).intValue(),Boolean.TRUE.equals(args[7]),Boolean.TRUE.equals(args[8]),Boolean.TRUE.equals(args[9]));ok=true;return result;
             }finally{UsageTelemetry.nativeOperation(toy.frame,operation,false,ok,(System.nanoTime()-began)/1_000_000);}
         },this::display);
     }
@@ -138,9 +138,9 @@ public final class AntColonyPlayground {
                 }
             }catch(Exception e){UsageTelemetry.reportFailure(toy.frame,"settings-read",e);toy.status.setText("Credential configuration unavailable. Open Settings.");return;}
         }
-        if(cap>0 && !confirm("Authorize this run",
-            String.format(Locale.ROOT,"Wake colony with up to %d parallel inference calls and a $%.2f estimated allowance? Output tokens per request: %d.\n\nScoped local source and instructions go to OpenRouter. Full conversations remain local. Unfinished objectives resume from saved work. Historical unknown charges are separate; new unpriced requests are estimated at $0.01 each. The allowance is not a guaranteed provider limit.",workers,cap,((Number)outputTokens.getValue()).intValue())))return;
-        command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac,((Number)compileParallel.getValue()).intValue(),((Number)outputTokens.getValue()).intValue(),nativeWriting.isSelected(),writerReasoning.isSelected());
+        if(!confirm("Authorize this run",
+            String.format(Locale.ROOT,"Wake colony with up to %d parallel inference calls and a $%.2f estimated allowance? Output tokens per request: %d.\n\nScoped local source and instructions go to OpenRouter. Full conversations remain local. Unfinished objectives resume from saved work. Historical unknown charges are separate; new unpriced requests are estimated at $0.01 each. The allowance is not a guaranteed provider limit.\n\nSupervisor acceptance tests execute candidate Java locally with your OS account permissions, in a temporary folder with a reduced environment, NOT an OS sandbox. Continue only if you authorize that execution.",workers,cap,((Number)outputTokens.getValue()).intValue())))return;
+        command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac,((Number)compileParallel.getValue()).intValue(),((Number)outputTokens.getValue()).intValue(),nativeWriting.isSelected(),writerReasoning.isSelected(),true);
     }
     private void discoverCompilers(){
         changingCompiler=true;

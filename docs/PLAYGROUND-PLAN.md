@@ -238,6 +238,7 @@ The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable 
 | `c01-benchmark-measurement-quality` | C01 | Improve existing benchmark instrumentation without changing the corpus engine. |
 | `c01-corpus-query-io` | C01 | Optimize a measured/structurally evidenced NativeCorpus query I/O bottleneck, preserving all results and disk compatibility. |
 | `c01-corpus-index-io` | C01 | Improve corpus indexing I/O after query optimization without reimporting old data. |
+| `supervisor-corpus-index-io` | C01 | Reduce actual warm unchanged-rescan manifest I/O while preserving corpus results and atomic replacement. |
 | `c02-latest-work-queue` | C02 | Implement a reusable cancellable latest-request-wins background queue for text UI consumers. |
 | `c02-index-session-lifecycle` | C02 | Give NativeCorpusSession precise progress, cancellation and lifetime behavior. |
 | `c04-body-protocol-v2` | C04 | Implement a versioned body-control wire codec independent of the running v1 BodyIpc. |
