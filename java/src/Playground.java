@@ -17,12 +17,12 @@ public final class Playground {
             frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             JPanel content=new JPanel(new BorderLayout(12,12));
             JPanel grid=new JPanel(new GridLayout(0,2,12,12));
-            grid.add(tile("genefall","19 / GENETIC WORLD","Genefall","Explore an evolving terrestrial world.",GenefallPlayground::show));
-            grid.add(tile("ant-colony","20 / AGENTS","Ant Colony","Watch worker ants remodel the repository.",AntColonyPlayground::show));
-            grid.add(tile("file-creature","07 / MORPHOGENESIS","File Creature","Stir a living pond of file-derived creatures.",FileCreaturePlayground::show));
+            grid.add(tile("genefall","01 / GENETIC WORLD","Genefall","Explore an evolving terrestrial world.",GenefallPlayground::show));
+            grid.add(tile("ant-colony","02 / AGENTS","Ant Colony","Watch worker ants remodel the repository.",AntColonyPlayground::show));
+            grid.add(tile("file-creature","03 / MORPHOGENESIS","File Creature","Stir a living pond of file-derived creatures.",FileCreaturePlayground::show));
             grid.add(tile("resonance","04 / SOUND GARDEN","Resonance","Grow sound into waveforms, spectra and orbital trails.",ResonancePlayground::show));
             grid.add(tile("germarium","05 / INHERITED GEOMETRY","Germarium","Breed files, touch their bytes, grow word constellations.",GermariumPlayground::show));
-            grid.add(tile("corpus","18 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
+            grid.add(tile("corpus","06 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
             JScrollPane scroll=new JScrollPane(grid);
             scroll.setBorder(null);scroll.getVerticalScrollBar().setUnitIncrement(20);
             content.add(scroll,BorderLayout.CENTER);

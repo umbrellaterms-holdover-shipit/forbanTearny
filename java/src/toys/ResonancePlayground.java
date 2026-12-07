@@ -48,7 +48,7 @@ public final class ResonancePlayground {
     private void display(View v){
         canvas.view=v;canvas.repaint();
         metrics.setText("Pitch "+fmt(v.spectrum.get("pitch_hz"))+" Hz    /    Peak "+fmt(v.spectrum.get("fft_peak_hz"))+" Hz    /    "+fmt(v.wave.get("seconds"))+" s");
-        source.setText(v.name);
+        source.setText(v.name.equals("Live microphone")?"Live preview / Use mic clip to capture":v.name);
     }
     private void inspect(){
         if(!toy.ready())return;
@@ -58,13 +58,13 @@ public final class ResonancePlayground {
     private void choose(){
         if(!toy.ready())return;JFileChooser c=new JFileChooser();c.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("WAV audio","wav"));
         if(c.showOpenDialog(toy.frame)!=JFileChooser.APPROVE_OPTION)return;
-        Path path=c.getSelectedFile().toPath();toneMode=false;
+        Path path=c.getSelectedFile().toPath();debounce.stop();toneMode=false;
         toy.use("Opening sound…",()->new NativeSignal.Named(NativeAudio.read(path),path.getFileName().toString()),this::setMaterial);
     }
     private void setMaterial(NativeSignal.Named next){
         material=next;position.setValue(0);inspect();
     }
-    private void sample(String name){toneMode=false;setMaterial(NativeSignal.fixture(name));}
+    private void sample(String name){if(!toy.ready())return;debounce.stop();toneMode=false;setMaterial(NativeSignal.fixture(name));}
     private void renderTone(){
         if(!toy.ready()){if(toneMode)debounce.restart();return;}
         toneMode=true;int l=left.getValue(),r=right.getValue();
@@ -105,7 +105,7 @@ public final class ResonancePlayground {
         JPanel controls=Theme.row();left.setPreferredSize(new Dimension(145,24));right.setPreferredSize(new Dimension(145,24));gain.setPreferredSize(new Dimension(100,24));position.setPreferredSize(new Dimension(120,24));
         controls.add(toneLabel);controls.add(left);controls.add(right);controls.add(new JLabel("Gain"));controls.add(gain);controls.add(new JLabel("Explore time"));controls.add(position);
         left.addChangeListener(e->tune());right.addChangeListener(e->tune());gain.addChangeListener(e->{if(!gain.getValueIsAdjusting())inspect();});position.addChangeListener(e->{if(!position.getValueIsAdjusting())inspect();});top.add(controls);
-        NativeMicrophonePanel mic=new NativeMicrophonePanel(toy,clip->{toneMode=false;setMaterial(new NativeSignal.Named(clip,"Captured microphone"));});
+        NativeMicrophonePanel mic=new NativeMicrophonePanel(toy,clip->{debounce.stop();toneMode=false;setMaterial(new NativeSignal.Named(clip,"Captured microphone"));});
         mic.liveView(clip->{
             if(clip.frames()<16)return;int at=position.getValue();double g=gain.getValue()/100.;
             toy.use("Reading live sound…",()->analyze(new NativeSignal.Named(clip,"Live microphone"),at,g),this::display);

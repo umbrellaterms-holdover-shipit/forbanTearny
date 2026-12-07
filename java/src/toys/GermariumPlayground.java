@@ -10,6 +10,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.List;
+import javax.swing.Timer;
 import java.nio.charset.StandardCharsets;
 
 /** A small expressed genome: change one material, every view changes with it. */
@@ -33,7 +34,7 @@ public final class GermariumPlayground {
     private static double n(Object o){return ((Number)o).doubleValue();}
     private static byte[] readWindow(Path p)throws IOException{
         long size=Files.size(p);if(size<1||size>NativeKeflex.MAX_GENOME)throw new IOException("Genome must be 1 byte–256 MiB");
-        try(InputStream in=Files.newInputStream(p)){return in.readNBytes((int)Math.min(WINDOW,size));}
+        try(InputStream in=Files.newInputStream(p)){byte[] bytes=in.readNBytes((int)Math.min(WINDOW,size));if(bytes.length==0)throw new IOException("Source changed while reading");return bytes;}
     }
     private String wordLines(){return words.getText().strip().replaceAll("[\\s,]+","\n");}
     private static View calculate(byte[] a,byte[] b,byte[] child,String wordLines,int seed){
@@ -106,7 +107,7 @@ public final class GermariumPlayground {
         JPanel parents=Theme.row();parents.add(Theme.action("Parent A…",()->choose(true)));parents.add(parentA);parents.add(Theme.action("Parent B…",()->choose(false)));parents.add(parentB);parents.add(new JLabel("Seed"));parents.add(seed);
         blend.setPreferredSize(new Dimension(160,26));parents.add(mixture);parents.add(blend);
         blend.addChangeListener(e->{mixture.setText(blend.getValue()+"% A");debounce.restart();});seed.addChangeListener(e->debounce.restart());top.add(parents);
-        JPanel actions=Theme.row();actions.add(Theme.action("Breed",this::breed));actions.add(Theme.action("Mutate",this::mutate));actions.add(Theme.action("Feed text",this::ingest));actions.add(Theme.action("Save offspring…",this::save));actions.add(Theme.action("Reset",()->{child=a.clone();recompute();}));top.add(actions);
+        JPanel actions=Theme.row();actions.add(Theme.action("Breed",this::breed));actions.add(Theme.action("Mutate",this::mutate));actions.add(Theme.action("Feed text",this::ingest));actions.add(Theme.action("Save offspring…",this::save));actions.add(Theme.action("Reset",()->{if(toy.ready()){debounce.stop();child=a.clone();recompute();}}));top.add(actions);
         JPanel language=Theme.row();language.add(new JLabel("Words"));language.add(words);words.addActionListener(e->recompute());language.add(Theme.action("Grow word field",this::recompute));language.add(Theme.action("Words from library",this::corpus));top.add(language);
         JPanel center=Theme.card();center.add(summary,BorderLayout.NORTH);center.add(canvas,BorderLayout.CENTER);center.add(selected,BorderLayout.SOUTH);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(center,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
