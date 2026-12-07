@@ -9,6 +9,10 @@ import java.awt.event.*;
 import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.Locale;
+import java.awt.geom.Path2D;
 
 /** An Overtone-inspired multi-view workspace, with independently pinned lenses. */
 public final class KeflexAtlas extends JPanel {
@@ -27,13 +31,16 @@ public final class KeflexAtlas extends JPanel {
     private Group active;
     private JComponent root;
     private boolean changing,loading;
+    private int nextId=1;
+    private final Timer sweep=new Timer(200,e->moveOffset(1));
     private enum Side { TAB, LEFT, RIGHT, ABOVE, BELOW }
     public static void main(String[] args){SwingUtilities.invokeLater(KeflexAtlas::show);}
     public static void show(){
         Theme.install();JFrame f=new JFrame("Keflex Atlas");f.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         KeflexAtlas atlas=new KeflexAtlas(f);f.setContentPane(atlas);
         Theme.frame(f,"Keflex Atlas","One specimen. Many interpretations. Drag tabs to dock; pin a lens to compare.");
-        f.setSize(1140,780);f.setMinimumSize(new Dimension(650,480));f.setLocationByPlatform(true);f.setVisible(true);
+        f.addWindowListener(new WindowAdapter(){@Override public void windowClosed(WindowEvent e){atlas.sweep.stop();}});
+        f.setSize(1240,820);f.setMinimumSize(new Dimension(650,480));f.setLocationByPlatform(true);f.setVisible(true);
     }
     private KeflexAtlas(JFrame f){
         super(new BorderLayout(8,8));frame=f;
@@ -41,6 +48,9 @@ public final class KeflexAtlas extends JPanel {
         source.add(Theme.action("Open file",this::open));source.add(Theme.action("Sample",()->install(FileCreature.sample(),"Built-in specimen")));
         source.add(Theme.action("Rewind original",()->{material=original;setOffset(Math.min(offset.getValue(),material.length-1));refresh();}));
         source.add(new JLabel("Offset"));offset.setPreferredSize(new Dimension(155,26));source.add(offset);
+        source.add(Theme.action("− byte",()->act("atlas-offset",()->moveOffset(-1))));
+        source.add(Theme.action("+ byte",()->act("atlas-offset",()->moveOffset(1))));
+        JToggleButton play=new JToggleButton("Sweep");play.addActionListener(e->act("atlas-sweep",()->{if(play.isSelected())sweep.start();else sweep.stop();}));source.add(play);
         source.add(new JLabel("Draws"));source.add(count);
         controls.add(text);controls.add(Theme.action("Ingest",()->act("ingest",()->{
             material=KeflexBits.ingest(material,NativeKeflex.strand(text.getText()),offset.getValue());setOffset(offset.getValue());refresh();
@@ -62,6 +72,7 @@ public final class KeflexAtlas extends JPanel {
         try{r.run();ok=true;}catch(RuntimeException e){UsageTelemetry.reportFailure(frame,op,e);status.setText("Operation failed: "+e.getClass().getSimpleName());}
         finally{UsageTelemetry.nativeOperation(frame,op,false,ok,(System.nanoTime()-start)/1000000);}
     }
+    private void moveOffset(int delta){if(!loading){setOffset(Math.floorMod(offset.getValue()+delta,material.length));refresh();}}
     private void setOffset(int value){changing=true;try{offset.setMaximum(material.length-1);offset.setValue(Math.max(0,Math.min(value,material.length-1)));}finally{changing=false;}}
     private void install(byte[] bytes,String label){original=bytes;material=bytes;name=label;setOffset(0);refresh();}
     private void open(){
@@ -79,9 +90,37 @@ public final class KeflexAtlas extends JPanel {
     }
     private void refresh(){
         status.setText(name+"  |  "+material.length+" bytes  |  offset "+offset.getValue()+"  |  "+KeflexLenses.Lens.values().length+" lenses");
-        for(Pane p:List.copyOf(panes))if(!p.pinned)p.refresh();
+        Set<Pane> done=new HashSet<>();
+        for(Pane p:List.copyOf(panes))evaluate(p,done);
     }
-    private Pane newPane(KeflexLenses.Lens lens){Pane p=new Pane(lens);panes.add(p);return p;}
+    private void evaluate(Pane p,Set<Pane> done){
+        if(!done.add(p))return;
+        if(p.source!=null&&!p.pinned)evaluate(p.source,done);
+        if(!p.pinned||p.plot.view==null)p.refresh();
+    }
+    private boolean cycle(Pane target,Pane source){
+        for(Pane p=source;p!=null;p=p.source)if(p==target)return true;
+        return false;
+    }
+    private byte[] input(Pane p){
+        if(p.source==null)return material;
+        if(p.source.plot.view==null)throw new IllegalStateException("Upstream unavailable");
+        return AtlasMaterial.encode(p.source.plot.view,p.source.encoding);
+    }
+    private void route(Pane target,Pane source){
+        if(cycle(target,source))throw new IllegalArgumentException("Cycle");
+        target.source=source;target.pinned=false;target.pin.setSelected(false);target.pinnedBytes=null;refresh();
+    }
+    private void export(Pane p){
+        if(p.plot.view==null)return;
+        JFileChooser chooser=new JFileChooser();chooser.setSelectedFile(new java.io.File("atlas-lens-"+p.id+".bin"));
+        if(chooser.showSaveDialog(frame)!=JFileChooser.APPROVE_OPTION)return;
+        long start=System.nanoTime();boolean ok=false;
+        try{Files.write(chooser.getSelectedFile().toPath(),AtlasMaterial.encode(p.plot.view,p.encoding),StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE);ok=true;status.setText("New specimen exported.");}
+        catch(Exception e){UsageTelemetry.reportFailure(frame,"atlas-export",e);status.setText("Export failed; choose a new filename.");}
+        finally{UsageTelemetry.nativeOperation(frame,"atlas-export",false,ok,(System.nanoTime()-start)/1000000);}
+    }
+    private Pane newPane(KeflexLenses.Lens lens){Pane p=new Pane(lens,nextId++);panes.add(p);return p;}
     private void addLens(Side side){if(panes.size()>=MAX_PANES){status.setText("Workspace limit: "+MAX_PANES+" lenses");return;}act("atlas-add",()->place(newPane((KeflexLenses.Lens)catalogue.getSelectedItem()),active,side));}
     private void select(Group g){active=g;for(Group h:groups)h.setBorder(BorderFactory.createLineBorder(h==g?Theme.ACCENT:Theme.BORDER));}
     private void setRoot(JComponent next){root=next;workspace.removeAll();if(next!=null)workspace.add(next);else workspace.add(new JLabel("Add a lens to begin",SwingConstants.CENTER));workspace.revalidate();workspace.repaint();}
@@ -102,18 +141,18 @@ public final class KeflexAtlas extends JPanel {
             Group fresh=new Group();Container parent=target.getParent();boolean first=parent instanceof JSplitPane s&&s.getLeftComponent()==target;
             boolean horizontal=side==Side.LEFT||side==Side.RIGHT,before=side==Side.LEFT||side==Side.ABOVE;
             JSplitPane split=new JSplitPane(horizontal?JSplitPane.HORIZONTAL_SPLIT:JSplitPane.VERTICAL_SPLIT);
-            split.setBorder(null);split.setContinuousLayout(true);split.setResizeWeight(.5);split.setMinimumSize(new Dimension(0,0));
+            split.setBorder(null);split.setDividerSize(8);split.setContinuousLayout(true);split.setResizeWeight(.5);split.setMinimumSize(new Dimension(0,0));
             replace(parent,first,split);split.setLeftComponent(before?fresh:target);split.setRightComponent(before?target:fresh);
             SwingUtilities.invokeLater(()->{if(split.getParent()!=null)split.setDividerLocation(.5);});target=fresh;
         }
-        target.insert(pane);select(target);pane.refresh();workspace.revalidate();workspace.repaint();
+        target.insert(pane);select(target);refresh();workspace.revalidate();workspace.repaint();
     }
-    private void close(Pane p){Group g=p.group;if(g!=null){g.remove(p);p.group=null;removeEmpty(g);}panes.remove(p);if(active!=null)select(active);workspace.revalidate();workspace.repaint();}
+    private void close(Pane p){Group g=p.group;if(g!=null){g.remove(p);p.group=null;removeEmpty(g);}panes.remove(p);for(Pane other:panes)if(other.source==p)other.source=null;if(active!=null)select(active);refresh();workspace.revalidate();workspace.repaint();}
     private final class Group extends JTabbedPane{
         Group(){super(TOP,SCROLL_TAB_LAYOUT);groups.add(this);setMinimumSize(new Dimension(90,70));addChangeListener(e->select(this));}
         void insert(Pane p){
             addTab(p.lens.toString(),p);p.group=this;int index=indexOfComponent(p);JPanel tab=new JPanel(new FlowLayout(FlowLayout.LEFT,3,0));tab.setOpaque(false);
-            JLabel grip=new JLabel(p.lens.toString());grip.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+            JLabel grip=new JLabel(p.id+" · "+p.lens.toString());grip.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
             MouseAdapter drag=new MouseAdapter(){Point start;
                 @Override public void mousePressed(MouseEvent e){if(!SwingUtilities.isLeftMouseButton(e))return;start=e.getLocationOnScreen();select(Group.this);setSelectedComponent(p);}
                 @Override public void mouseReleased(MouseEvent e){if(start==null)return;Point end=e.getLocationOnScreen();double distance=start.distance(end);start=null;if(distance<8)return;
@@ -127,53 +166,123 @@ public final class KeflexAtlas extends JPanel {
         }
     }
     private final class Pane extends JPanel{
-        final KeflexLenses.Lens lens;final Plot plot=new Plot();final JLabel caption=new JLabel();Group group;
+        final int id;final KeflexLenses.Lens lens;final Plot plot=new Plot();final JLabel caption=new JLabel();
+        final JButton sourceButton=new JButton("Source");final JToggleButton pin=new JToggleButton("Pin");
+        Group group;Pane source;AtlasMaterial.Encoding encoding=AtlasMaterial.Encoding.FLOAT64_LE;
         boolean pinned;byte[] pinnedBytes;int pinnedOffset,pinnedCount;String pinnedText;
-        Pane(KeflexLenses.Lens lens){
-            super(new BorderLayout(4,4));this.lens=lens;setMinimumSize(new Dimension(90,60));
-            JPanel bar=Theme.row();JToggleButton pin=new JToggleButton("Pin specimen");bar.add(pin);bar.add(caption);add(bar,BorderLayout.NORTH);add(plot,BorderLayout.CENTER);
+        Pane(KeflexLenses.Lens lens,int id){
+            super(new BorderLayout(4,4));this.lens=lens;this.id=id;setMinimumSize(new Dimension(90,60));setBackground(Theme.PANEL);
+            JPanel bar=Theme.row();bar.add(sourceButton);bar.add(pin);JButton out=new JButton("Output ▾");bar.add(out);
+            add(bar,BorderLayout.NORTH);add(plot,BorderLayout.CENTER);caption.setBorder(Theme.inset(5));caption.setForeground(Theme.MUTED);add(caption,BorderLayout.SOUTH);
+            sourceButton.addActionListener(e->{
+                JPopupMenu m=new JPopupMenu();JMenuItem shared=new JMenuItem("Shared specimen");shared.addActionListener(a->act("atlas-route",()->route(this,null)));m.add(shared);
+                for(Pane other:List.copyOf(panes))if(!cycle(this,other)){
+                    JMenuItem item=new JMenuItem(other.id+" · "+other.lens+" / "+other.encoding);item.addActionListener(a->act("atlas-route",()->route(this,other)));m.add(item);
+                }m.show(sourceButton,0,sourceButton.getHeight());
+            });
+            out.addActionListener(e->{
+                JPopupMenu m=new JPopupMenu();
+                for(AtlasMaterial.Encoding en:AtlasMaterial.Encoding.values()){
+                    JCheckBoxMenuItem item=new JCheckBoxMenuItem(en.toString(),encoding==en);
+                    item.setEnabled(en!=AtlasMaterial.Encoding.RGB_BYTES||plot.view!=null&&plot.view.kind()==KeflexLenses.Kind.COLOR);
+                    item.addActionListener(a->act("atlas-encoding",()->{encoding=en;KeflexAtlas.this.refresh();}));m.add(item);
+                }
+                m.addSeparator();JMenuItem use=new JMenuItem("Use as shared specimen");use.addActionListener(a->act("atlas-promote",()->{
+                    if(plot.view==null)throw new IllegalStateException("No output");
+                    install(AtlasMaterial.encode(plot.view,encoding),"Lens "+id+" output");
+                }));m.add(use);
+                JMenuItem save=new JMenuItem("Export new .bin");save.addActionListener(a->export(this));m.add(save);m.show(out,0,out.getHeight());
+            });
             pin.addActionListener(e->act("atlas-pin",()->{
-                pinned=pin.isSelected();if(pinned){pinnedBytes=material;pinnedOffset=offset.getValue();pinnedCount=(int)count.getValue();pinnedText=text.getText();}else pinnedBytes=null;refresh();
+                if(pin.isSelected()){
+                    try{pinnedBytes=input(this);pinnedOffset=Math.floorMod(offset.getValue(),pinnedBytes.length);pinnedCount=(int)count.getValue();pinnedText=text.getText();pinned=true;}
+                    catch(RuntimeException ex){pin.setSelected(false);throw ex;}
+                }else{pinned=false;pinnedBytes=null;}
+                refresh();KeflexAtlas.this.refresh();
             }));
             plot.addMouseListener(new MouseAdapter(){@Override public void mousePressed(MouseEvent e){if(group!=null)select(group);UsageTelemetry.nativeInput(frame);}});
+            plot.addMouseWheelListener(e->UsageTelemetry.nativeInput(frame));
         }
         void refresh(){
-            try{plot.view=KeflexLenses.evaluate(lens,pinned?pinnedBytes:material,pinned?pinnedOffset:offset.getValue(),pinned?pinnedCount:(int)count.getValue(),pinned?pinnedText:text.getText());
-                caption.setText((pinned?"Pinned · ":"")+plot.view.note());caption.setToolTipText(caption.getText());}
-            catch(RuntimeException e){plot.view=null;caption.setText("Invalid interpretation");UsageTelemetry.reportFailure(frame,"render",e);}
+            try{
+                byte[] bytes=pinned?pinnedBytes:input(this);int at=pinned?pinnedOffset:Math.floorMod(offset.getValue(),bytes.length);
+                plot.view=KeflexLenses.evaluate(lens,bytes,at,pinned?pinnedCount:(int)count.getValue(),pinned?pinnedText:text.getText());
+                caption.setText((pinned?"Pinned · ":"")+plot.view.note());caption.setToolTipText(caption.getText());
+                sourceButton.setText(pinned?"Pinned":source==null?"Shared ▾":"Lens "+source.id+" ▾");
+            }catch(RuntimeException e){plot.view=null;caption.setText("Input unavailable or invalid");UsageTelemetry.reportFailure(frame,"render",e);}
             plot.repaint();
         }
     }
     private static final class Plot extends JPanel{
-        KeflexLenses.View view;
-        Plot(){setBackground(Theme.FIELD);setPreferredSize(new Dimension(220,150));}
+        KeflexLenses.View view;Point hover;double zoom=1;
+        static final Color DEEP=new Color(9,15,25),TEAL=new Color(98,225,199),PURPLE=new Color(176,148,250),GOLD=new Color(244,186,116);
+        Plot(){
+            setBackground(DEEP);setPreferredSize(new Dimension(250,180));setToolTipText("Hover to inspect; wheel zooms geometric views; double-click resets zoom.");
+            MouseAdapter m=new MouseAdapter(){
+                public void mouseMoved(MouseEvent e){hover=e.getPoint();repaint();}
+                public void mouseExited(MouseEvent e){hover=null;repaint();}
+                public void mouseClicked(MouseEvent e){if(e.getClickCount()==2){zoom=1;repaint();}}
+                public void mouseWheelMoved(MouseWheelEvent e){zoom=Math.max(1,Math.min(12,zoom*Math.pow(1.15,-e.getPreciseWheelRotation())));repaint();}
+            };addMouseListener(m);addMouseMotionListener(m);addMouseWheelListener(m);
+        }
         private static double min(double[] a){double v=Double.POSITIVE_INFINITY;for(double d:a)v=Math.min(v,d);return v;}
         private static double max(double[] a){double v=Double.NEGATIVE_INFINITY;for(double d:a)v=Math.max(v,d);return v;}
         private static double unit(double v,double lo,double hi){return hi==lo?.5:(v-lo)/(hi-lo);}
+        private static String fmt(double v){return String.format(Locale.ROOT,"%.4g",v);}
+        private static Color blend(Color a,Color b,double t){t=Math.max(0,Math.min(1,t));return new Color((int)(a.getRed()+(b.getRed()-a.getRed())*t),(int)(a.getGreen()+(b.getGreen()-a.getGreen())*t),(int)(a.getBlue()+(b.getBlue()-a.getBlue())*t));}
+        private void tip(Graphics2D g,String text){
+            if(hover==null)return;int width=g.getFontMetrics().stringWidth(text)+16,tx=Math.max(2,Math.min(getWidth()-width-2,hover.x+10)),ty=Math.max(20,Math.min(getHeight()-4,hover.y-9));
+            g.setColor(new Color(23,36,52,240));g.fillRoundRect(tx,ty-18,width,22,9,9);g.setColor(TEAL);g.drawRoundRect(tx,ty-18,width,22,9,9);g.setColor(Theme.TEXT);g.drawString(text,tx+8,ty-3);
+        }
         @Override protected void paintComponent(Graphics graphics){
             super.paintComponent(graphics);if(view==null||view.y().length==0)return;
             Graphics2D g=(Graphics2D)graphics.create();try{
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-                int left=12,top=12,w=Math.max(1,getWidth()-24),h=Math.max(1,getHeight()-24);
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));
+                g.setPaint(new GradientPaint(0,0,new Color(18,27,43),Math.max(1,getWidth()),Math.max(1,getHeight()),DEEP));g.fillRect(0,0,getWidth(),getHeight());
+                int left=48,top=18,w=Math.max(1,getWidth()-left-14),h=Math.max(1,getHeight()-top-30);
                 double[] a=view.y(),x=view.x();double lo=min(a),hi=max(a);
                 if(view.kind()==KeflexLenses.Kind.GRID||view.kind()==KeflexLenses.Kind.COLOR){
+                    left=12;top=12;w=Math.max(1,getWidth()-24);h=Math.max(1,getHeight()-36);
                     int cols=view.columns(),rows=(a.length+cols-1)/cols;
-                    for(int i=0;i<a.length;i++){int col=i%cols,row=i/cols;
-                        if(view.kind()==KeflexLenses.Kind.COLOR)g.setColor(new Color((int)a[i]));else{double u=unit(a[i],Math.min(0,lo),hi==0?1:hi);g.setColor(Color.getHSBColor((float)(.71-.29*u),.65f,(float)(.12+.87*u)));}
-                        int x0=left+col*w/cols,y0=top+row*h/rows;
-                        g.fillRect(x0,y0,Math.max(1,left+(col+1)*w/cols-x0),Math.max(1,top+(row+1)*h/rows-y0));
-                    }return;
+                    java.awt.image.BufferedImage image=new java.awt.image.BufferedImage(cols,rows,java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    for(int i=0;i<a.length;i++){
+                        Color c;if(view.kind()==KeflexLenses.Kind.COLOR)c=new Color((int)a[i]);
+                        else{double u=hi==lo?(hi==0?0:1):unit(a[i],lo,hi);c=u<.55?blend(DEEP,PURPLE,u/.55):blend(PURPLE,TEAL,(u-.55)/.45);}
+                        image.setRGB(i%cols,i/cols,c.getRGB());
+                    }
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);g.drawImage(image,left,top,w,h,null);
+                    g.setColor(Theme.MUTED);g.drawString(cols+" × "+rows+"  |  "+fmt(lo)+" … "+fmt(hi),left,top+h+17);
+                    if(hover!=null&&hover.x>=left&&hover.x<left+w&&hover.y>=top&&hover.y<top+h){int c=(hover.x-left)*cols/w,r=(hover.y-top)*rows/h,i=r*cols+c;if(i<a.length)tip(g,"["+r+", "+c+"] "+(view.kind()==KeflexLenses.Kind.COLOR?String.format("#%06X",(int)a[i]):fmt(a[i])));}
+                    return;
                 }
-                g.setColor(Theme.BORDER);for(int i=0;i<=4;i++){int y=top+i*h/4;g.drawLine(left,y,left+w,y);}
-                if(view.kind()==KeflexLenses.Kind.BARS){
-                    double ceiling=Math.max(1,hi);g.setColor(Theme.ACCENT);for(int i=0;i<a.length;i++){int x0=left+i*w/a.length,v=(int)(h*a[i]/ceiling);g.fillRect(x0,top+h-v,Math.max(1,w/a.length-1),v);}return;
+                boolean bars=view.kind()==KeflexLenses.Kind.BARS,xy=x.length>0;double bottom=bars?0:lo,ceiling=bars?Math.max(1,hi):hi;
+                for(int i=0;i<=4;i++){int y=top+i*h/4;g.setColor(new Color(54,69,87,120));g.drawLine(left,y,left+w,y);
+                    if(!xy){g.setColor(Theme.MUTED);String s=fmt(ceiling+(bottom-ceiling)*i/4);g.drawString(s,Math.max(2,left-6-g.getFontMetrics().stringWidth(s)),y+4);}}
+                g.setColor(Theme.MUTED);g.drawString(xy?"x: "+fmt(min(x))+" … "+fmt(max(x))+"   y: "+fmt(lo)+" … "+fmt(hi):"0  …  "+(a.length-1),left,top+h+16);
+                if(bars){
+                    g.setPaint(new GradientPaint(0,top,TEAL,0,top+h,new Color(44,83,121)));
+                    for(int i=0;i<a.length;i++){int x0=left+i*w/a.length,v=(int)(h*a[i]/ceiling);if(v>0)g.fillRoundRect(x0,top+h-v,Math.max(1,w/a.length-1),v,3,3);}
+                    if(hover!=null&&hover.x>=left&&hover.x<left+w){int i=Math.min(a.length-1,(hover.x-left)*a.length/w);tip(g,"["+i+"] "+fmt(a[i]));}return;
                 }
-                int[] px=new int[a.length],py=new int[a.length];double xl=x.length==0?0:min(x),xh=x.length==0?Math.max(1,a.length-1):max(x);
-                for(int i=0;i<a.length;i++){px[i]=left+(int)(w*unit(x.length==0?i:x[i],xl,xh));py[i]=top+(int)(h*(1-unit(a[i],lo,hi)));}
+                int[] px=new int[a.length],py=new int[a.length];double xl=xy?min(x):0,xh=xy?max(x):Math.max(1,a.length-1);
+                double scale=xy?Math.min(w/Math.max(1e-12,xh-xl),h/Math.max(1e-12,hi-lo))*.92*zoom:1;
+                for(int i=0;i<a.length;i++){px[i]=xy?left+w/2+(int)((x[i]-(xl+xh)/2)*scale):left+(int)(w*unit(i,xl,xh));py[i]=xy?top+h/2-(int)((a[i]-(lo+hi)/2)*scale):top+(int)(h*(1-unit(a[i],lo,hi)));}
+                Shape clip=g.getClip();g.clipRect(left,top,w+1,h+1);
                 if(view.kind()==KeflexLenses.Kind.TREE){
-                    g.setColor(Theme.VIOLET);g.setStroke(new BasicStroke(2));for(int i=0;i<a.length;i++){int parent=view.parents()[i];if(parent>=0)g.drawLine(px[parent],py[parent],px[i],py[i]);}
-                }else if(view.kind()!=KeflexLenses.Kind.POINTS){g.setColor(Theme.ACCENT);g.setStroke(new BasicStroke(1.5f));g.drawPolyline(px,py,a.length);}
-                if(view.kind()!=KeflexLenses.Kind.LINE){g.setColor(Theme.VIOLET);for(int i=0;i<a.length;i++)g.fillOval(px[i]-2,py[i]-2,5,5);}
+                    for(int i=0;i<a.length;i++){int p=view.parents()[i];if(p>=0){g.setColor(new Color(123,103,225,35));g.setStroke(new BasicStroke(9,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.drawLine(px[p],py[p],px[i],py[i]);g.setColor(blend(PURPLE,TEAL,i/(double)Math.max(1,a.length-1)));g.setStroke(new BasicStroke(2.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.drawLine(px[p],py[p],px[i],py[i]);}}
+                }else if(view.kind()==KeflexLenses.Kind.LINE){
+                    Path2D area=new Path2D.Double();area.moveTo(px[0],top+h);for(int i=0;i<a.length;i++)area.lineTo(px[i],py[i]);area.lineTo(px[a.length-1],top+h);area.closePath();
+                    g.setPaint(new GradientPaint(0,top,new Color(98,225,199,85),0,top+h,new Color(98,225,199,0)));g.fill(area);
+                    g.setColor(TEAL);g.setStroke(new BasicStroke(1.6f));g.drawPolyline(px,py,a.length);
+                }else if(view.kind()==KeflexLenses.Kind.PATH){
+                    for(int i=1;i<a.length;i++){Color c=blend(PURPLE,TEAL,i/(double)a.length);g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),38));g.setStroke(new BasicStroke(6));g.drawLine(px[i-1],py[i-1],px[i],py[i]);g.setColor(c);g.setStroke(new BasicStroke(1.6f));g.drawLine(px[i-1],py[i-1],px[i],py[i]);}
+                }
+                if(view.kind()!=KeflexLenses.Kind.LINE)for(int i=0;i<a.length;i++){Color c=blend(PURPLE,TEAL,i/(double)Math.max(1,a.length-1));g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),45));g.fillOval(px[i]-6,py[i]-6,12,12);g.setColor(c);g.fillOval(px[i]-2,py[i]-2,5,5);}
+                if(view.kind()==KeflexLenses.Kind.PATH){g.setColor(GOLD);g.fillOval(px[0]-4,py[0]-4,8,8);}g.setClip(clip);
+                if(hover!=null&&hover.x>=left&&hover.x<=left+w&&hover.y>=top&&hover.y<=top+h){
+                    int best=0;double d=Double.POSITIVE_INFINITY;for(int i=0;i<a.length;i++){double dd=xy?Math.hypot(hover.x-px[i],hover.y-py[i]):Math.abs(hover.x-px[i]);if(dd<d){d=dd;best=i;}}
+                    if(px[best]>=left&&px[best]<=left+w&&py[best]>=top&&py[best]<=top+h){g.setColor(new Color(160,185,202,120));g.drawLine(px[best],top,px[best],top+h);g.drawLine(left,py[best],left+w,py[best]);g.setColor(GOLD);g.fillOval(px[best]-4,py[best]-4,8,8);tip(g,"["+best+"] "+(xy?fmt(x[best])+", ":"")+fmt(a[best]));}
+                }
             }finally{g.dispose();}
         }
     }

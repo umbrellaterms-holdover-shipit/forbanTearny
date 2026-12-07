@@ -270,3 +270,6 @@ Existing Theme window registration and fixed action/operation IDs; no content te
 ## Keflex Atlas
 
 `keflex-atlas` — `java/src/toys/KeflexAtlas.java`, `java/src/capabilities/KeflexLenses.java`. Overtone-inspired tabbed split workspace, shared specimen and byte offset, independently pinned panes, 36 named visual lenses (existing native bit stream, text vectors and File Creature anatomy plus explicit new mathematical transforms). Bounded 4 MiB file reads, 16–512 draws, 24 panes; text ingestion uses shared native rotation/XOR. Explicit local files only; no dependencies, network or paid inference. Stable telemetry registration with fixed atlas-add/dock/close/pin and existing load/ingest/render operations; no content. See progress for verification.
+
+
+Atlas revision: live acyclic lens routing, explicit float64/normalized/RGB encoding, export and promote, byte stepping and opt-in sweep, gradient plots, numerical hover, aspect-correct XY and geometry zoom. Fixed atlas-route/encoding/promote/export/offset/sweep operations; existing canvas counters and error reporting. No new dependencies or paid calls.
