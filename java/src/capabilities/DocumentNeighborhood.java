@@ -40,8 +40,8 @@ public final class DocumentNeighborhood {
 
         public NeighborhoodResult(NativeGraphTraversal.Graph graph, List<EdgeInfo> edges, Set<String> unresolved) {
             this.graph = graph;
-            this.edges = edges;
-            this.unresolved = unresolved;
+            this.edges = Collections.unmodifiableList(edges);
+            this.unresolved = Collections.unmodifiableSet(unresolved);
         }
     }
 
@@ -110,17 +110,21 @@ public final class DocumentNeighborhood {
             edges.addAll(lexicalAssociations(sourceId, terms, searchResults));
         }
 
-        // Build directed graph
+        // Build directed graph, deduplicating edges by endpoint pair
         Set<String> nodeSet = new LinkedHashSet<>();
         nodeSet.add(sourceId);
         List<NativeGraphTraversal.Edge> graphEdges = new ArrayList<>();
+        Set<String> seenEdges = new HashSet<>();
         for (EdgeInfo e : edges) {
             nodeSet.add(e.from);
             nodeSet.add(e.to);
-            graphEdges.add(new NativeGraphTraversal.Edge(e.from, e.to));
+            String key = e.from + "->" + e.to;
+            if (seenEdges.add(key)) {
+                graphEdges.add(new NativeGraphTraversal.Edge(e.from, e.to));
+            }
         }
         List<String> nodes = new ArrayList<>(nodeSet);
         NativeGraphTraversal.Graph graph = new NativeGraphTraversal.Graph(nodes, graphEdges, true);
-        return new NeighborhoodResult(graph, edges, Collections.unmodifiableSet(unresolved));
+        return new NeighborhoodResult(graph, edges, unresolved);
     }
 }

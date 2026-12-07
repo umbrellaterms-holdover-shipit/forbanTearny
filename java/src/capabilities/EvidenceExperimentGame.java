@@ -41,6 +41,9 @@ public class EvidenceExperimentGame {
     private int stepCount;
 
     public EvidenceExperimentGame(int seed, List<Integer> candidateWordIds, List<Integer> queryIds, Oracle oracle) {
+        // Reject duplicate IDs
+        checkNoDuplicates(candidateWordIds, "candidateWordIds");
+        checkNoDuplicates(queryIds, "queryIds");
         this.seed = seed;
         this.candidateWordIds = new ArrayList<>(candidateWordIds);
         this.queryIds = new ArrayList<>(queryIds);
@@ -94,6 +97,9 @@ public class EvidenceExperimentGame {
         int knownObservationsBefore = observations.size();
 
         Judgment judgment = oracle.judge(selectedQueryId, selectedWordId);
+        if (judgment == null) {
+            throw new IllegalArgumentException("Oracle returned null judgment");
+        }
         observations.put(key(selectedQueryId, selectedWordId), judgment);
         stepCount++;
 
@@ -112,12 +118,20 @@ public class EvidenceExperimentGame {
     private static String key(int queryId, int wordId) {
         return queryId + ":" + wordId;
     }
+    private static void checkNoDuplicates(Collection<Integer> ids, String name) {
+        Set<Integer> seen = new HashSet<>();
+        for (int id : ids) {
+            if (!seen.add(id)) {
+                throw new IllegalArgumentException(name + " contains duplicate: " + id);
+            }
+        }
+    }
 
     public int getStepCount() {
         return stepCount;
     }
 
     public Map<String, Judgment> getObservations() {
-        return Collections.unmodifiableMap(observations);
+        return Collections.unmodifiableMap(new HashMap<>(observations));
     }
 }
