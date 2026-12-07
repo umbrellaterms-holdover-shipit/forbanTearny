@@ -24,6 +24,7 @@ public final class AntWorkspace {
     final String revision;
     final List<String> scope;
     private List<String> writeScope;
+    private boolean dashboardShellAuthorized;
     final Map<String,String> files;
     boolean live;
     final Map<String,byte[]> originals=new HashMap<>(),changes=new LinkedHashMap<>();
@@ -116,11 +117,12 @@ public final class AntWorkspace {
         return p;
     }
     void restrictWrites(List<String> scope){writeScope=List.copyOf(scope);}
+    void authorizeDashboardShell(){dashboardShellAuthorized=true;}
     String check(String p,boolean write)throws IOException{
         safe(p);
         if(scope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Outside job scope: "+p);
         if(write&&writeScope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Write outside authorized deliverables: "+p);
-        if(write&&(p.startsWith("scratch/")||PROTECTED.contains(p)||p.startsWith("java/src/capabilities/Ant")||p.equals("docs/PLAYGROUND-PLAN.md")||p.equals("docs/WORKER-ANTS.md")||p.startsWith("src/forbantearny/llm/")||
+        if(write&&(p.startsWith("scratch/")||(PROTECTED.contains(p)&&!(dashboardShellAuthorized&&p.equals("java/src/toys/AntColonyPlayground.java")))||p.startsWith("java/src/capabilities/Ant")||p.equals("docs/PLAYGROUND-PLAN.md")||p.equals("docs/WORKER-ANTS.md")||p.startsWith("src/forbantearny/llm/")||
             p.startsWith("src/forbantearny/playground/error_details")||p.startsWith("java/src/shared/Json")))
             throw new IllegalArgumentException("Worker infrastructure protected");
         path(root,p);return p;

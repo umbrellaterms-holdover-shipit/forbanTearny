@@ -362,6 +362,9 @@ public final class AntColony {
             }else{
                 AntWorkspace ws=AntWorkspace.live(root,rev,j.scope(),folder);workspace=ws;
                 if(j.raw().containsKey("write_scope"))ws.restrictWrites(strings(j.raw().get("write_scope")));
+                // Exact planner-authorized presentation shell assembly; no other protected-file exemption.
+                if(j.id().equals("c03-dashboard-shell-integration")&&j.kind().equals("code")&&j.raw().containsKey("write_scope")&&
+                    strings(j.raw().get("write_scope")).equals(List.of("java/src/toys/AntColonyPlayground.java","java/tests/ColonyDashboardIntegrationTest.java")))ws.authorizeDashboardShell();
                 List<String> required=j.raw().containsKey("required_files")?strings(j.raw().get("required_files")):List.of();
                 if(!previous.isBlank()){
                     prior=AntContinuation.latest(attempts,previous);

@@ -3252,6 +3252,403 @@
       ],
       "max_calls": 22,
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c03-dashboard-metrics",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "C03 dashboard: Build immutable presentation model from real colony snapshots.",
+      "acceptance": [
+        "Distinguish active work slices vs inference slots; classify every job once by receipt status; use actual depends_on for ready/waiting. Count applied, candidate, sleeping, failed, reviewed-test pass/fail separately.",
+        "Integer microdollars: confirmed, estimated, reserved, allowance and estimated remaining=max(0,cap-spent-estimated-reserved), historical unresolved/new unpriced separately; no guarantee. Matching checkout/staged ratio, N/A for missing denominator. Compile is not behavioral acceptance.",
+        "Immutable shared adapter, unknown when evidence absent. Test 16 slots, 9/12 matching, $0.0612 confirmed/$0.1600 reserved/$0.50 cap, failed test, empty/malformed snapshot.",
+        "Java 17 Swing, existing Theme, no dependencies/downloads. Read-only monitoring; no Git writes, credentials, model calls, automatic wake or budget changes. Bounded data, nonblocking EDT, standalone main regression fixture; actual scoped source delivery."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/tests/ColonyDashboardMetricsTest.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/capabilities/AntInference.java",
+        "java/src/capabilities/AntDelivery.java",
+        "java/src/toys/AntColonyPlayground.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/tests/ColonyDashboardMetricsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/tests/ColonyDashboardMetricsTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/tests/ColonyDashboardMetricsTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/AntColony.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntInference.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntDelivery.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/AntColonyPlayground.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c03-dashboard-dials",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "C03 dashboard: Implement KPI cards, radial gauges, budget stack and job-state donut.",
+      "acceptance": [
+        "Dark navy cards, cyan/violet/green/amber accents, readable labels, tooltips, accessible text. Summary state, workers, inference utilization, budget, applied, attention and ready/waiting. Radial slots used/configured, committed budget/allowance, checkout matching/staged and delivery rate only with meaningful denominator.",
+        "Budget segments exact amounts, donut mutually exclusive receipt states (thinking is running phase). Never invent completion percentages or success rates. N/A for zero denominators, display over-cap. Headless rendering tests at small/large sizes.",
+        "Java 17 Swing, existing Theme, no dependencies/downloads. Read-only monitoring; no Git writes, credentials, model calls, automatic wake or budget changes. Bounded data, nonblocking EDT, standalone main regression fixture; actual scoped source delivery."
+      ],
+      "depends_on": [
+        "c03-dashboard-metrics"
+      ],
+      "scope": [
+        "java/src/toys/ColonyDashboardDials.java",
+        "java/tests/ColonyDashboardDialsTest.java",
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/src/shared/Theme.java",
+        "java/src/toys/AntColonyPlayground.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ColonyDashboardDials.java",
+        "java/tests/ColonyDashboardDialsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ColonyDashboardDials.java",
+        "java/tests/ColonyDashboardDialsTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ColonyDashboardDials.java",
+        "java/tests/ColonyDashboardDialsTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ColonyDashboardMetrics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Theme.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/AntColonyPlayground.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c03-dashboard-trends",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "C03 dashboard: Build observed session-history sparklines.",
+      "acceptance": [
+        "Bounded local in-memory 60-minute history, reasonable sample cadence, monotonic elapsed, reset/mark boundary on run counter reset. Confirmed/estimated spend, applied jobs, matching files; no fake history or throughput, no extrapolation; completion rates only actual unique transitions. Empty/warmup, gaps and reset visible; test repetition, caps and resets.",
+        "Java 17 Swing, existing Theme, no dependencies/downloads. Read-only monitoring; no Git writes, credentials, model calls, automatic wake or budget changes. Bounded data, nonblocking EDT, standalone main regression fixture; actual scoped source delivery."
+      ],
+      "depends_on": [
+        "c03-dashboard-metrics"
+      ],
+      "scope": [
+        "java/src/toys/ColonyDashboardTrends.java",
+        "java/tests/ColonyDashboardTrendsTest.java",
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ColonyDashboardTrends.java",
+        "java/tests/ColonyDashboardTrendsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ColonyDashboardTrends.java",
+        "java/tests/ColonyDashboardTrendsTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ColonyDashboardTrends.java",
+        "java/tests/ColonyDashboardTrendsTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ColonyDashboardMetrics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntColony.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Theme.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c03-dashboard-activity",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "C03 dashboard: Build active-ant panel, activity timeline and attention widget.",
+      "acceptance": [
+        "Actual job ID/title, active phase and calls in current work slice, not fictional persistent worker IDs; latest event sequence or locally observed time (no fabricated timestamps), deduplicate bounded timeline, auto-follow toggle.",
+        "Explain waiting-slot, prerequisite waits, failures, sleeping, interrupted, candidate and blockers distinctly. Stalled only observed inactivity with explicit uncertainty. Click invokes select-job callback. Tests filters, ordering, no duplicates.",
+        "Java 17 Swing, existing Theme, no dependencies/downloads. Read-only monitoring; no Git writes, credentials, model calls, automatic wake or budget changes. Bounded data, nonblocking EDT, standalone main regression fixture; actual scoped source delivery."
+      ],
+      "depends_on": [
+        "c03-dashboard-metrics"
+      ],
+      "scope": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java",
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ColonyDashboardMetrics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntColony.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Theme.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c03-dashboard-workgraph",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "C03 dashboard: Replace tangled radial display with grouped real dependencies.",
+      "acceptance": [
+        "Group actual lane/Cxx jobs with counts and actual depends_on edges, select bounded group/job, distinguish conceptual hub from dependency. Legible at 16 active and 63+ jobs, full labels in tooltips, accessible list fallback, click select-job callback. No heavy continuous animation. Test synthetic 63-job DAG, missing dependency, narrow width and totals.",
+        "Java 17 Swing, existing Theme, no dependencies/downloads. Read-only monitoring; no Git writes, credentials, model calls, automatic wake or budget changes. Bounded data, nonblocking EDT, standalone main regression fixture; actual scoped source delivery."
+      ],
+      "depends_on": [
+        "c03-dashboard-metrics"
+      ],
+      "scope": [
+        "java/src/toys/ColonyDashboardWorkGraph.java",
+        "java/tests/ColonyDashboardWorkGraphTest.java",
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ColonyDashboardWorkGraph.java",
+        "java/tests/ColonyDashboardWorkGraphTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ColonyDashboardWorkGraph.java",
+        "java/tests/ColonyDashboardWorkGraphTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ColonyDashboardWorkGraph.java",
+        "java/tests/ColonyDashboardWorkGraphTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ColonyDashboardMetrics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntColony.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Theme.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c03-dashboard-job-inspector",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "C03 dashboard: Build searchable sortable jobs and plain-language inspector.",
+      "acceptance": [
+        "Columns title/ID, state, active phase, staged/matching checkout, prerequisites/objective; filter all/ready/running/attention/applied/test, search and sort; preserve selected ID across refresh/filter and view/model conversion. No guessed progress percentages.",
+        "Inspector objective, blocker, dependency, latest action, delivery explanation and actual test/benchmark output from receipt. Raw receipt expandable, plain text and bounded rendering, no deletion of archive. Test filtering/selection/missing fields.",
+        "Java 17 Swing, existing Theme, no dependencies/downloads. Read-only monitoring; no Git writes, credentials, model calls, automatic wake or budget changes. Bounded data, nonblocking EDT, standalone main regression fixture; actual scoped source delivery."
+      ],
+      "depends_on": [
+        "c03-dashboard-metrics"
+      ],
+      "scope": [
+        "java/src/toys/ColonyDashboardJobs.java",
+        "java/tests/ColonyDashboardJobsTest.java",
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/capabilities/AntDelivery.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ColonyDashboardJobs.java",
+        "java/tests/ColonyDashboardJobsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ColonyDashboardJobs.java",
+        "java/tests/ColonyDashboardJobsTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ColonyDashboardJobs.java",
+        "java/tests/ColonyDashboardJobsTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ColonyDashboardMetrics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntColony.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AntDelivery.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Theme.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c03-dashboard-shell-integration",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "C03 dashboard: Assemble approved dashboard in existing Ant Colony window.",
+      "acceptance": [
+        "Match approved mockup: compact header and controls, KPI cards, dials/donut, active work table, grouped dependencies, timeline, attention, trends, jobs and inspector. Responsive scroll/split/tabs at 930x580, prioritize status/budget/delivery, no overlap/clipping at 1250x800 or 1575x960. Dark Theme, existing app entry.",
+        "Use existing snapshot polling; preserve Wake confirmation and authorization, budget, parallelism, compiler, model, apply flag, Pause/Resume/Drain/Resume unfinished, Settings/Conversations and immediate X disposal/nonblocking drain. Existing commands semantically unchanged. No direct engine/credential access from widgets, no new paid calls. Existing telemetry ant-info/ant-refresh/nativeInput and error handling; never log user content.",
+        "Sync selection across timeline/graph/attention/inspector, stop history on close. Explain staged candidate, matching checkout, applied locally not committed, passed check type, reserved pending estimate and historical unknown. Live data only. Headless snapshot wiring fixture, manual Windows resize/lifecycle gate.",
+        "Java 17 Swing, existing Theme, no dependencies/downloads. Read-only monitoring; no Git writes, credentials, model calls, automatic wake or budget changes. Bounded data, nonblocking EDT, standalone main regression fixture; actual scoped source delivery."
+      ],
+      "depends_on": [
+        "c03-dashboard-dials",
+        "c03-dashboard-trends",
+        "c03-dashboard-activity",
+        "c03-dashboard-workgraph",
+        "c03-dashboard-job-inspector"
+      ],
+      "scope": [
+        "java/src/toys/AntColonyPlayground.java",
+        "java/tests/ColonyDashboardIntegrationTest.java",
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/src/toys/ColonyDashboardDials.java",
+        "java/src/toys/ColonyDashboardTrends.java",
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/src/toys/ColonyDashboardWorkGraph.java",
+        "java/src/toys/ColonyDashboardJobs.java",
+        "java/src/capabilities/AntColony.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/NativeToy.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/AntColonyPlayground.java",
+        "java/tests/ColonyDashboardIntegrationTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/AntColonyPlayground.java",
+        "java/tests/ColonyDashboardIntegrationTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/AntColonyPlayground.java",
+        "java/tests/ColonyDashboardIntegrationTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ColonyDashboardMetrics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/ColonyDashboardDials.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/ColonyDashboardTrends.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/ColonyDashboardActivity.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     }
   ]
 }
