@@ -225,6 +225,8 @@ The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable 
 | `build-15-quote-anchors` | 15 · Archive and provenance | Implement a native quote anchoring and code-window capability for Playground Build 15 |
 | `build-22-graph-traversal` | 22 · Graphs | Implement the reusable graph traversal machinery required by Playground Build 22 |
 
+| `c01-corpus-benchmark-delivery` | C01 · Corpus performance | Deliver standalone synthetic index/search/concurrency benchmark source via zero-inference mechanical execution; local run evidence separate |
+
 ### Development work, not colony busywork
 
 The five new milestone work packages above implement actual reusable capabilities and regression sources. These are first increments, not completed numbered builds: later instrument assembly must provide standalone themed GUI/IDEA launch, meaningful interaction, telemetry and catalogue coverage under the original completion rule. Build 11 still needs recognition and streaming; Build 12 still needs a tokenizer/sentence instrument and optional model support; Build 14 still needs the existing BM25/Boolean comparison UI and postings; Build 15 still needs archive and code-window interaction; Build 22 still needs graph layout and draggable visualization. Keep these remaining acceptance items on the plan. No artificial research job should replace an implementable milestone merely because an LLM is available.
@@ -297,3 +299,7 @@ Three independent tracks: (A) foundations C01–C03, with one owner of corpus an
 No parallel edits to the same shared file: launcher, Theme, telemetry registrations, contract changes and catalogue/ledger integration have one owner at a time. Keep Java 17 compatible, IntelliJ-first, no new downloads, explicit hardware access, no default paid inference. Every build must satisfy the existing instrument completion/telemetry requirements. Run targeted regression and a combined compile where available, record actual commands/results; mark source-only if runtime unverified. Keep archive numbering separate and do not issue empty releases. Each completed increment should produce something demonstrably usable or remove a measurable obstacle; the user should not be assigned repetitive evaluation labor.
 
 First execution target: C01, begin with a real benchmark fixture and baseline, then one measured optimization in the same increment. In parallel only if ownership and source availability permit, advance C04 or C07. Do not turn this plan into sixteen simultaneous paid assignments.
+
+### C01 colony management gate
+
+First assign `c01-corpus-benchmark-delivery` as an exact deterministic delivery, not a paid research job. Do not enqueue the optimization until the actual local receipt/checkout and benchmark output establish a baseline. If the existing worker cannot execute the benchmark, record that limitation and add a trusted narrowly allowlisted fixture runner in a later implementation package, not arbitrary model shell access. Do not alter current paid attempts, upload local logs, or require repeated manual evaluations. The planner receives committed source via ordinary Git and user-provided summary evidence; no Kit Bridge dependency. A planner commit does not wake or execute the local colony.

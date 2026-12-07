@@ -2,6 +2,37 @@
   "schema": 1,
   "jobs": [
     {
+      "id": "c01-corpus-benchmark-delivery",
+      "lane": "stabilization",
+      "kind": "remodel",
+      "objective": "C01: deliver a real standalone synthetic corpus benchmark to the local checkout without inference. Measure index time, first and repeated query latency, concurrent search latency and synthetic EDT heartbeat; verify result stability and passage provenance.",
+      "acceptance": [
+        "Create exactly java/tests/NativeCorpusBenchmark.java using supplied source; compile and apply through journaled local delivery. No Git write, paid calls or access to personal data.",
+        "Benchmark uses synthetic temporary files and separate index, no model/network, compares first and cached results and checks passage provenance.",
+        "Compiler success is delivery only. Run main separately and retain actual stdout before optimizing; first queries are not OS-cache-cold. Full C01 requires baseline, measured improvement, cancellation and memory checks."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/tests/NativeCorpusBenchmark.java",
+        "java/src/capabilities/NativeCorpus.java"
+      ],
+      "write_scope": [
+        "java/tests/NativeCorpusBenchmark.java"
+      ],
+      "required_files": [
+        "java/tests/NativeCorpusBenchmark.java"
+      ],
+      "apply": true,
+      "actions": [
+        {
+          "op": "create",
+          "path": "java/tests/NativeCorpusBenchmark.java",
+          "text": "import capabilities.NativeCorpus;\nimport java.nio.file.*;\nimport java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.AtomicBoolean;\nimport javax.swing.SwingUtilities;\n\n/** Synthetic-only repeatable baseline. Run main in IDEA; no private corpus or network. */\npublic final class NativeCorpusBenchmark {\n    static final int FILES=96, PARAGRAPHS=48, QUERIES=24;\n    static long ms(long ns){return TimeUnit.NANOSECONDS.toMillis(ns);}\n    static String marker(int n){return \"marker\"+(char)('a'+n/26)+(char)('a'+n%26);}\n    static long percentile(List<Long> values,double p){\n        if(values.isEmpty())return -1;\n        var sorted=new ArrayList<>(values);Collections.sort(sorted);\n        return sorted.get(Math.max(0,(int)Math.ceil(p*sorted.size())-1));\n    }\n    static void check(boolean b,String reason){if(!b)throw new AssertionError(reason);}\n    static long heap(){Runtime r=Runtime.getRuntime();return r.totalMemory()-r.freeMemory();}\n    public static void main(String[] args)throws Exception{\n        Path temp=Files.createTempDirectory(\"corpus-benchmark\");\n        ScheduledExecutorService ticker=Executors.newSingleThreadScheduledExecutor();\n        ExecutorService scanThread=Executors.newSingleThreadExecutor();\n        AtomicBoolean pending=new AtomicBoolean();\n        List<Long> beats=Collections.synchronizedList(new ArrayList<>());\n        try{\n            Path input=Files.createDirectory(temp.resolve(\"texts\"));\n            for(int i=0;i<FILES;i++){\n                StringBuilder b=new StringBuilder();\n                for(int j=0;j<PARAGRAPHS;j++){\n                    b.append(marker(i)).append(\" river garden water passage \")\n                     .append(j).append(\" synthetic benchmark repeated terms.\\n\\n\");\n                }\n                Files.writeString(input.resolve(\"note-\"+i+\".md\"),b);\n            }\n            SwingUtilities.invokeAndWait(()->{});\n            ticker.scheduleAtFixedRate(()->{\n                if(pending.compareAndSet(false,true)){\n                    long start=System.nanoTime();\n                    SwingUtilities.invokeLater(()->{\n                        beats.add(System.nanoTime()-start);pending.set(false);\n                    });\n                }\n            },0,20,TimeUnit.MILLISECONDS);\n            NativeCorpus writer=new NativeCorpus(temp.resolve(\"index\"));\n            NativeCorpus reader=new NativeCorpus(temp.resolve(\"index\"));\n            long initialHeap=heap(),start=System.nanoTime();\n            Future<?> scan=scanThread.submit(()->{\n                try{writer.scan(input,m->{},()->Thread.currentThread().isInterrupted());}\n                catch(Exception ex){throw new CompletionException(ex);}\n            });\n            List<Long> concurrent=new ArrayList<>();\n            int probes=0;\n            while(!scan.isDone()&&probes++<100){\n                long q=System.nanoTime();reader.search(marker(0),10);\n                concurrent.add(System.nanoTime()-q);\n                Thread.sleep(20);\n            }\n            scan.get(120,TimeUnit.SECONDS);\n            long indexNs=System.nanoTime()-start;\n            ticker.shutdownNow();\n            SwingUtilities.invokeAndWait(()->{});\n            check(((Number)writer.stats().get(\"files\")).intValue()==FILES,\"source count\");\n            List<Long> first=new ArrayList<>(),warm=new ArrayList<>();\n            for(int i=1;i<=QUERIES;i++){\n                String query=marker(i)+\" river\";\n                long q=System.nanoTime();var a=reader.search(query,10);first.add(System.nanoTime()-q);\n                check(!a.isEmpty(),\"expected hit \"+i);\n                q=System.nanoTime();var b=reader.search(query,10);warm.add(System.nanoTime()-q);\n                check(a.equals(b),\"cached results differ\");\n                check(reader.passage(a.get(0).get(\"id\")).get(\"body\").toString().contains(marker(i)),\"provenance\");\n            }\n            check(reader.search(\"nonexistentzzmarker\",10).isEmpty(),\"absent term\");\n            System.out.printf(Locale.ROOT,\"files=%d input_paragraphs=%d index_ms=%d files_per_second=%.2f%n\",\n                FILES,FILES*PARAGRAPHS,ms(indexNs),FILES*1e9/indexNs);\n            System.out.printf(\"first_query_p50_ms=%d first_query_p95_ms=%d warm_p95_ms=%d%n\",\n                ms(percentile(first,.50)),ms(percentile(first,.95)),ms(percentile(warm,.95)));\n            System.out.printf(\"concurrent_queries=%d concurrent_p95_ns=%d edt_samples=%d edt_p95_ns=%d heap_delta_bytes=%d%n\",\n                concurrent.size(),percentile(concurrent,.95),beats.size(),percentile(beats,.95),heap()-initialHeap);\n            System.out.println(\"First-query measurements are not OS-cache-cold; heap delta is not peak memory.\");\n            System.out.println(\"NativeCorpusBenchmark completed; compare identical fixture and environment before/after.\");\n        }finally{\n            ticker.shutdownNow();scanThread.shutdownNow();\n            if(!scanThread.awaitTermination(10,TimeUnit.SECONDS)){\n                System.err.println(\"Scan still stopping; synthetic temporary directory retained.\");\n            }else try(var paths=Files.walk(temp)){\n                for(Path path:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);\n            }\n        }\n    }\n}\n"
+        }
+      ],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
       "id": "genefall-2-paired-episode-helper",
       "lane": "stabilization",
       "kind": "remodel",
