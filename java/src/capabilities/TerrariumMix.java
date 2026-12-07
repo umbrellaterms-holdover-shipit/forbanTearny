@@ -81,12 +81,8 @@ public final class TerrariumMix {
             }
 
             // Equal-power panning
-            double pn = (pan + 1.0) / 2.0; // 0..1, 0=left, 1=right
-            double leftGain = Math.cos(pn * Math.PI / 2.0);
-            double rightGain = Math.sin(pn * Math.PI / 2.0);
-
-            double gainL = atten * leftGain;
-            double gainR = atten * rightGain;
+            double gainL = AudioMath.angleLeft(atten,pan);
+            double gainR = AudioMath.angleRight(atten,pan);
 
             int framesToMix = Math.min(c.clip.length, blockFrames);
             for (int i = 0; i < framesToMix; i++) {

@@ -1,4 +1,5 @@
 import capabilities.Pcm16;
+import capabilities.AudioMath;
 import javax.sound.sampled.*;
 import java.io.*;
 import java.nio.file.*;
@@ -133,7 +134,7 @@ final class AudioOutput implements AutoCloseable {
         byte[] result=new byte[frames*2];if(length==0)return result;
         for(int i=0;i<frames;i++){
             double p=i*(length-1.0)/Math.max(1,frames-1);int a=(int)p,b=Math.min(length-1,a+1);double x=0;
-            for(int c=0;c<channels;c++)x+=values[a*channels+c]*(1-(p-a))+values[b*channels+c]*(p-a);
+            for(int c=0;c<channels;c++)x+=AudioMath.blend(values[a*channels+c],values[b*channels+c],p-a);
             x/=channels;Pcm16.write(result,i*2,Pcm16.symmetric(x));
         }
         return result;

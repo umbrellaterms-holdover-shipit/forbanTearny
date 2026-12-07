@@ -1,3 +1,4 @@
+import capabilities.AudioMath;
 import java.util.*;
 
 /** Activity-aware normalization; no upward gain on a lone quiet input.
@@ -13,7 +14,7 @@ final class ActivityMixer {
         return x*x*(3-2*x);
     }
     record Ramp(double start,double target,int length){
-        double at(int i){return length==0?target:start+(target-start)*Math.min(1,(i+1)/(double)length);}
+        double at(int i){return AudioMath.rampAfter(start,target,length,i);}
     }
     Block begin(int frames){return new Block(frames);}
     final class Block{

@@ -1,3 +1,4 @@
+import capabilities.AudioMath;
 import java.util.*;
 /** A bounded FIFO with an observable overrun counter. Read is destructive, never a window snapshot. */
 final class SampleStream {
@@ -33,9 +34,6 @@ final class SampleStream {
     static float[] sonify(float[] in,int[] shape,int frames){return fit(mono(in,shape),frames);}
     static float[] fit(float[] in,int frames){
         if(in.length==0||frames<1)throw new IllegalArgumentException("Empty audio block");
-        if(in.length==frames)return in;
-        float[] out=new float[frames];
-        for(int i=0;i<frames;i++){double pos=(double)i*(in.length-1)/Math.max(1,frames-1);int a=(int)pos,b=Math.min(a+1,in.length-1);out[i]=(float)(in[a]*(1-(pos-a))+in[b]*(pos-a));}
-        return out;
+        return AudioMath.fitEndpoints(in,frames);
     }
 }

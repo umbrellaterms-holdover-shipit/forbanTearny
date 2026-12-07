@@ -52,7 +52,7 @@ public final class PondAudio implements AutoCloseable {
                     Listener l=listener;double[] left=new double[BLOCK],right=new double[BLOCK];
                     for(Voice v:voices){
                         Space s=spatial(v.x,v.y,l.x,l.y);
-                        double a=s.gain*Math.sqrt((1-s.pan)/2),b=s.gain*Math.sqrt((1+s.pan)/2);
+                        double a=AudioMath.powerLeft(s.gain,s.pan),b=AudioMath.powerRight(s.gain,s.pan);
                         for(int i=0;i<BLOCK&&v.at<v.pcm.length;i++){
                             double sample=Pcm16.unit(v.pcm,v.at);v.at+=2;
                             v.filter+=s.lowpass*(sample-v.filter);left[i]+=a*v.filter;right[i]+=b*v.filter;

@@ -1,6 +1,7 @@
 package chatterbox;
 
 import capabilities.Pcm16;
+import capabilities.AudioMath;
 import java.io.IOException;
 
 /** Platform-independent PCM conversion; acquisition and playback are host responsibilities. */
@@ -17,12 +18,6 @@ final class PortablePcm {
         if(length>Integer.MAX_VALUE)throw new IOException("WAV too long to decode");
         float[] mono=new float[n];
         for(int i=0;i<n;i++)mono[i]=Pcm16.mono(bytes,i*channels*2,channels);
-        float[] out=new float[(int)length];
-        for(int i=0;i<out.length;i++){
-            double p=i*(double)rate/RATE;
-            int j=Math.min(n-1,(int)p),k=Math.min(n-1,j+1);
-            out[i]=mono[j]+(mono[k]-mono[j])*(float)(p-j);
-        }
-        return out;
+        return AudioMath.linearRate(mono,(int)length,rate,RATE);
     }
 }

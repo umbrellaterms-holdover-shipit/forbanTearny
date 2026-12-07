@@ -186,7 +186,7 @@ public final class SoundTerrarium {
                 shifted[i] = out[outLen - 1];
             } else {
                 double t = src - s;
-                shifted[i] = (float)((1 - t) * out[s] + t * out[s + 1]);
+                shifted[i] = (float)AudioMath.blend(out[s],out[s + 1],t);
             }
         }
         return shifted;

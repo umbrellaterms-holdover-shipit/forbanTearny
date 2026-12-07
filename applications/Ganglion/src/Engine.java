@@ -2,6 +2,7 @@ import capabilities.BodyIpc;
 import capabilities.KeflexBits;
 import capabilities.GraphTraversal;
 import capabilities.Pcm16;
+import capabilities.AudioMath;
 import javax.sound.sampled.*;
 import java.io.*;
 import java.nio.*;
@@ -545,10 +546,8 @@ final class Engine implements AutoCloseable {
     static float[] fitFunctionOutput(float[] values,int length)throws IOException{
         if(values.length==0)throw new IOException("Empty function output");
         if(values.length==length)return values;
-        float[] result=new float[length];
-        if(values.length==1){Arrays.fill(result,values[0]);return result;}
-        for(int i=0;i<length;i++){double p=(double)i*(values.length-1)/Math.max(1,length-1);int a=(int)p,b=Math.min(values.length-1,a+1);result[i]=(float)(values[a]*(1-(p-a))+values[b]*(p-a));}
-        return result;
+        if(values.length==1){float[] result=new float[length];Arrays.fill(result,values[0]);return result;}
+        return AudioMath.fitEndpoints(values,length);
     }
     static boolean providesFunction(String kind){return Set.of("Activation","Gain","Keflex").contains(kind);}
     static boolean acceptsFunction(String kind){return Set.of("Dense","Conv1D","Activation").contains(kind);}

@@ -1,3 +1,5 @@
+import capabilities.AudioMath;
+import capabilities.Pcm16;
 import java.util.*;
 
 /** Continuous musical wind. Deterministic resonators, no files or devices. */
@@ -57,7 +59,7 @@ final class Wind05 {
                     c=new Channel(v);channels.put(v.hash,c);
                 }
                 double pan=Math.max(-1,Math.min(1,v.pan)),gain=Math.max(0,Math.min(.25,v.gain));
-                c.targetL=gain*Math.sqrt((1-pan)/2);c.targetR=gain*Math.sqrt((1+pan)/2);
+                c.targetL=AudioMath.powerLeft(gain,pan);c.targetR=AudioMath.powerRight(gain,pan);
             }
         }
         void render(byte[] pcm){
@@ -72,7 +74,7 @@ final class Wind05 {
         }
         static void write(byte[] pcm,int i,double value){
             int x=(int)(32767*value/(1+Math.abs(value)));
-            pcm[i]=(byte)x;pcm[i+1]=(byte)(x>>8);
+            Pcm16.write(pcm,i,x);
         }
     }
 }
