@@ -117,8 +117,8 @@ public final class KeflexAtlas extends JPanel {
     }
     private void evaluate(Pane p,Set<Pane> done){
         if(!done.add(p))return;
-        if(p.source!=null&&!p.pinned&&!p.delayed)evaluate(p.source,done);
-        if(!p.pinned||p.plot.view==null)p.refresh();
+        if(p.source!=null&&!p.pinned&&!p.delayed&&!p.editing)evaluate(p.source,done);
+        if(!p.editing&&(!p.pinned||p.plot.view==null))p.refresh();
     }
     private boolean cycle(Pane target,Pane source){
         Set<Pane> visited=new HashSet<>();
@@ -135,7 +135,7 @@ public final class KeflexAtlas extends JPanel {
     private void route(Pane target,Pane source,boolean delayed,int bank){
         if(!delayed&&cycle(target,source))throw new IllegalArgumentException("Immediate cycle");
         target.source=source;target.delayed=source!=null&&delayed;target.bank=bank;
-        target.memory=target.delayed?bank(bank):null;target.pinned=false;target.pin.setSelected(false);target.pinnedBytes=null;refresh();
+        target.memory=target.delayed?bank(bank):null;target.endEdit();target.pinned=false;target.pin.setSelected(false);target.pinnedBytes=null;refresh();
     }
     private void resetFeedback(){
         for(Pane p:panes)if(p.delayed)p.memory=bank(p.bank);
@@ -144,16 +144,14 @@ public final class KeflexAtlas extends JPanel {
     private void tickFeedback(){
         // All old outputs are read before any delay is changed. Repaints, file loads
         // and parameter changes do not advance this clock.
-        Map<Pane,byte[]> next=new LinkedHashMap<>();
-        int failed=0;
-        for(Pane p:panes)if(p.delayed&&p.source!=null&&!p.pinned){
-            try{next.put(p,AtlasMaterial.encode(p.source.plot.view,p.source.encoding));}
-            catch(RuntimeException ex){failed++;UsageTelemetry.reportFailure(frame,"atlas-feedback-step",ex);}
-        }
+        int[] failed={0};
+        var targets=panes.stream().filter(p->p.delayed&&p.source!=null&&!p.pinned&&!p.editing).toList();
+        Map<Pane,byte[]> next=AtlasFeedback.capture(targets,p->AtlasMaterial.encode(p.source.plot.view,p.source.encoding),
+            (p,ex)->{failed[0]++;UsageTelemetry.reportFailure(frame,"atlas-feedback-step",ex);});
         for(var e:next.entrySet())e.getKey().memory=e.getValue();
         if(!next.isEmpty())generation++;
         refresh();
-        if(failed>0)status.setText("Clock "+generation+" · "+failed+" delay input(s) unavailable; previous values retained.");
+        if(failed[0]>0)status.setText("Clock "+generation+" · "+failed[0]+" delay input(s) unavailable; previous values retained.");
     }
     private int drawCount(Pane p){return p.localCount==0?(int)count.getValue():p.localCount;}
     private int drawOffset(Pane p,byte[] bytes){return Math.floorMod(p.localOffset<0?offset.getValue():p.localOffset,bytes.length);}
@@ -296,13 +294,16 @@ public final class KeflexAtlas extends JPanel {
     }
     private final class Pane extends JPanel{
         final int id;final KeflexLenses.Lens lens;final Plot plot=new Plot();final JLabel caption=new JLabel();
-        final JButton sourceButton=new JButton("Source");final JToggleButton pin=new JToggleButton("Pin");
+        final JButton sourceButton=new JButton("Source");final JToggleButton pin=new JToggleButton("Pin"),draw=new JToggleButton("Draw");
+        boolean editing;double brushLow,brushHigh,previousValue;int previousIndex=-1;
         Group group;Pane source;AtlasMaterial.Encoding encoding=AtlasMaterial.Encoding.FLOAT64_LE;
         int bank,localOffset=-1,localCount;String localText;boolean delayed;byte[] memory;
         boolean pinned;byte[] pinnedBytes;int pinnedOffset,pinnedCount;String pinnedText;
         Pane(KeflexLenses.Lens lens,int id){
             super(new BorderLayout(4,4));this.lens=lens;this.id=id;setMinimumSize(new Dimension(90,60));setBackground(Theme.PANEL);
-            JPanel bar=Theme.row();bar.add(sourceButton);bar.add(pin);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");bar.add(params);
+            JPanel bar=Theme.row();bar.add(sourceButton);bar.add(pin);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");bar.add(params);bar.add(draw);
+            draw.setToolTipText("Freeze and draw on a line or grid; right button erases grid cells. Turn off to restore live interpretation.");
+            draw.addActionListener(e->act("atlas-draw-mode",()->{if(draw.isSelected())beginEdit();else{endEdit();KeflexAtlas.this.refresh();}}));
             params.addActionListener(e->editParameters());
             add(bar,BorderLayout.NORTH);add(plot,BorderLayout.CENTER);caption.setBorder(Theme.inset(5));caption.setForeground(Theme.MUTED);add(caption,BorderLayout.SOUTH);
             sourceButton.addActionListener(e->{
@@ -330,6 +331,7 @@ public final class KeflexAtlas extends JPanel {
             });
             pin.addActionListener(e->act("atlas-pin",()->{
                 if(pin.isSelected()){
+                    endEdit();
                     try{pinnedBytes=input(this);pinnedOffset=drawOffset(this,pinnedBytes);pinnedCount=drawCount(this);pinnedText=drawText(this);pinned=true;}
                     catch(RuntimeException ex){pin.setSelected(false);throw ex;}
                 }else{pinned=false;pinnedBytes=null;}
@@ -337,6 +339,42 @@ public final class KeflexAtlas extends JPanel {
             }));
             plot.addMouseListener(new MouseAdapter(){@Override public void mousePressed(MouseEvent e){if(group!=null)select(group);UsageTelemetry.nativeInput(frame);}});
             plot.addMouseWheelListener(e->UsageTelemetry.nativeInput(frame));
+            MouseAdapter painter=new MouseAdapter(){
+                boolean stroke,erase;
+                @Override public void mousePressed(MouseEvent e){if(!editing)return;stroke=SwingUtilities.isLeftMouseButton(e)||SwingUtilities.isRightMouseButton(e);erase=SwingUtilities.isRightMouseButton(e);previousIndex=-1;if(stroke)paintValue(e.getPoint(),erase);}
+                @Override public void mouseDragged(MouseEvent e){if(stroke&&editing)paintValue(e.getPoint(),erase);}
+                @Override public void mouseReleased(MouseEvent e){if(stroke){stroke=false;previousIndex=-1;act("atlas-draw-stroke",KeflexAtlas.this::refresh);}}
+            };plot.addMouseListener(painter);plot.addMouseMotionListener(painter);
+        }
+        void beginEdit(){
+            var v=plot.view;
+            if(v==null||v.kind()!=KeflexLenses.Kind.LINE&&v.kind()!=KeflexLenses.Kind.GRID){draw.setSelected(false);status.setText("Drawing is available for line and scalar grid lenses.");return;}
+            brushLow=Plot.min(v.y());brushHigh=Plot.max(v.y());
+            if(brushLow==brushHigh){if(brushLow==0)brushHigh=1;else if(brushLow>0)brushLow=0;else brushHigh=0;}
+            editing=true;pinned=false;pin.setSelected(false);pinnedBytes=null;previousIndex=-1;
+            plot.view=new KeflexLenses.View(v.kind(),v.y().clone(),v.x().clone(),v.columns(),v.parents().clone(),"Hand-edited output");
+            plot.editLow=brushLow;plot.editHigh=brushHigh;plot.editing=true;
+            caption.setText("✎ Edited material · turn Draw off to reconnect");caption.setForeground(new Color(244,186,116));sourceButton.setText("Edited ▾");plot.repaint();
+        }
+        void endEdit(){
+            editing=false;draw.setSelected(false);plot.editing=false;caption.setForeground(Theme.MUTED);previousIndex=-1;
+        }
+        void paintValue(Point point,boolean erase){
+            var v=plot.view;if(v==null)return;
+            boolean grid=v.kind()==KeflexLenses.Kind.GRID;
+            int left=grid?12:48,top=grid?12:18,w=Math.max(1,plot.getWidth()-left-(grid?12:14)),h=Math.max(1,plot.getHeight()-top-(grid?24:30));
+            int idx;double value;
+            if(grid){
+                int cols=v.columns(),rows=(v.y().length+cols-1)/cols;
+                int col=Math.max(0,Math.min(cols-1,(point.x-left)*cols/w)),row=Math.max(0,Math.min(rows-1,(point.y-top)*rows/h));
+                idx=row*cols+col;if(idx>=v.y().length)return;value=erase?brushLow:brushHigh;
+                AtlasDrawing.grid(v.y(),cols,previousIndex<0?idx:previousIndex,idx,value);
+            }else{
+                idx=Math.max(0,Math.min(v.y().length-1,(int)Math.round((point.x-left)*(v.y().length-1)/(double)w)));
+                value=AtlasDrawing.value(brushLow,brushHigh,1-(point.y-top)/(double)h);
+                AtlasDrawing.stroke(v.y(),previousIndex<0?idx:previousIndex,previousIndex<0?value:previousValue,idx,value);
+            }
+            previousIndex=idx;previousValue=value;plot.repaint();
         }
         void editParameters(){
             JCheckBox ownOffset=new JCheckBox("Independent byte offset",localOffset>=0),ownCount=new JCheckBox("Independent draw count",localCount!=0),ownText=new JCheckBox("Independent text input",localText!=null);
@@ -346,7 +384,7 @@ public final class KeflexAtlas extends JPanel {
             JPanel body=new JPanel(new GridLayout(0,1,4,4));body.add(ownOffset);body.add(at);body.add(ownCount);body.add(n);body.add(ownText);body.add(t);
             if(JOptionPane.showConfirmDialog(frame,body,"Lens "+id+" parameters",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
             act("atlas-parameters",()->{localOffset=ownOffset.isSelected()?(int)at.getValue():-1;localCount=ownCount.isSelected()?(int)n.getValue():0;localText=ownText.isSelected()?t.getText():null;
-                pinned=false;pin.setSelected(false);pinnedBytes=null;KeflexAtlas.this.refresh();});
+                endEdit();pinned=false;pin.setSelected(false);pinnedBytes=null;KeflexAtlas.this.refresh();});
         }
         void refresh(){
             try{
@@ -360,7 +398,7 @@ public final class KeflexAtlas extends JPanel {
         }
     }
     private static final class Plot extends JPanel{
-        KeflexLenses.View view;Point hover;double zoom=1;
+        KeflexLenses.View view;Point hover;double zoom=1;boolean editing;double editLow,editHigh;
         static final Color DEEP=new Color(9,15,25),TEAL=new Color(98,225,199),PURPLE=new Color(176,148,250),GOLD=new Color(244,186,116);
         Plot(){
             setBackground(DEEP);setPreferredSize(new Dimension(250,180));setToolTipText("Hover to inspect; wheel zooms geometric views; double-click resets zoom.");
@@ -373,7 +411,7 @@ public final class KeflexAtlas extends JPanel {
         }
         private static double min(double[] a){double v=Double.POSITIVE_INFINITY;for(double d:a)v=Math.min(v,d);return v;}
         private static double max(double[] a){double v=Double.NEGATIVE_INFINITY;for(double d:a)v=Math.max(v,d);return v;}
-        private static double unit(double v,double lo,double hi){return hi==lo?.5:(v/2-lo/2)/(hi/2-lo/2);}
+        private static double unit(double v,double lo,double hi){if(hi==lo)return .5;double range=hi/2-lo/2;return range==0?(v-lo)/(hi-lo):(v/2-lo/2)/range;}
         private static String fmt(double v){return String.format(Locale.ROOT,"%.4g",v);}
         private static Color blend(Color a,Color b,double t){t=Math.max(0,Math.min(1,t));return new Color((int)(a.getRed()+(b.getRed()-a.getRed())*t),(int)(a.getGreen()+(b.getGreen()-a.getGreen())*t),(int)(a.getBlue()+(b.getBlue()-a.getBlue())*t));}
         private void tip(Graphics2D g,String text){
@@ -386,7 +424,7 @@ public final class KeflexAtlas extends JPanel {
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));
                 g.setPaint(new GradientPaint(0,0,new Color(18,27,43),Math.max(1,getWidth()),Math.max(1,getHeight()),DEEP));g.fillRect(0,0,getWidth(),getHeight());
                 int left=48,top=18,w=Math.max(1,getWidth()-left-14),h=Math.max(1,getHeight()-top-30);
-                double[] a=view.y(),x=view.x();double lo=min(a),hi=max(a);
+                double[] a=view.y(),x=view.x();double lo=editing?editLow:min(a),hi=editing?editHigh:max(a);
                 if(view.kind()==KeflexLenses.Kind.GRID||view.kind()==KeflexLenses.Kind.COLOR){
                     left=12;top=12;w=Math.max(1,getWidth()-24);h=Math.max(1,getHeight()-36);
                     int cols=view.columns(),rows=(a.length+cols-1)/cols;
