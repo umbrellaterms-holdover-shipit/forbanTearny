@@ -187,12 +187,12 @@ final class GenefallHud implements AutoCloseable {
         button(g,"Next >",834,420,126,35,bag.page+1<bag.pages());bar(g,BAG_BAR_Y);
         int s=slotAt(game.mouseX,game.mouseY);var item=s<0?null:bag.slots.get(s);
         text(g,item==null?"Scroll the supply bar or Ctrl-click a stack to select it.":name(item.item())+" × "+item.count(),320,625,16,MINT);
-        button(g,"Creature Management",320,650,300,48,true);button(g,"Return to world",660,650,300,48,true);
+        button(g,"Creature Management",320,650,235,48,true);button(g,"Combine seeds",565,650,185,48,true);button(g,"Return to world",760,650,200,48,true);
         if(bag.cursor!=null)stack(g,bag.cursor,game.mouseX-22,game.mouseY-22);
     }
     void playing(Graphics2D g){
         bar(g,650);String label=bag.tool==1?"Shovel  |  Left dig · Right build · M brush "+new int[]{1,8,32}[game.brushMode]:"Pitchfork  |  Left plant · Right collect fruit";
-        center(g,label,640,627,16,WHITE);center(g,"E Inventory   ·   Esc Menu   ·   1/2 tools   ·   Wheel supplies",640,605,14,MUTED);
+        center(g,label,640,627,16,WHITE);center(g,"E Inventory   ·   C Crafting   ·   Esc Menu   ·   1/2 tools   ·   Wheel supplies",640,605,14,MUTED);
         g.setColor(WHITE);g.drawLine(633,400,647,400);g.drawLine(640,393,640,407);
     }
     void menu(Graphics2D g){
@@ -203,6 +203,7 @@ final class GenefallHud implements AutoCloseable {
                 center(g,"World is not saved. Resume to keep playing.",640,560,15,GOLD);}
             case 2->inventory(g);
             case 3->creature(g);
+            case 6->crafting(g);
             case 4->{panel(g,380,245,520,260);center(g,"Leave this world?",640,295,28,WHITE);center(g,"All terrain edits, trees and inhabitants will be lost.",640,334,17,GOLD);
                 center(g,"A world save is not implemented yet.",640,361,15,MUTED);button(g,"Keep playing",410,410,220,50,true);button(g,"Discard world",650,410,220,50,true);}
             case 5->{panel(g,350,180,580,440);center(g,"Controls",640,230,30,WHITE);String[] rows={"WASD / mouse: move and look","Shift / Space: sprint and jump","E: inventory   Esc: pause   Tab: flight","1 Shovel   2 Pitchfork   Ctrl + wheel: tools","Wheel: supplies   M: brush   F: plant   H: collect","J: direct creature   V: follow creature","- / =: mouse sensitivity"};
@@ -216,7 +217,8 @@ final class GenefallHud implements AutoCloseable {
         center(g,"Keflex "+game.world.selected().id,253,190,20,MINT);button(g,"Grow creature",95,215,316,44,true);
         var t=game.trial!=null?game.trial:game.inhabitant;boolean exists=t!=null,training=game.trial!=null;
         panel(g,95,280,480,316);text(g,exists?"Physical anatomy":"Body preview",113,312,20,MINT);
-        if(exists)body(g,t,115,325,440,240);else center(g,"Choose a Keflex and grow a creature.",335,435,17,MUTED);
+        if(exists)body(g,t,115,325,440,222);else center(g,"Choose a Keflex and grow a creature.",335,435,17,MUTED);
+        text(g,orbit?"Drag to inspect · automatic orbit":"Drag to inspect · fixed view",115,582,14,MUTED);button(g,orbit?"Hold":"Orbit",456,557,100,34,true);
         panel(g,595,162,590,434);text(g,"Brain · live signals",614,195,20,MINT);
         if(exists){network(g,t,615,215,550,292);String state=t==game.inhabitant?"Living in world":t.paused?"Training paused":t.training?"Learning":"Champion replay";
             text(g,state+" · "+String.format(Locale.ROOT,"%+.2f m toward goal",t.progress),615,540,17,WHITE);
@@ -229,15 +231,91 @@ final class GenefallHud implements AutoCloseable {
         text(g,game.inhabitant==null?"Release places the best brain in your world.":"A released creature is living in your world.",95,698,14,MUTED);
         button(g,"Train here",545,674,150,36,training);button(g,"Speed "+game.speed+"×",705,674,150,36,training);button(g,"Save brain",865,674,150,36,training);button(g,"Load brain",1025,674,160,36,true);
     }
-    double[] project(V p,V center,double scale,int x,int y,int w,int h){V v=p.sub(center);return new double[]{x+w*.5+(v.x()-.55*v.z())*scale,y+h*.5+(-v.y()+.28*v.z())*scale};}
+    double previewYaw=.45,previewPitch=.28,lastOrbit;boolean orbit=true,dragging;
+    int dragX,dragY;
+    boolean beginDrag(){if(game.screen!=3||!in(115,325,440,222))return false;dragging=true;orbit=false;dragX=game.mouseX;dragY=game.mouseY;game.report("preview-drag",false,true,0);return true;}
+    void drag(){if(!dragging)return;previewYaw+=(game.mouseX-dragX)*.012;previewPitch=Math.max(-1.45,Math.min(1.45,previewPitch+(game.mouseY-dragY)*.012));dragX=game.mouseX;dragY=game.mouseY;game.hudDirty=true;}
+    void endDrag(){dragging=false;}
+    V cameraPoint(V p,V center){
+        V v=p.sub(center);double cy=Math.cos(previewYaw),sy=Math.sin(previewYaw),cx=Math.cos(previewPitch),sx=Math.sin(previewPitch);
+        double a=v.x()*cy-v.z()*sy,z=v.x()*sy+v.z()*cy;
+        return new V(a,v.y()*cx-z*sx,v.y()*sx+z*cx);
+    }
+    record PreviewFace(V a,V b,V c,int color,double depth){}
     void body(Graphics2D g,GenefallTrial t,int x,int y,int w,int h){
-        V c=t.center();double scale=Math.min(75,Math.min(w,h)/(2*t.body.radius()+2));double[][] p=new double[t.ids.length][];
-        for(int i=0;i<p.length;i++)p[i]=project(t.physics.pos(t.ids[i]),c,scale,x,y,w,h);
-        for(int i=1;i<p.length;i++){int parent=t.body.bones().get(i).parent();g.setColor(new Color(164,186,185));g.setStroke(new BasicStroke(9,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.drawLine((int)p[parent][0],(int)p[parent][1],(int)p[i][0],(int)p[i][1]);}
-        for(int i=0;i<t.outputs.length;i++){Muscle m=t.body.muscles().get(i);double[] a=project(t.physics.anchor(t.ids[m.a()],m.anchorA()),c,scale,x,y,w,h),b=project(t.physics.anchor(t.ids[m.b()],m.anchorB()),c,scale,x,y,w,h);
-            float v=t.outputs[i];g.setColor(new Color(215,(int)(75+v*150),80));g.setStroke(new BasicStroke(2+v*5));g.drawLine((int)a[0],(int)a[1],(int)b[0],(int)b[1]);}
-        g.setStroke(new BasicStroke(1));for(double[] q:p){g.setColor(new Color(228,224,202));g.fillOval((int)q[0]-6,(int)q[1]-6,12,12);}
-        text(g,t.ids.length+" bones  ·  "+t.outputs.length+" muscles",x,y+h+12,15,MUTED);
+        V center=t.center();ArrayList<Face> geometry=new ArrayList<>();t.bodyFaces(geometry);
+        ArrayList<PreviewFace> projected=new ArrayList<>();double extent=.5;
+        for(Face f:geometry){V a=cameraPoint(f.a(),center),b=cameraPoint(f.b(),center),c=cameraPoint(f.c(),center);
+            if(!Double.isFinite(a.length()+b.length()+c.length()))continue;
+            extent=Math.max(extent,Math.max(a.length(),Math.max(b.length(),c.length())));
+            V normal=b.sub(a).cross(c.sub(a)).unit();double light=.55+.45*Math.abs(normal.dot(new V(.35,.70,.62).unit()));
+            int rgb=f.rgb(),color=((int)(((rgb>>16)&255)*light)<<16)|((int)(((rgb>>8)&255)*light)<<8)|(int)((rgb&255)*light);
+            projected.add(new PreviewFace(a,b,c,color,(a.z()+b.z()+c.z())/3));
+        }
+        double scale=Math.min(w,h)*.45/extent;
+        projected.sort(Comparator.comparingDouble(PreviewFace::depth));
+        Graphics2D p=(Graphics2D)g.create();try{
+            p.clipRect(x,y,w,h);p.setColor(new Color(21,36,43));p.fillRoundRect(x,y,w,h,9,9);
+            p.setColor(new Color(52,74,79));p.drawLine(x+12,y+h/2,x+w-12,y+h/2);p.drawLine(x+w/2,y+12,x+w/2,y+h-12);
+            for(PreviewFace f:projected){int[] xs={(int)(x+w*.5+f.a.x()*scale),(int)(x+w*.5+f.b.x()*scale),(int)(x+w*.5+f.c.x()*scale)};
+                int[] ys={(int)(y+h*.5-f.a.y()*scale),(int)(y+h*.5-f.b.y()*scale),(int)(y+h*.5-f.c.y()*scale)};
+                p.setColor(new Color(f.color));p.fillPolygon(xs,ys,3);}
+            text(p,t.ids.length+" bones · "+t.outputs.length+" muscles",x+12,y+20,15,MINT);
+        }finally{p.dispose();}
+    }
+    int[] parents={-1,-1};int mask=0,role=0;
+    void resetCraft(){Arrays.fill(parents,-1);mask=0;role=0;}
+    int craftMax(){return game.world.seedCraftMaximum(parents[0],parents[1]);}
+    void crafting(Graphics2D g){
+        panel(g,20,95,270,610);text(g,"Crafting",40,132,27,WHITE);
+        button(g,"Combine seeds",30,150,250,44,true);
+        text(g,"Keflex crossover",40,230,18,MINT);
+        text(g,"Two seed parents become",40,263,15,WHITE);text(g,"one new genetic seed.",40,285,15,WHITE);
+        text(g,"Mask controls which bits",40,323,15,WHITE);text(g,"come from each parent.",40,345,15,WHITE);
+        text(g,"The mask is not consumed.",40,383,14,MUTED);
+        text(g,"A small mutation introduces",40,421,14,MUTED);text(g,"new genetic variation.",40,443,14,MUTED);
+        panel(g,300,112,680,620);text(g,"Available inventory",320,151,25,WHITE);
+        text(g,"Select a role on the right, then click a seed stack.",320,178,15,WHITE);
+        text(g,"Same parent twice requires two seeds.",320,201,14,MUTED);
+        for(int i=0;i<30;i++)slot(g,15+bag.page*30+i,GRID_X+i%10*SLOT,GRID_Y+i/10*SLOT,false);
+        button(g,"< Previous",320,420,126,35,bag.page>0);center(g,"Page "+(bag.page+1)+" / "+bag.pages(),640,443,16,WHITE);
+        button(g,"Next >",834,420,126,35,bag.page+1<bag.pages());bar(g,BAG_BAR_Y);
+        int i=slotAt(game.mouseX,game.mouseY);var s=i<0?null:bag.slots.get(i);
+        if(s!=null)text(g,name(s.item())+" × "+s.count(),320,625,16,MINT);
+        button(g,"Back to inventory",320,650,300,48,true);
+        panel(g,988,95,272,635);center(g,"Combine seeds",1124,136,23,WHITE);
+        text(g,"Click role · right-click clears",1000,162,13,MUTED);
+        for(int k=0;k<3;k++){int yy=180+k*100,id=k<2?parents[k]:mask;
+            g.setColor(role==k?new Color(87,117,99):new Color(40,59,66));g.fillRoundRect(996,yy,256,90,6,6);
+            text(g,k==0?"Parent A × 1":k==1?"Parent B × 1":"Reusable mask",1008,yy+22,15,WHITE);
+            if(id>=0){icon(g,new GenefallInventory.Item(GenefallInventory.SEED,id),1005,yy+29,46);text(g,"Keflex "+id,1060,yy+58,16,MINT);}
+            else text(g,"Empty · choose seed",1008,yy+58,15,MUTED);
+        }
+        center(g,"Can craft: "+craftMax(),1124,499,19,WHITE);
+        button(g,"Craft one",996,520,256,48,craftMax()>0);
+        button(g,"Craft all ("+Math.min(512,craftMax())+")",996,580,256,48,craftMax()>0);
+        text(g,"Output goes to inventory.",1004,660,14,MUTED);
+        text(g,"Parents are consumed on craft.",1004,683,13,MUTED);
+    }
+    void craftClick(boolean right){
+        for(int i=0;i<3;i++)if(in(996,180+i*100,256,90)){
+            role=i;if(right){if(i<2)parents[i]=-1;else mask=0;}game.report("seed-role",false,true,0);return;
+        }
+        int slot=slotAt(game.mouseX,game.mouseY);if(slot>=0){
+            var s=bag.slots.get(slot);if(s!=null&&s.item().kind()==GenefallInventory.SEED){
+                if(role<2){parents[role]=s.item().a();role=Math.min(2,role+1);}else mask=s.item().a();
+                game.report("seed-role",false,true,0);
+            }return;
+        }
+        if(right)return;
+        if(in(320,420,126,35))bag.page=Math.max(0,bag.page-1);
+        else if(in(834,420,126,35))bag.page=Math.min(bag.pages()-1,bag.page+1);
+        else if(in(320,650,300,48))game.openScreen(2);
+        else if(in(996,520,256,48)||in(996,580,256,48)){
+            int n=game.world.craftSeeds(parents[0],parents[1],mask,in(996,520,256,48)?1:craftMax());
+            bag.sync(game.world);if(n>0)bag.choose(new GenefallInventory.Item(GenefallInventory.SEED,game.world.selected().id));
+            game.report("seed-craft",false,n>0,0);game.say(n>0?"Created "+n+" genetic seed"+(n==1?".":"s."):"Choose two available parent seeds.");
+        }
     }
     void network(Graphics2D g,GenefallTrial t,int x,int y,int w,int h){
         int count=t.policy.regions.size(),n=count-1;int[] px=new int[count],py=new int[count];int rootX=x+90,rootY=y+h/2;
@@ -260,9 +338,11 @@ final class GenefallHud implements AutoCloseable {
         else if(s==2){int i=slotAt(game.mouseX,game.mouseY);if(i>=0){
                 if(ctrl&&bag.cursor==null){var stack=bag.slots.get(i);if(stack!=null){if(i<5)bag.selectTool(i);else bag.choose(stack.item());game.applySupply();game.report(i<5?"tool":"material",false,true,0);}}
                 else{bag.click(i,right,shift);game.report("inventory-slot",false,true,0);}
-            }else if(!right){if(in(320,420,126,35))bag.page=Math.max(0,bag.page-1);else if(in(834,420,126,35))bag.page=Math.min(bag.pages()-1,bag.page+1);else if(in(320,650,300,48))game.openScreen(3);else if(in(660,650,300,48))game.openScreen(0);}}
+            }else if(!right){if(in(320,420,126,35))bag.page=Math.max(0,bag.page-1);else if(in(834,420,126,35))bag.page=Math.min(bag.pages()-1,bag.page+1);else if(in(320,650,235,48))game.openScreen(3);else if(in(565,650,185,48))game.openScreen(6);else if(in(760,650,200,48))game.openScreen(0);}}
+        else if(s==6){craftClick(right);}
         else if(s==3&&!right){
-            if(in(95,162,46,44)){game.world.selected--;game.report("select",false,true,0);}
+            if(in(456,557,100,34)){orbit=!orbit;game.report("preview-orbit",false,true,0);}
+            else if(in(95,162,46,44)){game.world.selected--;game.report("select",false,true,0);}
             else if(in(365,162,46,44)){game.world.selected++;game.report("select",false,true,0);}
             else if(in(95,215,316,44)){game.grow(game.world.selected().bytes(),null,false);}
             else if(in(95,620,200,42)){game.report("inventory-back",false,true,0);game.openScreen(2);}
@@ -277,6 +357,7 @@ final class GenefallHud implements AutoCloseable {
         }game.hudDirty=true;
     }
     void update(){
+        double now=org.lwjgl.glfw.GLFW.glfwGetTime();if(game.screen==3&&orbit&&!dragging)previewYaw+=Math.min(.1,Math.max(0,now-lastOrbit))*.65;lastOrbit=now;
         var layers=new ArrayList<HudDamage06.Layer>();
         if(game.screen==0){
             Object key=Arrays.asList(new ArrayList<>(bag.slots.subList(0,15)),bag.tool,bag.selected,game.brushMode);
@@ -284,7 +365,7 @@ final class GenefallHud implements AutoCloseable {
             layers.add(new HudDamage06.Layer("crosshair",1,new Rectangle(630,390,20,20),g->{g.setColor(WHITE);g.drawLine(633,400,647,400);g.drawLine(640,393,640,407);}));
         }else{
             // Menu is refreshed at a bounded rate. Inventory/paused panels remain static unless dirty.
-            Object key=game.screen==3?++serial:Arrays.asList(game.screen,game.mouseX,game.mouseY,bag.page,bag.cursor,new ArrayList<>(bag.slots),bag.selected,bag.tool);
+            Object key=game.screen==3||game.screen==6?++serial:Arrays.asList(game.screen,game.mouseX,game.mouseY,bag.page,bag.cursor,new ArrayList<>(bag.slots),bag.selected,bag.tool);
             layers.add(new HudDamage06.Layer("menu",key,new Rectangle(0,0,HUD_W,HUD_H),this::menu));
         }
         if(!game.message.isEmpty()&&game.screen!=4)layers.add(new HudDamage06.Layer("message",game.message,new Rectangle(190,12,900,48),g->{panel(g,190,12,900,48);center(g,game.message.length()>105?game.message.substring(0,105):game.message,640,42,16,WHITE);}));
