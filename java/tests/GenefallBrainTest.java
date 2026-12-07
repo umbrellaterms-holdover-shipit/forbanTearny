@@ -82,6 +82,19 @@ public final class GenefallBrainTest{
         check(reducedPolicy.specs().size()==10&&reducedPolicy.act(new float[24]).length==3,"prune rewires valid graph");
         int root=27,oldOffset=root+grown.get(0).width();var beforeMotor=grownPolicy.regions.get(grownPolicy.regions.size()-1);var afterMotor=reducedPolicy.regions.get(reducedPolicy.regions.size()-1);
         check(grownPolicy.weights[beforeMotor.start()+oldOffset*3]==reducedPolicy.weights[afterMotor.start()+root*3],"prune retains surviving actuator connections");
+        var explicit=List.of(new GenefallBrain.Spec(-1,-1,1,"sensor"),new GenefallBrain.Spec(-1,-1,1,"sensor"),new GenefallBrain.Spec(0,-1,1,"muscle"),new GenefallBrain.Spec(1,-1,1,"muscle"));
+        var routed=new GenefallBrain.Policy(bytes,4,4,explicit);
+        check(Arrays.equals(routed.act(new float[]{.1f,.4f,.7f,.9f}),new float[]{.1f,.4f,.7f,.9f}),"independent sensor and muscle routing");
+        var changed=new ArrayList<>(explicit);changed.set(2,new GenefallBrain.Spec(-1,-1,1,"muscle"));
+        var detached=new GenefallBrain.Policy(bytes,4,4,changed);check(Arrays.equals(detached.act(new float[]{.1f,.4f,.7f,.9f}),new float[]{0,0,.7f,.9f}),"unwired muscles relaxed");
+        var outOfOrder=List.of(new GenefallBrain.Spec(2,-1,1,"muscle"),new GenefallBrain.Spec(-1,-1,1,"sensor"),new GenefallBrain.Spec(1,-1,1,"linear"));
+        var explicitPolicy=new GenefallBrain.Policy(bytes,1,1,outOfOrder);explicitPolicy.weights[0]=1;check(explicitPolicy.act(new float[]{.35f})[0]==.35f,"arbitrary node placement order");
+        var cyclic=new ArrayList<>(outOfOrder);cyclic.set(2,new GenefallBrain.Spec(3,-1,1,"linear"));cyclic.add(new GenefallBrain.Spec(2,-1,1,"linear"));
+        try{new GenefallBrain.Policy(bytes,1,1,cyclic);throw new AssertionError("cycle accepted");}catch(IllegalArgumentException expected){}
+        var muscle=body.muscles().get(0);check(GenefallBrain.tension(muscle,muscle.rest(),0,0)==0,"relaxed muscle");
+        check(GenefallBrain.tension(muscle,muscle.rest(),0,.25)<GenefallBrain.tension(muscle,muscle.rest(),0,.75),"analog contraction");
+        check(body.joints().size()==body.bones().size()-1,"physical joints");
+        Path graphFile=Files.createTempFile("explicit-graph-",".gfl");try{GenefallBrain.save(graphFile,bytes,routed.weights,explicit);check(GenefallBrain.load(graphFile).graph().equals(explicit),"explicit graph archive");}finally{Files.deleteIfExists(graphFile);}
         System.out.println("GenefallBrainTest passed");
     }
 }

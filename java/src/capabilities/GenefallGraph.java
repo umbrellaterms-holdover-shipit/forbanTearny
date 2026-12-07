@@ -80,7 +80,7 @@ public final class GenefallGraph {
             if(GenefallBrain.physical(a.activation())||!a.activation().equals(b.activation())||a.taps()!=b.taps())continue;
             int width=Math.min(a.width(),b.width()),off=0;
             for(int src:new int[]{b.parent(),b.extra()})if(src>=0){
-                int original=oldIndex[src],oldOff=original==a.parent()?0:original==a.extra()?(a.parent()<0?0:regions.get(a.parent()).width()):-1;
+                int original=oldIndex[src],oldOff=original<0?-1:original==a.parent()?0:original==a.extra()?(a.parent()<0?0:regions.get(a.parent()).width()):-1;
                 int len=next.regions.get(src).width();
                 for(int k=0;k<len;k++){
                     int from=k;float sign=1;
