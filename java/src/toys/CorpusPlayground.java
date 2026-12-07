@@ -2,6 +2,7 @@ package toys;
 
 import shared.NativeToy;
 import capabilities.NativeCorpusSession;
+import capabilities.NativeLatestWork;
 import shared.Theme;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -12,6 +13,7 @@ import java.awt.event.*;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 
 public final class CorpusPlayground {
     private static final Color BG = new Color(18,24,29), SURFACE = new Color(25,33,39),
@@ -43,6 +45,10 @@ public final class CorpusPlayground {
     private final JButton source = action("Open source", false, this::openSource);
     private final Timer poll = new Timer(800,e->poll());
     private boolean scanning,refreshPending;
+    // Three independent NativeLatestWork queues: one per operation type.
+    // Each ensures only the latest request is processed; stale results never overwrite latest.
+    private final NativeLatestWork searchQueue = new NativeLatestWork();
+    private final NativeLatestWork readQueue = new NativeLatestWork();
     private String queuedQuery;
     private volatile long searchVersion;
     private final Timer searchTimer=new Timer(100,e->flushSearch());
@@ -171,19 +177,26 @@ public final class CorpusPlayground {
         if(queuedQuery==null){searchTimer.stop();return;}
         if(!toy.ready()){searchTimer.start();return;}
         searchTimer.stop();String q=queuedQuery;queuedQuery=null;long version=searchVersion;
-        toy.use("Searching…",()->{
+        // Use searchQueue for cancellable search; stale results are discarded by version check.
+        searchQueue.submit(() -> {
             long start=System.nanoTime();
-            try{var rows=corpus.repository.search(q,40,()->version!=searchVersion);return new SearchResult(rows,(System.nanoTime()-start)/1_000_000);}
-            catch(java.util.concurrent.CancellationException ignored){return new SearchResult(List.of(),(System.nanoTime()-start)/1_000_000);}
-        },r->{
-            if(version!=searchVersion)return;
-            readVersion++;pendingRead=false;selectionTimer.stop();replacingResults=true;
             try{
-                results.clear();for(Map<String,Object> item:r.rows())results.addElement(item);
-            }finally{replacingResults=false;}
-            resultCount.setText(results.size()+(results.size()==40?"+":"")+(q.isEmpty()?" recent passages":" matching passages")+" · "+r.elapsedMs()+" ms");
-            if(results.isEmpty())showEmpty("Nothing found","Try another search or add more text to your collection.");
-            else list.setSelectedIndex(0);
+                var rows=corpus.repository.search(q,40,()->version!=searchVersion);
+                return new SearchResult(rows,(System.nanoTime()-start)/1_000_000);
+            }catch(CancellationException ignored){
+                return new SearchResult(List.of(),(System.nanoTime()-start)/1_000_000);
+            }
+        }, r -> {
+            if(version!=searchVersion)return;
+            SwingUtilities.invokeLater(() -> {
+                readVersion++;pendingRead=false;selectionTimer.stop();replacingResults=true;
+                try{
+                    results.clear();for(Map<String,Object> item:r.rows())results.addElement(item);
+                }finally{replacingResults=false;}
+                resultCount.setText(results.size()+(results.size()==40?"+":"")+(q.isEmpty()?" recent passages":" matching passages")+" · "+r.elapsedMs()+" ms");
+                if(results.isEmpty())showEmpty("Nothing found","Try another search or add more text to your collection.");
+                else list.setSelectedIndex(0);
+            });
         });
     }
     private void showEmpty(String title,String message){
@@ -202,13 +215,16 @@ public final class CorpusPlayground {
         selectionTimer.stop();pendingRead=false;
         Map<?,?> hit=list.getSelectedValue();if(hit==null)return;
         long version=readVersion;Object id=hit.get("id");
-        toy.use("Opening passage…",()->corpus.repository.passage(id),r->{
+        // Use readQueue for cancellable passage read; stale results are discarded by version check.
+        readQueue.submit(() -> corpus.repository.passage(id), r -> {
             if(version!=readVersion)return;
-            Map<?,?> m=(Map<?,?>)r;displayed=m;selectedPath=str(m,"source");
-            documentTitle.setText(shorten(title(m),72));
-            documentTitle.setToolTipText(title(m));
-            provenance.setText(str(m,"source")+"\n"+str(m,"locator"));
-            provenance.setCaretPosition(0);setBody(str(m,"body"));updateActions();
+            SwingUtilities.invokeLater(() -> {
+                Map<?,?> m=(Map<?,?>)r;displayed=m;selectedPath=str(m,"source");
+                documentTitle.setText(shorten(title(m),72));
+                documentTitle.setToolTipText(title(m));
+                provenance.setText(str(m,"source")+"\n"+str(m,"locator"));
+                provenance.setCaretPosition(0);setBody(str(m,"body"));updateActions();
+            });
         });
     }
     private void setBody(String value){
@@ -302,7 +318,7 @@ public final class CorpusPlayground {
         content.add(main,BorderLayout.CENTER);toy.status.setForeground(MUTED);toy.status.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));content.add(toy.status,BorderLayout.SOUTH);
         toy.frame.setContentPane(content);shared.UsageTelemetry.register(toy.frame);
         showEmpty("A place for your words.","Add a folder of notes, documents or ChatGPT and Claude exports. Once indexed, search your own library or let other playgrounds draw from it.\n\nYour collection stays on this computer.\n\nIf you used the previous SQLite index, add the original sources again. The old database is preserved.");
-        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){searchVersion++;poll.stop();selectionTimer.stop();searchTimer.stop();corpus.close();}});
+        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){searchVersion++;poll.stop();selectionTimer.stop();searchTimer.stop();searchQueue.close();readQueue.close();corpus.close();}});
         toy.frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F,InputEvent.CTRL_DOWN_MASK),"find");
         toy.frame.getRootPane().getActionMap().put("find",new AbstractAction(){public void actionPerformed(ActionEvent e){query.requestFocusInWindow();query.selectAll();}});
         toy.frame.setSize(1350,850);toy.frame.setMinimumSize(new Dimension(950,650));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
