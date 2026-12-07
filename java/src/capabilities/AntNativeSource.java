@@ -54,7 +54,7 @@ final class AntNativeSource {
         Set<String> supplied=new LinkedHashSet<>();supplied.add(target);
         // Other deliverables are the most useful interface context. Then
         // trusted board-selected ranges, then exact scoped source files.
-        for(String p:strings(job.raw().get("required_files")))appendFile(ws,p,supplied,context);
+        for(String p:AntColony.strings(job.raw().get("required_files")))appendFile(ws,p,supplied,context);
         if(job.raw().get("read_first") instanceof List<?> ranges)for(Object entry:ranges){
             var range=map(entry);String p=text(range,"path");
             if(supplied.contains(p)||ws.current(p)==null)continue;
