@@ -5,6 +5,8 @@ import java.util.*;
 // Small strict JSON codec for the local worker, not a general object serializer.
 public final class Json {
     private Json() {}
+    private static final java.util.regex.Pattern NUMBER=java.util.regex.Pattern.compile("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?");
+    private static final List<String> LITERALS=List.of("true","false","null");
     public static String write(Object value) {
         StringBuilder s = new StringBuilder();
         emit(s, value);
@@ -68,12 +70,12 @@ public final class Json {
                 List<Object> out=new ArrayList<>();if(take(']'))return out;
                 do{out.add(value(depth+1));}while(take(','));need(']');return out;
             }
-            for(String word:List.of("true","false","null")){
+            for(String word:LITERALS){
                 if(s.startsWith(word,i)){i+=word.length();return word.equals("null")?null:word.equals("true");}
             }
             int start=i;while(i<s.length()&&"-+0123456789.eE".indexOf(s.charAt(i))>=0)i++;
             String token=s.substring(start,i);
-            if(!token.matches("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"))throw bad();
+            if(!NUMBER.matcher(token).matches())throw bad();
             try{
                 if(!token.contains(".")&&!token.toLowerCase(Locale.ROOT).contains("e"))return Long.parseLong(token);
                 double n=Double.parseDouble(token);if(!Double.isFinite(n))throw bad();return n;

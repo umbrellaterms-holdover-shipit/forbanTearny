@@ -27,7 +27,11 @@ public final class NativeCorpus {
     private static final class Store {
         Map<String,Source> catalog;
         FileTime stamp;
-        long loaded;
+        String revision;
+        Map<String,Source> generations=new HashMap<>();
+        final Map<SearchKey,List<Map<String,Object>>> results=new LinkedHashMap<>(32,.75f,true){
+            protected boolean removeEldestEntry(Map.Entry<SearchKey,List<Map<String,Object>>> e){return size()>24;}
+        };
     }
     private static final Map<Path,Store> STORES=new ConcurrentHashMap<>();
     private final Path dir;
@@ -48,19 +52,27 @@ public final class NativeCorpus {
         return out;
     }
     private record Doc(String locator,String body){}
-    private record Segment(String id,int count,long words,byte[] route){
+    private record Segment(String id,int count,long words,byte[] route,int[] lengths){
         boolean mightContain(String term){return route==null||CorpusRouting.mightContain(route,term);}
     }
     private record Source(String path,String root,long modified,long size,String generation,List<Segment> segments){
         long passages(){return segments.stream().mapToLong(Segment::count).sum();}
         long words(){return segments.stream().mapToLong(Segment::words).sum();}
         Map<String,Object> json(){return Map.of("path",path,"root",root,"modified",modified,"size",size,"generation",generation,
-            "segments",segments.stream().map(s->Map.of("id",s.id,"count",s.count,"words",s.words,"route",s.route==null?"":Base64.getEncoder().encodeToString(s.route))).toList());}
+            "segments",segments.stream().map(s->Map.of("id",s.id,"count",s.count,"words",s.words,"route",s.route==null?"":Base64.getEncoder().encodeToString(s.route),"lengths",encodeLengths(s.lengths))).toList());}
         static Source parse(Map<?,?> m){
             List<Segment> segments=new ArrayList<>();
-            for(Object v:(List<?>)m.get("segments")){Map<?,?> s=(Map<?,?>)v;String encoded=s.get("route") instanceof String v2?v2:"";byte[] route=encoded.isEmpty()?null:Base64.getDecoder().decode(encoded);segments.add(new Segment((String)s.get("id"),((Number)s.get("count")).intValue(),((Number)s.get("words")).longValue(),route));}
+            for(Object v:(List<?>)m.get("segments")){Map<?,?> s=(Map<?,?>)v;String encoded=s.get("route") instanceof String v2?v2:"";byte[] route=encoded.isEmpty()?null:Base64.getDecoder().decode(encoded);int count=((Number)s.get("count")).intValue();segments.add(new Segment((String)s.get("id"),count,((Number)s.get("words")).longValue(),route,decodeLengths(s.get("lengths"),count)));}
             return new Source((String)m.get("path"),(String)m.get("root"),((Number)m.get("modified")).longValue(),((Number)m.get("size")).longValue(),(String)m.get("generation"),segments);
         }
+    }
+    private static String encodeLengths(int[] lengths){
+        if(lengths==null)return "";ByteBuffer b=ByteBuffer.allocate(lengths.length*4);for(int n:lengths)b.putInt(n);return Base64.getEncoder().encodeToString(b.array());
+    }
+    private static int[] decodeLengths(Object value,int count){
+        if(!(value instanceof String text)||text.isEmpty())return null;
+        byte[] bytes=Base64.getDecoder().decode(text);if(bytes.length!=count*4)throw new IllegalArgumentException("Invalid passage lengths");
+        ByteBuffer b=ByteBuffer.wrap(bytes);int[] lengths=new int[count];for(int i=0;i<count;i++)lengths[i]=b.getInt();return lengths;
     }
     private interface Work<T>{T run()throws IOException;}
     private <T>T locked(Work<T> work)throws IOException{
@@ -76,32 +88,45 @@ public final class NativeCorpus {
         try{return Source.parse((Map<?,?>)Json.read(Files.readString(p)));}
         catch(RuntimeException e){throw new IOException("Invalid corpus manifest: "+p,e);}
     }
-    // Access under the repository lock. A warm search does not reread every manifest.
-    private List<Source> sources()throws IOException{
-        FileTime stamp=Files.getLastModifiedTime(dir.resolve("sources"));
-        if(store.catalog==null||!stamp.equals(store.stamp)||System.nanoTime()-store.loaded>5_000_000_000L){
-            Map<String,Source> fresh=new LinkedHashMap<>();
-            try(var list=Files.list(dir.resolve("sources"))){
-                for(Path p:list.filter(x->x.getFileName().toString().endsWith(".json")).sorted().toList()){
-                    Source s=readSource(p);if(s!=null)fresh.put(s.path,s);
-                }
-            }
-            store.catalog=fresh;store.stamp=stamp;store.loaded=System.nanoTime();
-        }
-        return new ArrayList<>(store.catalog.values());
+    // A shared catalog cache, checked against a revision marker and the directory
+    // timestamp. Only a changed catalog invalidates cached query results.
+    private String revision()throws IOException{
+        Path marker=dir.resolve("revision");return Files.exists(marker)?Files.readString(marker):"";
     }
-    private void updateCatalog(Source next,FileTime before)throws IOException{
-        if(store.catalog!=null&&before.equals(store.stamp)){
-            store.catalog.put(next.path,next);store.stamp=Files.getLastModifiedTime(dir.resolve("sources"));
-        }else store.catalog=null;
+    private String advanceRevision()throws IOException{
+        String rev=UUID.randomUUID().toString();Files.writeString(dir.resolve("revision"),rev);return rev;
+    }
+    private void refreshCatalog()throws IOException{
+        FileTime stamp=Files.getLastModifiedTime(dir.resolve("sources"));String rev=revision();
+        if(store.catalog!=null&&stamp.equals(store.stamp)&&rev.equals(store.revision))return;
+        Map<String,Source> fresh=new LinkedHashMap<>(),generations=new HashMap<>();
+        try(var list=Files.list(dir.resolve("sources"))){
+            for(Path p:list.filter(x->x.getFileName().toString().endsWith(".json")).sorted().toList()){
+                Source s=readSource(p);if(s!=null){fresh.put(s.path,s);generations.put(s.generation,s);}
+            }
+        }
+        store.catalog=fresh;store.generations=generations;store.stamp=stamp;store.revision=rev;store.results.clear();
+    }
+    private List<Source> sources()throws IOException{
+        refreshCatalog();return new ArrayList<>(store.catalog.values());
     }
     private void publish(Source next)throws IOException{
         Path target=manifest(next.path);FileTime before=Files.getLastModifiedTime(target.getParent());
+        String prior=revision();boolean cached=store.catalog!=null&&before.equals(store.stamp)&&prior.equals(store.revision);
         Path tmp=Files.createTempFile(target.getParent(),"manifest-",".tmp");
         try{
             Files.writeString(tmp,Json.write(next.json()));
+            // Change the revision before publication while holding the filesystem lock.
+            String rev=advanceRevision();
             Files.move(tmp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-            try{updateCatalog(next,before);}catch(IOException e){store.catalog=null;}
+            store.results.clear();
+            if(cached){
+                Source previous=store.catalog.put(next.path,next);
+                if(previous!=null)store.generations.remove(previous.generation);
+                store.generations.put(next.generation,next);
+                try{store.stamp=Files.getLastModifiedTime(target.getParent());store.revision=rev;}
+                catch(IOException e){store.catalog=null;}
+            }else store.catalog=null;
         }finally{Files.deleteIfExists(tmp);}
     }
     private Path generation(Source s){return dir.resolve("segments").resolve(s.generation);}
@@ -168,7 +193,7 @@ public final class NativeCorpus {
         }
         ByteBuffer header=ByteBuffer.allocate(8*BUCKETS);for(long start:starts)header.putLong(start);
         try(RandomAccessFile out=new RandomAccessFile(index.toFile(),"rw")){out.write(header.array());}
-        return new Segment(id,n,total,CorpusRouting.build(terms.keySet()));
+        return new Segment(id,n,total,CorpusRouting.build(terms.keySet()),lengths);
     }
     private record Ref(Source source,Segment segment){}
     private static final class SegmentReader implements AutoCloseable{
@@ -208,7 +233,17 @@ public final class NativeCorpus {
             }
         }
         byte[] route()throws IOException{
-            List<String> all=new ArrayList<>();for(int b=0;b<BUCKETS;b++)all.addAll(vocabulary(b));return CorpusRouting.build(all);
+            // All buckets are contiguous in the legacy format. Read them in one
+            // sequential buffered stream, not 256 tiny random reads.
+            List<String> all=new ArrayList<>();
+            try(DataInputStream in=new DataInputStream(new BufferedInputStream(Files.newInputStream(path.resolve(id+".idx")),BUFFER))){
+                in.skipNBytes(8L*BUCKETS);
+                for(int b=0;b<BUCKETS;b++){
+                    int terms=in.readInt();if(terms<0)throw new IOException("Invalid term count");
+                    for(int i=0;i<terms;i++){all.add(in.readUTF());int df=in.readInt();if(df<0||df>count)throw new IOException("Invalid posting count");in.skipNBytes(6L*df);}
+                }
+            }
+            return CorpusRouting.build(all);
         }
         private void openDocs()throws IOException{
             if(docs!=null)return;
@@ -218,6 +253,7 @@ public final class NativeCorpus {
             lengths=new int[count];offsets=new long[count];for(int i=0;i<count;i++){offsets[i]=b.getLong();lengths[i]=b.getInt();}
         }
         int length(int i)throws IOException{openDocs();return lengths[i];}
+        int[] lengths()throws IOException{openDocs();return lengths.clone();}
         Doc doc(int i)throws IOException{
             if(i<0||i>=count)throw new IOException("Passage no longer exists");
             openDocs();docs.seek(offsets[i]);return new Doc(readText(docs),readText(docs));
@@ -238,8 +274,8 @@ public final class NativeCorpus {
     public Map<String,Object> forget(String root)throws IOException{
         List<Path> obsolete=new ArrayList<>();
         Map<String,Object> result=locked(()->{
-            store.catalog=null;
-            for(Source s:sources())if(s.root.equals(root)){Files.deleteIfExists(manifest(s.path));obsolete.add(generation(s));}
+            store.catalog=null;List<Source> current=sources();advanceRevision();
+            for(Source s:current)if(s.root.equals(root)){Files.deleteIfExists(manifest(s.path));obsolete.add(generation(s));}
             store.catalog=null;return statsUnlocked();
         });
         for(Path path:obsolete)deleteTree(path);
@@ -285,13 +321,13 @@ public final class NativeCorpus {
             if(cancelled.getAsBoolean())break;
             increment(counts,"found");counts.put("current",source.path);progress.accept(Map.copyOf(counts));
             try{
-                if(source.segments.stream().allMatch(seg->seg.route!=null)){increment(counts,"unchanged");continue;}
+                if(source.segments.stream().allMatch(seg->seg.route!=null&&seg.lengths!=null)){increment(counts,"unchanged");continue;}
                 List<Segment> improved=new ArrayList<>();
                 for(Segment seg:source.segments){
                     if(cancelled.getAsBoolean())break;
-                    if(seg.route!=null){improved.add(seg);continue;}
+                    if(seg.route!=null&&seg.lengths!=null){improved.add(seg);continue;}
                     try(SegmentReader reader=open(new Ref(source,seg))){
-                        improved.add(new Segment(seg.id,seg.count,seg.words,reader.route()));
+                        improved.add(new Segment(seg.id,seg.count,seg.words,seg.route==null?reader.route():seg.route,seg.lengths==null?reader.lengths():seg.lengths));
                     }
                 }
                 if(cancelled.getAsBoolean())break;
@@ -339,6 +375,7 @@ public final class NativeCorpus {
         counts.put("running",false);counts.put("current","");counts.put("outcome",cancelled.getAsBoolean()?"cancelled":"complete");progress.accept(Map.copyOf(counts));
     }
     private record Query(Set<String> terms,List<List<String>> phrases){}
+    private record SearchKey(Query query,int cap){}
     private static Query query(String input){
         if(input.length()>1000)throw new IllegalArgumentException("Search exceeds 1000 characters");
         Set<String> terms=new LinkedHashSet<>();List<List<String>> phrases=new ArrayList<>();Matcher m=QUERY.matcher(input);
@@ -361,7 +398,12 @@ public final class NativeCorpus {
     }
     public List<Map<String,Object>> search(String input,int limit)throws IOException{
         int cap=Math.max(1,Math.min(50,limit));Query q=query(input);
-        return locked(()->searchUnlocked(q,cap));
+        return locked(()->searchCached(q,cap));
+    }
+    private List<Map<String,Object>> searchCached(Query q,int cap)throws IOException{
+        refreshCatalog();SearchKey key=new SearchKey(q,cap);List<Map<String,Object>> cached=store.results.get(key);
+        if(cached!=null)return cached;
+        List<Map<String,Object>> found=List.copyOf(searchUnlocked(q,cap));store.results.put(key,found);return found;
     }
     private List<Map<String,Object>> searchUnlocked(Query q,int cap)throws IOException{
         List<Source> sources=sources();List<Ref> refs=refs(sources);
@@ -408,7 +450,8 @@ public final class NativeCorpus {
                         if(rare[i]==0)continue;
                         boolean match=true;for(String term:q.terms)if(postings.get(term)[i]==0){match=false;break;}
                         if(!match)continue;
-                        double score=0,norm=1.2*(.25+.75*reader.length(i)/avg);
+                        int length=r.segment.lengths==null?reader.length(i):r.segment.lengths[i];
+                        double score=0,norm=1.2*(.25+.75*length/avg);
                         for(String term:q.terms){double tf=postings.get(term)[i];score+=weights.get(term)*tf*2.2/(tf+norm);}
                         if(best.size()==cap&&score<=best.peek().score)continue;
                         if(!q.phrases.isEmpty()&&!phrases(reader.doc(i),q))continue;
@@ -430,7 +473,8 @@ public final class NativeCorpus {
     }
     private Map<String,Object> passageUnlocked(String[] p,String id)throws IOException{
         int index=Integer.parseInt(p[2]);
-        for(Source s:sources())if(s.generation.equals(p[0]))for(Segment segment:s.segments)if(segment.id.equals(p[1])){
+        refreshCatalog();Source s=store.generations.get(p[0]);
+        if(s!=null)for(Segment segment:s.segments)if(segment.id.equals(p[1])){
             try(SegmentReader reader=open(new Ref(s,segment))){Doc doc=reader.doc(index);return Map.of("id",id,"source",s.path,"locator",doc.locator,"body",doc.body);}
         }throw new IOException("Passage no longer exists; search again");
     }
@@ -439,7 +483,7 @@ public final class NativeCorpus {
         return locked(()->{
             Set<String> candidates=new HashSet<>();Random rng=new Random();
             if(!q.terms.isEmpty()){
-                for(var hit:searchUnlocked(q,64)){
+                for(var hit:searchCached(q,64)){
                     String id=String.valueOf(hit.get("id"));String body=(String)passageUnlocked(id.split(":"),id).get("body");candidates.addAll(tokens(body));
                 }
             }else{

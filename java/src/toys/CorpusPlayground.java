@@ -43,6 +43,9 @@ public final class CorpusPlayground {
     private final JButton source = action("Open source", false, this::openSource);
     private final Timer poll = new Timer(800,e->poll());
     private boolean scanning,refreshPending;
+    private String queuedQuery;
+    private long searchVersion;
+    private final Timer searchTimer=new Timer(100,e->flushSearch());
     private String selectedPath;
     private Map<?,?> displayed;
     private long readVersion;
@@ -159,14 +162,25 @@ public final class CorpusPlayground {
         updateActions();
         if(!scanning){stats();if(!refreshPending)poll.stop();}
     }
+    private record SearchResult(List<Map<String,Object>> rows,long elapsedMs){}
     private void search(){
-        String q=query.getText().trim();
-        toy.use("Searching…",()->corpus.repository.search(q,40),r->{
+        queuedQuery=query.getText().trim();searchVersion++;readVersion++;pendingRead=false;selectionTimer.stop();
+        flushSearch();
+    }
+    private void flushSearch(){
+        if(queuedQuery==null){searchTimer.stop();return;}
+        if(!toy.ready()){searchTimer.start();return;}
+        searchTimer.stop();String q=queuedQuery;queuedQuery=null;long version=searchVersion;
+        toy.use("Searching…",()->{
+            long start=System.nanoTime();var rows=corpus.repository.search(q,40);
+            return new SearchResult(rows,(System.nanoTime()-start)/1_000_000);
+        },r->{
+            if(version!=searchVersion)return;
             readVersion++;pendingRead=false;selectionTimer.stop();replacingResults=true;
             try{
-                results.clear();for(Object item:(List<?>)r)results.addElement((Map<?,?>)item);
+                results.clear();for(Map<String,Object> item:r.rows())results.addElement(item);
             }finally{replacingResults=false;}
-            resultCount.setText(results.size()+(results.size()==40?"+":"")+(q.isEmpty()?" recent passages":" matching passages"));
+            resultCount.setText(results.size()+(results.size()==40?"+":"")+(q.isEmpty()?" recent passages":" matching passages")+" · "+r.elapsedMs()+" ms");
             if(results.isEmpty())showEmpty("Nothing found","Try another search or add more text to your collection.");
             else list.setSelectedIndex(0);
         });
@@ -183,7 +197,7 @@ public final class CorpusPlayground {
     }
     private void flushRead(){
         if(!pendingRead){selectionTimer.stop();return;}
-        if(!toy.ready())return;
+        if(!toy.ready()||queuedQuery!=null)return;
         selectionTimer.stop();pendingRead=false;
         Map<?,?> hit=list.getSelectedValue();if(hit==null)return;
         long version=readVersion;Object id=hit.get("id");
@@ -287,7 +301,7 @@ public final class CorpusPlayground {
         content.add(main,BorderLayout.CENTER);toy.status.setForeground(MUTED);toy.status.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));content.add(toy.status,BorderLayout.SOUTH);
         toy.frame.setContentPane(content);shared.UsageTelemetry.register(toy.frame);
         showEmpty("A place for your words.","Add a folder of notes, documents or ChatGPT and Claude exports. Once indexed, search your own library or let other playgrounds draw from it.\n\nYour collection stays on this computer.\n\nIf you used the previous SQLite index, add the original sources again. The old database is preserved.");
-        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){poll.stop();selectionTimer.stop();corpus.close();}});
+        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){poll.stop();selectionTimer.stop();searchTimer.stop();corpus.close();}});
         toy.frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F,InputEvent.CTRL_DOWN_MASK),"find");
         toy.frame.getRootPane().getActionMap().put("find",new AbstractAction(){public void actionPerformed(ActionEvent e){query.requestFocusInWindow();query.selectAll();}});
         toy.frame.setSize(1350,850);toy.frame.setMinimumSize(new Dimension(950,650));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
