@@ -18,7 +18,9 @@ public final class AntColonyPlayground {
     private final JSpinner budget=new JSpinner(new SpinnerNumberModel(.25,0.,10.,.05));
     private final JTextField model=new JTextField("deepseek/deepseek-v4-flash",24);
     private final JCheckBox apply=new JCheckBox("Apply authorized jobs",true);
-    private final JLabel compiler=Theme.caption("Compiler: auto-detect");
+    private final JComboBox<CompilerDiscovery.Choice> compiler=new JComboBox<>();
+    private boolean changingCompiler;
+    private CompilerDiscovery.Choice lastCompiler=CompilerDiscovery.AUTO;
     private final JLabel summary=Theme.caption("Reading local job board / Java native…");
     private final DefaultTableModel rows=new DefaultTableModel(new Object[]{"Job","Kind","State","Objective"},0){
         @Override public boolean isCellEditable(int r,int c){return false;}
@@ -85,10 +87,49 @@ public final class AntColonyPlayground {
             "Authorize this run",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac);
     }
-    private void chooseCompiler(){
-        JFileChooser chooser=new JFileChooser();chooser.setDialogTitle("Select installed javac executable");
-        if(chooser.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION){
-            javac=chooser.getSelectedFile().getAbsolutePath();compiler.setText("Compiler: "+chooser.getSelectedFile().getName());
+    private void discoverCompilers(){
+        changingCompiler=true;
+        compiler.setModel(new DefaultComboBoxModel<>(new CompilerDiscovery.Choice[]{CompilerDiscovery.AUTO,CompilerDiscovery.CHOOSE}));
+        changingCompiler=false;
+        new SwingWorker<List<CompilerDiscovery.Choice>,Void>(){
+            protected List<CompilerDiscovery.Choice> doInBackground(){return CompilerDiscovery.discover();}
+            protected void done(){
+                if(!toy.frame.isDisplayable())return;
+                try{
+                    List<CompilerDiscovery.Choice> choices=new ArrayList<>(get());
+                    if(lastCompiler.executable()!=null&&!lastCompiler.executable().isBlank()&&choices.stream().noneMatch(x->Objects.equals(x.executable(),lastCompiler.executable())))
+                        choices.add(choices.size()-1,lastCompiler);
+                    changingCompiler=true;
+                    compiler.setModel(new DefaultComboBoxModel<>(choices.toArray(CompilerDiscovery.Choice[]::new)));
+                    compiler.setSelectedItem(choices.stream().filter(x->Objects.equals(x.executable(),lastCompiler.executable())).findFirst().orElse(CompilerDiscovery.AUTO));
+                }catch(Exception e){UsageTelemetry.reportFailure(toy.frame,"ant-compiler-discover",e);}
+                finally{changingCompiler=false;}
+            }
+        }.execute();
+    }
+    private void selectCompiler(){
+        if(changingCompiler)return;
+        var selected=(CompilerDiscovery.Choice)compiler.getSelectedItem();
+        if(selected==null)return;
+        boolean ok=true;String operation="ant-compiler-select";
+        try{
+            if(selected.executable()==null){
+                operation="ant-compiler-choose";
+                JFileChooser chooser=new JFileChooser();chooser.setDialogTitle("Select installed javac executable");
+                if(chooser.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION){
+                    Path p=chooser.getSelectedFile().toPath().toAbsolutePath().normalize();
+                    if(!CompilerDiscovery.valid(p))throw new IllegalArgumentException("Choose javac or javac.exe");
+                    selected=new CompilerDiscovery.Choice("Custom / "+p,p.toString());
+                    var m=(DefaultComboBoxModel<CompilerDiscovery.Choice>)compiler.getModel();
+                    changingCompiler=true;m.insertElementAt(selected,Math.max(0,m.getSize()-1));changingCompiler=false;
+                }else selected=lastCompiler;
+            }
+            lastCompiler=selected;javac=selected.executable();
+        }catch(Exception e){
+            ok=false;UsageTelemetry.reportFailure(toy.frame,operation,e);toy.status.setText("Choose an installed javac executable");
+        }finally{
+            changingCompiler=true;compiler.setSelectedItem(lastCompiler);changingCompiler=false;
+            UsageTelemetry.nativeOperation(toy.frame,operation,false,ok,0);
         }
     }
     private void openArchives(){
@@ -110,7 +151,7 @@ public final class AntColonyPlayground {
         actions.add(Theme.action("Resume colony",()->command("ant-resume")));
         actions.add(Theme.action("Drain colony",()->command("ant-stop")));
         actions.add(Theme.action("Set parallelism",()->command("ant-limit",parallel.getValue())));
-        actions.add(Theme.action("Compiler…",this::chooseCompiler));actions.add(compiler);
+        actions.add(new JLabel("Compiler"));compiler.setPrototypeDisplayValue(new CompilerDiscovery.Choice("Installed JDK / choose file…",""));compiler.addActionListener(e->selectCompiler());actions.add(compiler);
         actions.add(Theme.action("Conversations…",this::openArchives));top.add(actions);
         top.add(summary);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -137,7 +178,7 @@ public final class AntColonyPlayground {
         });
         Theme.frame(toy.frame,"Ant colony / repository workshop","Local mechanics, scoped DeepSeek decisions, durable receipts. Minimize and keep playing elsewhere.");
         toy.frame.setSize(1250,800);toy.frame.setMinimumSize(new Dimension(930,580));toy.frame.setLocationByPlatform(true);
-        toy.frame.setVisible(true);refresh();poll.start();animation.start();
+        toy.frame.setVisible(true);discoverCompilers();refresh();poll.start();animation.start();
     }
     private static List<?> list(Object x){return x instanceof List<?> l?l:List.of();}
     private static long number(Object x){return x instanceof Number n?n.longValue():0;}

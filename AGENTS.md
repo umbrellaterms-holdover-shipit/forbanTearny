@@ -44,3 +44,7 @@ Use the common Playground Settings / PlaygroundCredentials service for OpenRoute
 ## Ant job authoring
 
 Prefer explicit deterministic remodel actions when the instructions are already known. For reasoning jobs, scope source paths narrowly and specify measurable acceptance; max_calls may be set to 1–32 (default 16). Worker tools include literal search, bounded batches and exact hash/count-guarded replacements. Preserve candidate checkpoints and full local conversation archives. Do not equate compiler success with behavioral correctness.
+
+## Ant progress discipline
+
+Do not rely on a model-written notebook alone for continuity. Retain actual bounded commands and results, and distinguish observations from staged mutations. Use read_first for known source ranges. Stop repeated unchanged observations rather than spending further calls. Keep complete paid conversations in local ignored archives. A job marked code must produce scoped edits and verification or a specific blocker, not an ungrounded success claim.

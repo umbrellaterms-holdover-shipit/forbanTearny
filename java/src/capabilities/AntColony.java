@@ -33,7 +33,10 @@ public final class AntColony {
         Batch up to eight ordinary tools (list/read/search/actions/verify) in one turn. No nested batch or finish inside batch. 
         Prefer search and batched exact replacements over rewriting unchanged source. A finish request on changed code automatically invokes verification.
         If verification fails, inspect diagnostics, repair within scope, then finish again. If the environment is blocked, stop with a useful report.
-        Save a short notebook entry with each reply under "remember" (max 800 characters) to retain architectural decisions across turns.
+        Save a short notebook entry with each reply under "remember" (max 600 characters).
+        You receive earlier assistant commands and tool results. Do not repeat unchanged observations. Use new evidence, edit, verify or finish.
+        Code jobs require actual staged changes, not an essay. Prefer the smallest change satisfying acceptance. If blocked, give the exact blocker.
+        Emit JSON promptly; spend tokens on the requested action, not long deliberation.
         """;
     private final Path root,local,receipts,attempts;
     private final Consumer<Throwable> errors;
@@ -286,6 +289,8 @@ public final class AntColony {
     private static final class Verification {
         String fingerprint;
         Map<String,Object> result;
+        AntWorkingMemory memory;
+        int duplicates,newObservations,mutations;
     }
     Map<String,Object> verifyCached(Job job,AntWorkspace ws,Verification cached,Path archive)throws Exception{
         String fingerprint=ws.changeFingerprint();
@@ -302,6 +307,14 @@ public final class AntColony {
     Map<String,Object> ordinaryTool(Job job,AntWorkspace ws,Map<?,?> cmd,Verification cached,Path archive)throws Exception{
         String tool=text(cmd,"tool");
         Map<String,Object> result;
+        boolean readOnly=Set.of("list","read","search").contains(tool);
+        String observation=readOnly?AntWorkingMemory.observationKey(tool,cmd,ws.changeFingerprint()):"";
+        if(readOnly&&cached.memory.observation(observation)!=null){
+            cached.duplicates++;
+            var repeated=Map.<String,Object>of("repeated",true,"instruction","Exact observation unchanged. Use the previous evidence or perform a different action.","previous",cached.memory.observation(observation));
+            AntInference.append(archive,Map.of("event","repeat_observation","command",cmd,"result",repeated));
+            operations.accept("ant-repeat",true);return repeated;
+        }
         try{
             result=switch(tool){
                 case "list"->Map.of("paths",ws.names(String.valueOf(cmd.containsKey("contains")?cmd.get("contains"):"")));
@@ -312,7 +325,7 @@ public final class AntColony {
                     var out=ws.actions(list(cmd.get("actions")),false);
                     // Checkpoint every successful mutation, even if a later call
                     // runs out of budget or the process is interrupted.
-                    ws.save();yield out;
+                    ws.save();cached.mutations++;yield out;
                 }
                 case "verify"->verifyCached(job,ws,cached,archive);
                 default->throw new IllegalArgumentException("Unknown ordinary tool");
@@ -325,6 +338,7 @@ public final class AntColony {
             return Map.of("error","Tool rejected: "+e.getClass().getSimpleName(),"message",e instanceof IllegalArgumentException?
                 String.valueOf(e.getMessage()):"I/O or verification unavailable; check scope or finish blocked");
         }
+        if(readOnly){cached.memory.observed(observation,result);cached.newObservations++;}
         if(!tool.equals("verify"))operations.accept("ant-"+tool,true);
         AntInference.append(archive,Map.of("event","tool_result","command",cmd,"result",result));
         return result;
@@ -339,24 +353,34 @@ public final class AntColony {
     Map<?,?> modelJob(Job job,AntWorkspace ws,Path archive)throws Exception{
         Map<String,Object> recent=new LinkedHashMap<>();recent.put("paths",ws.names(""));
         if(job.scope().contains("telemetry/sessions"))recent.put("local_telemetry",auditTelemetry());
-        Deque<String> notebook=new ArrayDeque<>();
-        Verification verification=new Verification();
-        int maxCalls=integer(job.raw(),"max_calls",16);
+        // Optional trusted board-selected source ranges are mechanically preloaded
+        // before the first paid request. No model call is needed to locate them.
+        if(job.raw().containsKey("read_first")){
+            List<?> requested=list(job.raw().get("read_first"));
+            if(requested.size()>6)throw new IllegalArgumentException("read_first limit");
+            List<Object> evidence=new ArrayList<>();
+            for(Object o:requested){
+                Map<?,?> range=map(o);
+                evidence.add(ws.read(text(range,"path"),integer(range,"start",1),integer(range,"count",100)));
+            }
+            recent.put("preloaded",evidence);
+            AntInference.append(archive,Map.of("event","preloaded_evidence","result",evidence));
+        }
+        AntWorkingMemory memory=new AntWorkingMemory(SYSTEM,Map.of("job",job.raw(),"initial",recent));
+        Verification verification=new Verification();verification.memory=memory;
+        int maxCalls=integer(job.raw(),"max_calls",16),stalled=0,invalid=0;
         for(int i=0;i<maxCalls;i++){
             while(paused&&!stop)Thread.sleep(250);
             if(stop)return Map.of("summary","Stopped","blocked",true);
             if(!inference.available())return Map.of("summary",inference.unavailable(),"blocked",true);
-            String payload=Json.write(Map.of("job",job.raw(),"notebook",notebook,"result",recent));
-            if(payload.length()>48000){
-                // Full results are in the local archive. Make truncation visible,
-                // and allow the next turn to request smaller source ranges.
-                payload=Json.write(Map.of("job",job.raw(),"notebook",notebook,
-                    "result_preview",clipped(Json.write(recent),28000),"truncated",true));
-            }
-            if(payload.length()>48000)throw new IllegalArgumentException("Context cap");
+            String before=ws.changeFingerprint();
+            int observations=verification.newObservations;
+            Map<String,Object> progress=Map.of("staged",ws.manifest(),"new_observations",observations,
+                "duplicate_observations",verification.duplicates,"successful_mutation_batches",verification.mutations,
+                "instruction",stalled>=2?"Stop rereading unchanged evidence. Make a concrete scoped edit, verify, or finish with the exact blocker.":"Advance the objective.");
             event(job.id(),"thinking","DeepSeek request "+(i+1)+"/"+maxCalls);
             synchronized(this){active.get(job.id()).put("calls",i+1);}
-            Map<?,?> response=inference.call(job.id(),archive,List.of(Map.of("role","system","content",SYSTEM),Map.of("role","user","content",payload)));
+            Map<?,?> response=inference.call(job.id(),archive,memory.messages(i+1,maxCalls,progress,recent));
             operations.accept("ant-inference",true);
             if(stop)return Map.of("summary","Stopped after paid request","blocked",true);
             Map<?,?> cmd;
@@ -365,14 +389,13 @@ public final class AntColony {
                 if(content.length()>100000)throw new IllegalArgumentException("Output cap");
                 cmd=map(Json.read(content));text(cmd,"tool");
             }catch(IllegalArgumentException e){
-                recent=Map.of("error","Return one valid JSON tool object, without Markdown");
+                recent=Map.of("error","length".equals(AntInference.finishReason(response))?"Output limit exhausted. Emit a short JSON action immediately.":"Return one valid JSON tool object, without Markdown");
                 AntInference.append(archive,Map.of("event","invalid_model_command","result",recent));
-                operations.accept("ant-tool-rejected",false);continue;
+                operations.accept("ant-tool-rejected",false);memory.record(Map.of("invalid_command",true),recent);
+                if(++invalid>=3)return Map.of("summary","Three consecutive unusable model commands","blocked",true);continue;
             }
             String tool=text(cmd,"tool");event(job.id(),"tool",TOOL_NAMES.contains(tool)?tool:"invalid");
-            if(cmd.get("remember") instanceof String memory&&!memory.isBlank()){
-                notebook.addLast(clipped(memory,800));while(notebook.size()>10)notebook.removeFirst();
-            }
+            invalid=0;memory.note(cmd.get("remember"));
             try{
                 if(tool.equals("finish")){
                     boolean blocked=Boolean.TRUE.equals(cmd.get("blocked"));
@@ -380,14 +403,14 @@ public final class AntColony {
                     if(!blocked&&!job.kind().equals("research")){
                         if(ws.manifest().isEmpty()){
                             recent=Map.of("error","No staged changes. Apply the requested changes or finish blocked.");
-                            continue;
+                            memory.record(cmd,recent);if(++stalled>=3)return Map.of("summary","No staged changes after repeated finish attempts","blocked",true);continue;
                         }
                         var check=verifyCached(job,ws,verification,archive);
                         if(!"passed".equals(check.get("status"))){
                             if("blocked".equals(check.get("status")))return Map.of("summary","Verification blocked: "+String.valueOf(check.get("reason")),"blocked",true);
                             recent=Map.of("verification",check,"instruction","Repair the staged source and finish again; do not report success.");
                             AntInference.append(archive,Map.of("event","finish_rejected","command",cmd,"result",recent));
-                            continue;
+                            memory.record(cmd,recent);continue;
                         }
                     }
                     AntInference.append(archive,Map.of("event","tool_result","command",cmd,"result",Map.of("finished",true)));
@@ -412,6 +435,10 @@ public final class AntColony {
                 }else recent=ordinaryTool(job,ws,cmd,verification,archive);
             }catch(IllegalArgumentException e){recent=Map.of("error","Invalid tool arguments","message",String.valueOf(e.getMessage()));operations.accept("ant-tool-rejected",false);}
             AntInference.append(archive,Map.of("event","turn_result","command",cmd,"result",recent));
+            memory.record(cmd,recent);
+            boolean advanced=!before.equals(ws.changeFingerprint())||verification.newObservations>observations||"verify".equals(tool);
+            stalled=advanced?0:stalled+1;
+            if(stalled>=3)return Map.of("summary","Three turns without new evidence or edits; checkpoint retained","blocked",true);
         }
         return Map.of("summary","Step allowance exhausted; checkpoints retained","blocked",true);
     }

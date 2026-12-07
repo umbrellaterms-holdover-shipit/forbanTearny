@@ -189,3 +189,7 @@ Corrected both calls to the local Runnable `update` in PlaygroundSettings.show t
 ## Colony cultivation: fewer inference turns, self-correcting jobs
 
 Added literal search, batched ordinary tool calls, hash/count-guarded replace-all, durable mutation checkpoints, compact notebook, planner-selectable max_calls and finish-time compiler repair. Distinguish tool activity and errors in telemetry. Preserve complete conversations and verification results locally. Existing integration guard still defers Java candidates when earlier local Java changes are uncommitted; safe chained integration of ant-owned changes remains outstanding. Regression cases for search, count mismatch, deterministic replacement, fingerprint changes and saved candidate authored in NativeAntTest. Full compilation/live model/Windows runtime not verified here.
+
+## Colony stabilization after actual logs
+
+Initial real paid workers produced zero mutations. Changed working context from latest-result-only to bounded retained conversation turns; added observation deduplication by normalized tool arguments and staged hash, progress watchdog, preloaded evidence, output-limit recovery and narrower actionable job definitions. Added a compiler discovery dropdown with custom choice, replacing the binary auto/manual control. Regression fixtures authored; provider behavior, compile and runtime unverified here. This is a bug fix, not evidence that paid workers now succeed. Existing local history and receipts retained; revised job definitions become eligible again.

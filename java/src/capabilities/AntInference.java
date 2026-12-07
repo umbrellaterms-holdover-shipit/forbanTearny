@@ -97,7 +97,7 @@ final class AntInference {
         try(FileChannel c=FileChannel.open(path,CREATE,WRITE,APPEND)){ByteBuffer b=ByteBuffer.wrap(bytes);while(b.hasRemaining())c.write(b);c.force(true);}
     }
     Map<?,?> call(String job,Path archive,List<Map<String,String>> messages)throws Exception{
-        Map<String,Object> request=Map.of("model",model,"messages",messages,"max_tokens",4096,"temperature",.2,
+        Map<String,Object> request=Map.of("model",model,"messages",messages,"max_tokens",8192,"temperature",.2,"reasoning",Map.of("effort","low"),
             "usage",Map.of("include",true),"response_format",Map.of("type","json_object"));
         String id=reserve(job);
         boolean dispatched=false,settled=false;
@@ -121,6 +121,10 @@ final class AntInference {
             finally{if(!settled)settle(id,dispatched?null:0L);}
             throw e;
         }
+    }
+    static String finishReason(Map<?,?> response){
+        Object choices=response.get("choices");if(choices instanceof List<?> l&&!l.isEmpty()&&l.get(0) instanceof Map<?,?> m)return String.valueOf(m.get("finish_reason"));
+        return "unknown";
     }
     static String content(Map<?,?> response){
         List<?> choices=list(response.get("choices"));if(choices.isEmpty())throw new IllegalArgumentException("No model choice");

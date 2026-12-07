@@ -36,6 +36,20 @@ public final class NativeAntTest {
             require(batch.read("docs/c.md",1,10).get("text").equals("new new\nmiddle\nnew\n"));
             require(!before.equals(batch.changeFingerprint()));
             require(batch.save().size()==1&&Files.isRegularFile(root.resolve("batch/after/docs/c.md")));
+            AntWorkingMemory memory=new AntWorkingMemory("system",Map.of("job","fixture"));
+            memory.record(Map.of("tool","read","path","docs/a.md"),Map.of("text","source evidence A"));
+            memory.record(Map.of("tool","list"),Map.of("paths",List.of("docs/b.md")));
+            var messages=memory.messages(3,8,Map.of("changed",0),Map.of("text","source evidence B"));
+            require(messages.stream().anyMatch(m->m.get("role").equals("assistant")&&m.get("content").contains("docs/a.md")));
+            require(messages.stream().anyMatch(m->m.get("content").contains("source evidence A")));
+            require(messages.stream().anyMatch(m->m.get("content").contains("source evidence B")));
+            require(AntWorkingMemory.observationKey("read",Map.of("path","docs/a.md"),"same").equals(
+                AntWorkingMemory.observationKey("read",Map.of("path","docs/a.md","start",1,"count",160,"remember","other"),"same")));
+            require(!AntWorkingMemory.observationKey("read",Map.of("path","docs/a.md"),"same").equals(
+                AntWorkingMemory.observationKey("read",Map.of("path","docs/a.md"),"changed")));
+            require(AntInference.finishReason(Map.of("choices",List.of(Map.of("finish_reason","length")))).equals("length"));
+            var compilers=shared.CompilerDiscovery.discover();
+            require(compilers.get(0).equals(shared.CompilerDiscovery.AUTO)&&compilers.contains(shared.CompilerDiscovery.CHOOSE));
             require(AntInference.cost(Map.of("usage",Map.of("cost",.001)))==1000L);
             require(AntInference.cost(Map.of("usage",Map.of()))==null);
             Path log=root.resolve("telemetry/conversations/test.jsonl");

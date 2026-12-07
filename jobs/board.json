@@ -47,27 +47,42 @@
       "id": "revision-attribution",
       "lane": "stabilization",
       "kind": "code",
-      "objective": "Add clean/dirty/unknown and commit attribution to telemetry headers",
+      "objective": "Implement Java-only revision attribution to usage session headers. Make actual source edits, not a plan. Use a bounded background Git metadata probe; never block Swing EDT. Keep old sessions readable.",
       "acceptance": [
-        "Keep schema-1 compatibility; do not record paths/diffs; no expensive Git on EDT; verify privacy and old sessions"
+        "Header includes commit hash or unknown, and clean/dirty/unknown; no paths, commands, or raw Git output in usage telemetry",
+        "Keep session_start first even while background probe runs; all later events ordered",
+        "Compile Java and include a focused regression source"
       ],
       "depends_on": [
         "audit-telemetry"
       ],
       "scope": [
         "java/src/shared/UsageTelemetry.java",
-        "src/forbantearny/playground/telemetry.py",
+        "java/src/shared/TelemetryRevision.java",
         "java/tests/UsageTelemetryTest.java",
-        "tests/test_playground_telemetry.py",
+        "java/tests/TelemetryRevisionTest.java",
         "docs/PLAYGROUND-TELEMETRY.md"
       ],
-      "apply": true
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 50,
+          "count": 110
+        },
+        {
+          "path": "java/tests/UsageTelemetryTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 12
     },
     {
       "id": "feedback-discovery",
       "lane": "cultivation",
       "kind": "research",
-      "objective": "Locate and verify existing feedback system before integration",
+      "objective": "Find existing feedback source via literal search of feedback and FEEDBACK.md. Return exact evidence or unavailable; no repeated directory lists.",
       "acceptance": [
         "Identify exact source/ref/schema or mark unavailable; no invented feedback store and no private text in public repo"
       ],
@@ -76,36 +91,39 @@
         "docs",
         "src",
         "java/src"
-      ]
+      ],
+      "max_calls": 5
     },
     {
       "id": "speech-local",
       "lane": "exploration",
-      "kind": "code",
-      "objective": "Implement Build 11 local speech instruments using existing speech adapters",
+      "kind": "research",
+      "objective": "Decompose Build 11 into one small native Java speech interface task: identify local installed engine integration contract, without implementing the entire speech suite or introducing a Python launch dependency.",
       "acceptance": [
-        "Independent IDEA launches; microphone capture/streaming as applicable; model presence checks; no downloads; required telemetry; tests"
+        "Return one bounded next implementation task with specific source paths and acceptance criteria; no edits; no downloads"
       ],
       "depends_on": [
         "audit-java"
       ],
       "scope": [
         "src/forbantearny/speech",
-        "src/forbantearny/playground",
-        "java/src/toys",
-        "java/src/shared",
-        "java/src/Playground.java",
-        ".run",
-        "tests",
-        "java/tests",
-        "docs"
+        "docs",
+        "java/src/shared"
+      ],
+      "max_calls": 5,
+      "read_first": [
+        {
+          "path": "src/forbantearny/speech/local.py",
+          "start": 1,
+          "count": 120
+        }
       ]
     },
     {
       "id": "telemetry-review",
       "lane": "cultivation",
       "kind": "research",
-      "objective": "Review real usage evidence and propose one testable improvement",
+      "objective": "Review real usage evidence and propose one testable improvement Use supplied local aggregates directly; if insufficient, report what is missing rather than listing source directories.",
       "acceptance": [
         "Separate observation and hypothesis; no ranking without sessions; no user labor or engagement optimization"
       ],
@@ -115,13 +133,14 @@
       "scope": [
         "telemetry/sessions",
         "docs"
-      ]
+      ],
+      "max_calls": 4
     },
     {
       "id": "review-error-groups",
       "lane": "stabilization",
       "kind": "research",
-      "objective": "Inspect local structured error groups and propose bounded reproducible repairs",
+      "objective": "Inspect local structured error groups and propose bounded reproducible repairs Use supplied local aggregates directly; if insufficient, report what is missing rather than listing source directories.",
       "acceptance": [
         "Cite observed source locations and counts; mark missing data unknown; require regression coverage and no raw private messages"
       ],
@@ -133,7 +152,8 @@
         "java/src",
         "src/forbantearny/playground",
         "docs"
-      ]
+      ],
+      "max_calls": 4
     },
     {
       "id": "organize-colony-docs",
@@ -153,6 +173,27 @@
           "op": "create",
           "path": "docs/WORKER-JOB-REFERENCE.md",
           "text": "# Worker job reference\n\nJob definitions live in `jobs/board.json`. See `docs/WORKER-ANTS.md` for the execution contract, deterministic actions, compiler checks, and local conversation retention. Keep job scopes narrow and acceptance criteria explicit.\n"
+        }
+      ]
+    },
+    {
+      "id": "native-worker-tool-reference",
+      "kind": "remodel",
+      "lane": "stabilization",
+      "objective": "Write a durable quick-reference for the current native ant tool interface, mechanically from the explicit planner action.",
+      "acceptance": [
+        "Exact file created; no inference necessary"
+      ],
+      "depends_on": [],
+      "scope": [
+        "docs/NATIVE-ANT-TOOLS.md"
+      ],
+      "apply": true,
+      "actions": [
+        {
+          "op": "create",
+          "path": "docs/NATIVE-ANT-TOOLS.md",
+          "text": "# Native ant tools\n\nRead, list and literal search collect evidence. Batch up to eight ordinary tools. Actions: move, copy, create, exact replace and count-guarded replace-all. Existing sources require current SHA-256. Verify checks staged Java/XML without executing generated code. Finish requests verify before integration. Full conversations remain local under telemetry/conversations. Compiler selection is available in the colony dropdown.\n"
         }
       ]
     }
