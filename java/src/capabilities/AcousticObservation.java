@@ -12,6 +12,8 @@ public final class AcousticObservation {
     private static final double SILENCE_RMS = 0.01;
     private static final double DEFAULT_FREQUENCY = 220.0;
     private static final double DEFAULT_PAN = 0.5;
+    private static final int MAX_PITCH_FRAMES = 4096;
+    private static final int MAX_SPECTRUM_FRAMES = 32768;
 
     /**
      * Observed features from an audio clip.
@@ -55,33 +57,56 @@ public final class AcousticObservation {
         int channels = clip.channels();
         float[] samples = clip.samples();
 
-        // ---- RMS (overall amplitude) ----
-        double sumSq = 0;
-        for (int i = 0; i < samples.length; i++) {
-            sumSq += samples[i] * samples[i];
+        // ---- Handle empty clip ----
+        if (frames == 0) {
+            Features emptyFeatures = new Features(0.0, null, null, true);
+            Controls emptyControls = new Controls(DEFAULT_FREQUENCY, 0.0, DEFAULT_PAN);
+            return new Observation(emptyFeatures, emptyControls);
         }
-        double rms = Math.sqrt(sumSq / samples.length);
+
+        // ---- Normalize and clamp samples for nonfinite/out-of-range ----
+        float[] safeSamples = new float[samples.length];
+        for (int i = 0; i < samples.length; i++) {
+            float s = samples[i];
+            if (!Float.isFinite(s)) {
+                s = 0f;
+            } else if (s > 1f) {
+                s = 1f;
+            } else if (s < -1f) {
+                s = -1f;
+            }
+            safeSamples[i] = s;
+        }
+
+        // ---- RMS (overall amplitude) over entire clip ----
+        double sumSq = 0;
+        for (int i = 0; i < safeSamples.length; i++) {
+            sumSq += safeSamples[i] * safeSamples[i];
+        }
+        double rms = Math.sqrt(sumSq / safeSamples.length);
         boolean silence = rms < SILENCE_RMS;
 
-        // ---- Pitch (fundamental frequency) ----
-        double[] mono = new double[frames];
-        for (int i = 0; i < frames; i++) {
+        // ---- Pitch (fundamental frequency) on bounded window ----
+        int pitchWindow = Math.min(frames, MAX_PITCH_FRAMES);
+        double[] mono = new double[pitchWindow];
+        for (int i = 0; i < pitchWindow; i++) {
             if (channels == 1) {
-                mono[i] = samples[i];
+                mono[i] = safeSamples[i];
             } else {
-                mono[i] = (samples[2 * i] + samples[2 * i + 1]) * 0.5;
+                mono[i] = (safeSamples[2 * i] + safeSamples[2 * i + 1]) * 0.5;
             }
         }
         NativeSignal.Pitch pitch = NativeSignal.pitch(mono, clip.rate());
         Double pitchHz = pitch.hz();
 
-        // ---- Spectral centroid ----
+        // ---- Spectral centroid on bounded window ----
         Double centroidHz = null;
         try {
+            int spectrumFrames = Math.min(frames, MAX_SPECTRUM_FRAMES);
             Map<String, Object> spec = NativeSignal.analyze(
                 new NativeSignal.Named(clip, "observation"),
                 "spectrum",
-                new Object[]{0.0, frames, "mono", 20000.0}
+                new Object[]{0.0, spectrumFrames, "mono", 20000.0}
             );
             @SuppressWarnings("unchecked")
             List<List<Double>> points = (List<List<Double>>) spec.get("spectrum");

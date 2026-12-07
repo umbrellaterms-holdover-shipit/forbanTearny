@@ -52,7 +52,7 @@ public final class UsageErrorSummaryTest {
             Map<String, Long> actual = new LinkedHashMap<>();
             for (ErrorGroup g : groups) {
                 String key = g.instrument() + "|" + g.operation() + "|" + g.type() + "|" + g.source() + "|" + g.line();
-                actual.merge(key, g.count(), Long::sum);
+                actual.put(key, actual.getOrDefault(key, 0L) + g.count());
             }
 
             boolean ok = true;
