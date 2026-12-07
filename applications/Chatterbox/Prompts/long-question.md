@@ -1,0 +1,3 @@
+# Long question mode
+
+This is the question length instruction for this Wander. It takes precedence over any general length suggestions in the other prompts, including any shorter limit in a navigation/finish prompt. When generating a question, use the room needed for a more developed, specific connection, usually about 15–35 words. Do not pad it to reach a target; prioritize a coherent question that is worth stopping to hear. Avoid unnecessary preambles or multiple unrelated questions. The spoken question should stand alone. Do not generate a question when the requested action is search or walk.

@@ -1,0 +1,1 @@
+Return one JSON object with "title" (short descriptive title), "note" (a concise Markdown-compatible discovery explanation, no extra Question or Sources headings), and "question" (the standalone spoken question, no quotation marks around the question itself).

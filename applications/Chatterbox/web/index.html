@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Chatterbox · Oxygen</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header><h1>Chatterbox <small>Oxygen</small></h1><p id="status" role="status">Disconnected</p></header>
+<main>
+<section id="connect">
+<h2>Connect to your vault</h2>
+<p>This interface observes Oxygen. Closing the browser does not stop the backend.</p>
+<form id="connection">
+<label for="token">Oxygen API key</label>
+<input id="token" type="password" autocomplete="off" spellcheck="false" required minlength="64" maxlength="64">
+<button type="submit">Connect</button>
+</form>
+<p class="hint">The key stays in this tab's memory. Use only a trusted Oxygen origin; no provider credentials are needed.</p>
+<p id="connection-error" role="alert"></p>
+<button id="offline-open">Open saved notes without connecting</button>
+<button id="offline-shell-enable">Enable offline application startup</button>
+<button id="offline-shell-remove">Remove offline application cache</button>
+<button id="discard-recovery">Discard saved command recovery</button>
+</section>
+<section id="workspace" hidden>
+<nav aria-label="Workspace">
+<button id="notes">Notes</button><button id="offline-connected">Saved offline notes</button><button id="chats">Chats</button><button id="activities">Activities</button><button id="catalog">Questions</button><button id="graph">Graph</button><button id="agents">Agents</button><button id="investigations">Investigations</button><button id="operations">Operations</button><button id="events">Events</button><button id="disconnect">Disconnect</button>
+</nav>
+<div class="inline"><span id="write-state" role="status"></span><button id="retry">Retry submitted command</button><button id="abandon">Abandon retry</button></div>
+<div class="layout">
+<section aria-label="Browse" class="sidebar">
+<form id="search"><label for="query">Search vault</label><div class="inline"><input id="query" maxlength="300" type="search"><button>Search</button></div></form>
+<h2 id="list-title">Notes</h2><div id="list"></div><div id="list-controls" class="inline"></div>
+</section>
+<section class="reader" aria-label="Detail">
+<h2 id="detail-title">Open a note or activity</h2>
+<p id="detail-status" role="status"></p>
+<div id="detail-controls" class="inline"></div>
+<div id="detail"></div>
+</section>
+</div>
+</section>
+<section id="offline-workspace" hidden>
+<h2>Saved offline notes</h2>
+<p class="hint">Only explicitly saved notes are available. Browser storage is not a backup: private browsing, eviction, or clearing site data may remove drafts. Saved content is readable by same-origin scripts and is not encrypted here. Enable offline application startup while online to retain the static interface for reloads. Browser eviction can still remove it.</p>
+<div class="inline"><button id="offline-close">Return</button><button id="offline-scopes">Choose saved replica</button><button id="offline-remove-scope" hidden>Remove empty saved scope</button></div>
+<p id="offline-status" role="status"></p>
+<p id="offline-scope"></p>
+<form id="offline-search" hidden><label for="offline-query">Search saved notes</label><div class="inline"><input id="offline-query" type="search" maxlength="300"><button>Search locally</button></div></form>
+<div class="layout"><section class="sidebar" id="offline-list" aria-label="Saved notes"></section><section class="reader" id="offline-detail" aria-label="Saved note"></section></div>
+</section>
+</main>
+<footer>API client preview · no local vault or inference engine</footer>
+</body>
+</html>

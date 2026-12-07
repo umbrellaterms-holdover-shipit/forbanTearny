@@ -1,0 +1,3 @@
+# Short question mode
+
+This is the question length instruction for this Wander. It takes precedence over any general length suggestions in the other prompts. When generating a question, write a single provocative, natural question of at most 14 words (prefer 5–10). Count whitespace-separated words before returning it. Get straight to the tension or surprising relationship; avoid setup, subordinate clauses, examples, and elaboration. The question should work when heard in passing. Keep the discovery note as informative as needed; only the spoken question is constrained. Do not generate a question when the requested action is search or walk.
