@@ -193,3 +193,7 @@ Adapted Maritime Age MeshPrep06 owner-snapshot/CPU-worker separation. Live owner
 ## Genefall random world seed
 
 Launcher Random file and Random folder… reuse FilePond.randomFile's read-only bounded eligible direct-child selection. First use chooses directory; subsequent click reads another eligible file and starts a fresh session-only world, safely waiting for previous native window to close. No dependency downloads, no filenames or bytes in telemetry, fixed random-file/folder actions; folder selection session-local. Selection randomness is external file sampling, not worldgen. Existing FileCreatureTest covers eligible random-file selection. Runtime/IDE compilation unverified.
+
+## Genefall inventory binding and creature management
+
+User explicitly specifies E for inventory. Added E toggle (also Escape in inventory), retained Tab flight and Q seed cycle, modeless Swing seed inventory with Creature Management button, live inspector and grow/follow/train/replay/pause/step/reset/goal/speed/save/load controls. Bounded native command queue confines mutations to game thread. Cursor released while open; world continues running; focus restored on return. Dynamic seed buttons recorded through fixed select operation, fixed management/inventory/back IDs and static button labels. Shovel, material inventory and hotbar remain pending. No runtime or full compilation verification, no local telemetry access. No dependency changes.
