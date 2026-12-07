@@ -36,6 +36,10 @@ public final class AntColony {
         Save a short notebook entry with each reply under "remember" (max 600 characters).
         You receive earlier assistant commands and tool results. Do not repeat unchanged observations. Use new evidence, edit, verify or finish.
         Code jobs require actual staged changes, not an essay. Prefer the smallest change satisfying acceptance. If blocked, give the exact blocker.
+        Target Java 17 exactly: no pattern-switch or preview features. Tests are plain Java main methods with explicit AssertionError checks, NOT JUnit, no new libraries.
+        Java test files are directly in java/tests/ as specified, not package subdirectories. Respect write_scope and required_files exactly.
+        Read counts above 240 and search limits above 80 are clamped; use next_start/next_after for pagination. Source mutations return the new hashes.
+        When required files are present, the host automatically compiles and delivers a passing candidate. Do not waste turns rereading your own generated code; use compiler diagnostics to repair.
         Emit JSON promptly; spend tokens on the requested action, not long deliberation.
         """;
     private final Path root,local,receipts,attempts;
@@ -193,7 +197,7 @@ public final class AntColony {
                             if(stop||paused||running.size()>=limit||submitted>=128)break;
                             if(!"queued".equals(states.get(j.id()))||running.containsValue(j.id())||
                                 j.dependencies().stream().anyMatch(d->!Set.of("passed","applied","reported").contains(states.get(d))))continue;
-                            if(Set.of("code","research").contains(j.kind())&&!inference.available())continue;
+                            if(Set.of("code","research").contains(j.kind())&&!Boolean.TRUE.equals(j.raw().get("recover_only"))&&!inference.available())continue;
                             String attempt=UUID.randomUUID().toString();receipt(j,attempt,rev,"running",Map.of());
                             submitted++;running.put(pool.submit(()->execute(j,rev,attempt)),j.id());
                         }
@@ -271,8 +275,17 @@ public final class AntColony {
                 status=text(r,"status");report.putAll(r);
             }else{
                 AntWorkspace ws=new AntWorkspace(root,rev,j.scope(),folder);workspace=ws;
+                if(j.raw().containsKey("write_scope"))ws.restrictWrites(strings(j.raw().get("write_scope")));
+                if(j.raw().containsKey("resume_attempt")){
+                    event(j.id(),"mechanical","Restoring pinned paid source");
+                    AntResume.restore(ws,attempts,text(j.raw(),"resume_attempt"),map(j.raw().get("resume_files")));
+                    AntInference.append(archive,Map.of("event","resumed_candidate","attempt",j.raw().get("resume_attempt"),"files",ws.manifest()));
+                }
                 boolean blocked;
-                if(j.kind().equals("remodel")){
+                if(Boolean.TRUE.equals(j.raw().get("recover_only"))){
+                    blocked=!AntResume.missing(ws,strings(j.raw().get("required_files"))).isEmpty();
+                    report.put("summary","Recovered exact previously paid source; no inference");
+                }else if(j.kind().equals("remodel")){
                     event(j.id(),"mechanical","Explicit board actions");
                     var out=ws.actions(list(j.raw().get("actions")),true);
                     AntInference.append(archive,Map.of("event","tool_result","tool","actions","result",out));
@@ -418,6 +431,14 @@ public final class AntColony {
         AntWorkingMemory memory=new AntWorkingMemory(SYSTEM,Map.of("job",job.raw(),"initial",recent));
         Verification verification=new Verification();verification.memory=memory;
         int maxCalls=integer(job.raw(),"max_calls",16),stalled=0,invalid=0;
+        List<String> required=job.raw().containsKey("required_files")?strings(job.raw().get("required_files")):List.of();
+        if(!ws.manifest().isEmpty()){
+            recent.put("restored_files",ws.manifest());
+            if(!required.isEmpty()&&AntResume.missing(ws,required).isEmpty()){
+                var check=verifyCached(job,ws,verification,archive);recent.put("verification",check);
+                if("passed".equals(check.get("status")))return Map.of("summary","Restored complete candidate compiled; behavioral acceptance pending","blocked",false);
+            }
+        }
         for(int i=0;i<maxCalls;i++){
             while(paused&&!stop)Thread.sleep(250);
             if(stop)return Map.of("summary","Stopped","blocked",true);
@@ -450,6 +471,9 @@ public final class AntColony {
                     boolean blocked=Boolean.TRUE.equals(cmd.get("blocked"));
                     String summary=clipped(String.valueOf(cmd.get("summary")),1500);
                     if(!blocked&&!job.kind().equals("research")){
+                        if(!required.isEmpty()&&!AntResume.missing(ws,required).isEmpty()){
+                            recent=Map.of("error","Required deliverables incomplete","missing",AntResume.missing(ws,required));memory.record(cmd,recent);continue;
+                        }
                         if(ws.manifest().isEmpty()){
                             recent=Map.of("error","No staged changes. Apply the requested changes or finish blocked.");
                             memory.record(cmd,recent);if(++stalled>=3)return Map.of("summary","No staged changes after repeated finish attempts","blocked",true);continue;
@@ -484,6 +508,18 @@ public final class AntColony {
                 }else recent=ordinaryTool(job,ws,cmd,verification,archive);
             }catch(IllegalArgumentException e){recent=Map.of("error","Invalid tool arguments","message",String.valueOf(e.getMessage()));operations.accept("ant-tool-rejected",false);}
             AntInference.append(archive,Map.of("event","turn_result","command",cmd,"result",recent));
+            if(!required.isEmpty()&&!before.equals(ws.changeFingerprint())&&!stop){
+                var missing=AntResume.missing(ws,required);
+                if(missing.isEmpty()){
+                    var check=verifyCached(job,ws,verification,archive);
+                    if("passed".equals(check.get("status"))){
+                        AntInference.append(archive,Map.of("event","automatic_finish","reason","Required deliverables compiled","verification",check));
+                        return Map.of("summary","Required source files compiled; behavioral acceptance pending","blocked",false);
+                    }
+                    if("blocked".equals(check.get("status")))return Map.of("summary","Compiler unavailable: "+check.get("reason"),"blocked",true);
+                    recent=Map.of("tool_result",recent,"verification",check,"instruction","Repair compiler errors; no need to reread unchanged files");
+                }else recent=Map.of("tool_result",recent,"missing_deliverables",missing);
+            }
             memory.record(cmd,recent);
             boolean advanced=!before.equals(ws.changeFingerprint())||verification.newObservations>observations;
             stalled=advanced?0:stalled+1;

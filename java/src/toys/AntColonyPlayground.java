@@ -32,12 +32,13 @@ public final class AntColonyPlayground {
     private final Timer poll=new Timer(1000,e->refresh());
     private final Timer animation=new Timer(80,e->field.repaint());
     private String javac="";
-    private boolean armed=false;
+    private boolean armed=false,closing=false;
     private List<?> jobs=List.of();
 
     public static void main(String[] args){SwingUtilities.invokeLater(AntColonyPlayground::show);}
     public static void show(){Theme.install();new AntColonyPlayground().build();}
     private void command(String operation,Object... args){
+        if(closing)return;
         var c=colony;if(c==null){toy.status.setText("Local colony unavailable; refresh to retry");return;}
         if(!operation.equals("ant-start")){
             long began=System.nanoTime();boolean ok=false;
@@ -61,6 +62,11 @@ public final class AntColonyPlayground {
         },this::display);
     }
     private void refresh(){
+        if(closing){
+            if(colony!=null&&colony.isRunning()){colony.stop();toy.status.setText("Closing: draining current requests and saving receipts…");return;}
+            if(toy.ready())toy.frame.dispose();
+            return;
+        }
         if(!toy.ready())return;
         toy.use("Reading ant activity...",()->{
             if(colony==null)colony=new capabilities.AntColony(RepositoryRoot.find(),
@@ -70,7 +76,7 @@ public final class AntColonyPlayground {
         },this::display);
     }
     private void begin(){
-        if(!toy.ready()||colony==null||colony.isRunning())return;
+        if(closing||!toy.ready()||colony==null||colony.isRunning())return;
         // The initial arm is explicit. No paid calls merely by opening the toy.
         double cap=((Number)budget.getValue()).doubleValue();
         int workers=((Number)parallel.getValue()).intValue();
@@ -165,15 +171,13 @@ public final class AntColonyPlayground {
         toy.frame.addWindowListener(new WindowAdapter(){
             @Override public void windowClosed(WindowEvent e){poll.stop();animation.stop();}
         });
-        // Minimize while working. Closing drains only if the user used Drain first;
-        // shared worker shutdown otherwise terminates it and recovery handles the journal.
+        // X means close. Drain asynchronously, without starting another job.
         toy.frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         toy.frame.addWindowListener(new WindowAdapter(){
             @Override public void windowClosing(WindowEvent e){
-                if(colony!=null&&colony.isRunning()){
-                    toy.status.setText("Colony is active. Minimizing; Drain colony before closing.");
-                    toy.frame.setState(Frame.ICONIFIED);
-                }else toy.frame.dispose();
+                closing=true;
+                if(colony!=null&&colony.isRunning())colony.stop();
+                refresh();
             }
         });
         Theme.frame(toy.frame,"Ant colony / repository workshop","Local mechanics, scoped DeepSeek decisions, durable receipts. Minimize and keep playing elsewhere.");
@@ -184,6 +188,7 @@ public final class AntColonyPlayground {
     private static long number(Object x){return x instanceof Number n?n.longValue():0;}
     private static String text(Map<?,?> m,String key){Object v=m.get(key);return v==null?"":String.valueOf(v);}
     private void display(Map<?,?> m){
+        if(closing){refresh();return;}
         String state=text(m,"state");armed=!(state.equals("idle")||state.equals("blocked"));
         Map<?,?> b=m.get("budget") instanceof Map<?,?> map?map:Map.of();
         List<?> active=list(m.get("active"));long thinking=active.stream().filter(x->x instanceof Map<?,?> a&&"thinking".equals(a.get("phase"))).count();

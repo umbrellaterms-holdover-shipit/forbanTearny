@@ -241,3 +241,7 @@ Priority sequence:
 3. Finish current numbered 11/12/14/15/22 packages into playable native instruments. When the real APIs are visible at a committed revision (or verified local snapshot chaining exists), delegate UI implementation, regression, run config and stable telemetry, with one shared launcher/telemetry integration owner. Do not mark algorithm-only packages complete.
 4. Cultivate native repository/search and usage/error integration. Native migration is implementation complete for existing desktop toys, not acceptance complete.
 5. Next extraction packages after delivery evidence: Overtone routing (24), Ganglion temporal Repeat (25/37), Agora parse-only source windows (32), Chatterbox durable execution/evidence (19/30/31/33). Reuse existing code, no competing app or runtime sibling dependency. Commit explicit work packages with source references when ready. Keep other numbered milestones intact.
+
+### Delivery recovery checkpoint
+
+Use the current board's pinned existing candidate recovery instructions before paying for more implementation. Graph traversal exact recovered code passed 23 standalone fixture checks; no new paid call for that work. Repair token spans, Boolean search and speech from saved source. Distinguish compiled delivery from complete instrument acceptance. Required deliverables and write scope are executable constraints. No new paid packages until applied changes observed.

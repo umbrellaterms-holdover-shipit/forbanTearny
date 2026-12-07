@@ -80,11 +80,12 @@
       "id": "build-11-local-synthesis",
       "lane": "exploration",
       "kind": "code",
-      "objective": "Implement the first native speech synthesis capability from Playground Build 11. Reuse NativeResources model inventory and NativeAudio. Build a bounded adapter for an explicitly selected already-installed Piper executable and compatible local model; return real synthesized WAV as NativeAudio.Clip. No Python connector, downloads, playback, or automatic executable launch during discovery.",
+      "objective": "Implement the first native speech synthesis capability from Playground Build 11. Reuse NativeResources model inventory and NativeAudio. Build a bounded adapter for an explicitly selected already-installed Piper executable and compatible local model; return real synthesized WAV as NativeAudio.Clip. No Python connector, downloads, playback, or automatic executable launch during discovery. Reuse existing paid NativeSpeech.java, validate its API against current NativeAudio/NativeResources and write java/tests/NativeSpeechTest.java directly, not java/tests/capabilities/NativeSpeechTest.java.",
       "acceptance": [
         "Create NativeSpeech.java and NativeSpeechTest.java; leave existing resource/audio and Python implementations unchanged. Discover/report local model availability separately from executable availability.",
         "Explicit synthesis takes an installed executable, selected model/config, and bounded nonempty text; pass argv directly without shell; send text via UTF-8 stdin, use a private temporary WAV output, enforce timeout and clean up. Reject missing inputs and nonzero exit; decode with NativeAudio.read and validate bounds. No arbitrary shell or download, do not execute synthesis by default.",
-        "Headless regression source covers missing engine/model, argument construction with paths containing spaces, and WAV conversion using disposable fixtures; no real engine required for tests. Document that recognition/streaming and GUI are later work. Compile and apply."
+        "Headless regression source covers missing engine/model, argument construction with paths containing spaces, and WAV conversion using disposable fixtures; no real engine required for tests. Document that recognition/streaming and GUI are later work. Compile and apply.",
+        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
       ],
       "depends_on": [],
       "scope": [
@@ -113,17 +114,30 @@
         }
       ],
       "max_calls": 14,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "required_files": [
+        "java/src/capabilities/NativeSpeech.java",
+        "java/tests/NativeSpeechTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeSpeech.java",
+        "java/tests/NativeSpeechTest.java"
+      ],
+      "resume_attempt": "0e0c1d3a-c156-4aa9-905c-ec70cbaac499",
+      "resume_files": {
+        "java/src/capabilities/NativeSpeech.java": "e61fe7cb358c4f101f6589a77d45160174038237751220e9bd969fdb7aca069a"
+      }
     },
     {
       "id": "build-12-token-spans",
       "lane": "exploration",
       "kind": "code",
-      "objective": "Implement reusable native Java language primitives for the planned tokenizer-comparison and sentence-splitting instruments. Work on real span algorithms and fixtures, not a proposal.",
+      "objective": "Implement reusable native Java language primitives for the planned tokenizer-comparison and sentence-splitting instruments. Work on real span algorithms and fixtures, not a proposal. Repair the already generated candidate: replace JUnit with standalone main/AssertionError checks in the exact specified file.",
       "acceptance": [
         "Create NativeLanguage.java and NativeLanguageTest.java only. Expose typed immutable spans (UTF-16 start/end and exact text), Unicode letter/number/mark word tokens matching corpus token boundaries, whitespace tokens and punctuation-aware tokens, plus locale-selectable JDK BreakIterator sentence spans.",
         "Every returned span matches original substring and is ordered and nonoverlapping within its mode; handle empty input, combining marks, supplementary Unicode, punctuation, CRLF; bounded text length and output. Never claim these are spaCy or BPE tokenizations.",
-        "Regression source checks exact offsets, mixed Unicode and sentence boundaries; no dependency/model downloads. Compile and apply."
+        "Regression source checks exact offsets, mixed Unicode and sentence boundaries; no dependency/model downloads. Compile and apply.",
+        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
       ],
       "depends_on": [],
       "scope": [
@@ -146,17 +160,31 @@
         }
       ],
       "max_calls": 10,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "required_files": [
+        "java/src/capabilities/NativeLanguage.java",
+        "java/tests/NativeLanguageTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeLanguage.java",
+        "java/tests/NativeLanguageTest.java"
+      ],
+      "resume_attempt": "61412687-4ebf-497f-a757-7ed63e01ebf7",
+      "resume_files": {
+        "java/src/capabilities/NativeLanguage.java": "0ca648e3c34fa6a50116ac9c9addaec08e6ea97de03019ef92cbc773e76f81ed",
+        "java/tests/NativeLanguageTest.java": "5cedeec1795e7e9881c6702dfbf23cfebc4cea536f2f7c02ec81d9fa9708514f"
+      }
     },
     {
       "id": "build-14-boolean-search",
       "lane": "exploration",
       "kind": "code",
-      "objective": "Implement the Boolean query parser and evaluator required by Playground Build 14, independent of the existing BM25 index. This is actual search machinery for the future query-comparison toy.",
+      "objective": "Implement the Boolean query parser and evaluator required by Playground Build 14, independent of the existing BM25 index. This is actual search machinery for the future query-comparison toy. Repair existing staged code: Java 17 has no pattern switch; use instanceof branches. No JUnit; standalone main test.",
       "acceptance": [
         "Create NativeBooleanQuery.java and NativeBooleanQueryTest.java only. Parse AND, OR, NOT, parentheses and quoted phrases with explicit precedence NOT > AND > OR; implicit AND if documented. Reject malformed syntax, bounded query size/depth and token count.",
         "Provide an evaluator against a selected in-memory passage using case-insensitive Unicode token/phrase matching, with no external calls or implicit indexing. Expose a readable parsed expression and matched terms for future visualization; no evaluation of arbitrary code.",
-        "Regression cases cover precedence, nested groups, missing terms, quoted phrases, NOT, malformed and over-limit input. Compile and apply; existing BM25 and repository storage untouched."
+        "Regression cases cover precedence, nested groups, missing terms, quoted phrases, NOT, malformed and over-limit input. Compile and apply; existing BM25 and repository storage untouched.",
+        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
       ],
       "depends_on": [],
       "scope": [
@@ -178,7 +206,20 @@
         }
       ],
       "max_calls": 12,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "required_files": [
+        "java/src/capabilities/NativeBooleanQuery.java",
+        "java/tests/NativeBooleanQueryTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeBooleanQuery.java",
+        "java/tests/NativeBooleanQueryTest.java"
+      ],
+      "resume_attempt": "3df91640-30fc-4d0b-841e-ef281b3a6266",
+      "resume_files": {
+        "java/src/capabilities/NativeBooleanQuery.java": "28923c9c8590d1c7a1ac72ba6239d08eeb52bde2af1518a5ed05da6d7adee8d3",
+        "java/tests/NativeBooleanQueryTest.java": "f881abedaf0f54547bcc20af11935dcacb3e1a69c517d070a29cee553909644c"
+      }
     },
     {
       "id": "build-15-quote-anchors",
@@ -188,7 +229,8 @@
       "acceptance": [
         "Create NativeQuoteAnchors.java and NativeQuoteAnchorsTest.java only. Accept explicit source identifier, bounded text and literal nonempty quote; report exact UTF-16 start/end offsets, 1-based line numbers, SHA-256 of source text and all bounded matches, including overlapping matches if documented.",
         "Offer a bounded source-line context window around a selected match, preserving original line endings and exact quote. Label ambiguity and truncation; never choose an arbitrary duplicate as uniquely anchored; no fuzzy matching or filesystem mutation.",
-        "Regression source covers repeated quotes, CRLF, Unicode, no match, context boundaries and limit behavior. Compile and apply."
+        "Regression source covers repeated quotes, CRLF, Unicode, no match, context boundaries and limit behavior. Compile and apply.",
+        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
       ],
       "depends_on": [],
       "scope": [
@@ -211,17 +253,26 @@
         }
       ],
       "max_calls": 10,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "required_files": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
+      ]
     },
     {
       "id": "build-22-graph-traversal",
       "lane": "exploration",
       "kind": "code",
-      "objective": "Implement the reusable graph traversal machinery required by Playground Build 22. Provide actual graph algorithms and observable traversal steps for a future draggable graph instrument; no LLM needed at runtime.",
+      "objective": "Recover the exact previously paid graph traversal implementation and standalone test from the saved local attempt. Reconstructed files passed 23 standalone checks under Java 17. Compile and apply both without further inference.",
       "acceptance": [
         "Create NativeGraphTraversal.java and NativeGraphTraversalTest.java. Use bounded immutable adjacency data with explicit directed/undirected option; stable node order, explicit duplicate edge policy and validation.",
         "Implement breadth-first and depth-first traversal from a chosen node, with visit order, parent, depth and disconnected/unvisited nodes. BFS also exposes shortest unweighted path or unreachable result. Bound memory and steps; cycles/self-loops terminate.",
-        "Regression source covers cycles, disconnected nodes, direction, deterministic order and BFS shortest paths. No graph library dependency. Compile and apply."
+        "Regression source covers cycles, disconnected nodes, direction, deterministic order and BFS shortest paths. No graph library dependency. Compile and apply.",
+        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
       ],
       "depends_on": [],
       "scope": [
@@ -231,7 +282,21 @@
       "apply": true,
       "read_first": [],
       "max_calls": 10,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "required_files": [
+        "java/src/capabilities/NativeGraphTraversal.java",
+        "java/tests/NativeGraphTraversalTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeGraphTraversal.java",
+        "java/tests/NativeGraphTraversalTest.java"
+      ],
+      "resume_attempt": "f8427384-b2ca-4999-8edc-ca318c3b91c6",
+      "resume_files": {
+        "java/src/capabilities/NativeGraphTraversal.java": "635ee331d2b0cb5a223b6ee752acb6a1ca0af02211b9157840e6200abaebbdee",
+        "java/tests/NativeGraphTraversalTest.java": "bef56a8946889f948f6b972a856740196f887241f44aeb929f44608ed248faca"
+      },
+      "recover_only": true
     },
     {
       "id": "revision-attribution",
@@ -241,7 +306,8 @@
       "acceptance": [
         "Actual Java edits with bounded Git probe on writer thread, not the EDT; valid 40–64 lowercase hex hash or unknown; clean/dirty/unknown",
         "First record is still session_start and all later events remain ordered. Include focused regression test. No new dependencies.",
-        "Compile staged Java and combined local source, then apply authorized changes."
+        "Compile staged Java and combined local source, then apply authorized changes.",
+        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
       ],
       "depends_on": [
         "audit-telemetry"
@@ -267,7 +333,17 @@
         }
       ],
       "max_calls": 12,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "required_files": [
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/shared/TelemetryRevision.java",
+        "java/tests/TelemetryRevisionTest.java"
+      ],
+      "write_scope": [
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/shared/TelemetryRevision.java",
+        "java/tests/TelemetryRevisionTest.java"
+      ]
     },
     {
       "id": "review-error-groups",
@@ -276,7 +352,8 @@
       "objective": "Add an independent native Java error-summary helper (shared/UsageErrorSummary.java), reading local schema-1 JSONL and grouping safe fixed instrument, operation, type, source location and counts. No modifications to existing telemetry writer or colony engine. Do not expose raw log content.",
       "acceptance": [
         "Native helper and fixture regression source; deduplicate session IDs, skip malformed or incomplete tails, bound file reads, filter unsafe metadata; no raw error messages",
-        "Make actual Java changes and verify them; no Python or external dependencies."
+        "Make actual Java changes and verify them; no Python or external dependencies.",
+        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
       ],
       "depends_on": [
         "audit-telemetry"
@@ -286,7 +363,8 @@
         "java/tests/UsageErrorSummaryTest.java",
         "docs/PLAYGROUND-TELEMETRY.md",
         "java/src/shared/UsageTelemetry.java",
-        "java/src/shared/ErrorDetails.java"
+        "java/src/shared/ErrorDetails.java",
+        "java/src/shared/Json.java"
       ],
       "max_calls": 10,
       "apply": true,
@@ -300,9 +378,22 @@
           "path": "java/src/shared/ErrorDetails.java",
           "start": 1,
           "count": 100
+        },
+        {
+          "path": "java/src/shared/Json.java",
+          "start": 1,
+          "count": 110
         }
       ],
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "required_files": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java"
+      ],
+      "write_scope": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java"
+      ]
     }
   ]
 }

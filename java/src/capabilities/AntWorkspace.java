@@ -23,6 +23,7 @@ public final class AntWorkspace {
     final Path root,folder;
     final String revision;
     final List<String> scope;
+    private List<String> writeScope;
     final Map<String,String> files;
     final Map<String,byte[]> originals=new HashMap<>(),changes=new LinkedHashMap<>();
     final Set<String> evidence=new TreeSet<>();
@@ -31,7 +32,7 @@ public final class AntWorkspace {
         this(root,revision,scope,folder,inventory(root,revision));
     }
     AntWorkspace(Path root,String revision,List<String> scope,Path folder,Map<String,String> files)throws IOException{
-        this.root=root.toRealPath();this.revision=revision;this.scope=List.copyOf(scope);this.folder=folder;this.files=Map.copyOf(files);
+        this.root=root.toRealPath();this.revision=revision;this.scope=List.copyOf(scope);this.writeScope=this.scope;this.folder=folder;this.files=Map.copyOf(files);
         Files.createDirectories(folder);
     }
     static Map<?,?> map(Object o){if(o instanceof Map<?,?> m)return m;throw new IllegalArgumentException("Expected JSON object");}
@@ -86,9 +87,11 @@ public final class AntWorkspace {
         if(!p.normalize().startsWith(root))throw new IOException("Path escapes root");
         return p;
     }
+    void restrictWrites(List<String> scope){writeScope=List.copyOf(scope);}
     String check(String p,boolean write)throws IOException{
         safe(p);
-        if(scope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Outside job scope");
+        if(scope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Outside job scope: "+p);
+        if(write&&writeScope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Write outside authorized deliverables: "+p);
         if(write&&(PROTECTED.contains(p)||p.startsWith("java/src/capabilities/Ant")||p.startsWith("src/forbantearny/llm/")||
             p.startsWith("src/forbantearny/playground/error_details")||p.startsWith("java/src/shared/Json")))
             throw new IllegalArgumentException("Worker infrastructure protected");
@@ -180,20 +183,29 @@ public final class AntWorkspace {
             .filter(p->!changes.containsKey(p)||changes.get(p)!=null).limit(400).toList();
     }
     public Map<String,Object> read(String name,int start,int count)throws Exception{
-        if(start<1||count<1||count>240)throw new IllegalArgumentException("Invalid source range");
+        if(start<1||count<1)throw new IllegalArgumentException("Read requires start >= 1 and count >= 1");
+        int requested=count;count=Math.min(count,240);
         byte[] raw=current(name);if(raw==null)throw new IOException("Source missing");
         evidence.add(name);String[] lines=utf8(raw).split("(?<=\\n)",-1);
         StringBuilder out=new StringBuilder();
         for(int i=start-1;i<lines.length&&i<(long)start-1+count&&out.length()<16000;i++)out.append(lines[i]);
-        return Map.of("path",name,"sha256",sha(raw),"start",start,"lines",lines.length,"text",out.substring(0,Math.min(16000,out.length())));
+        int end=Math.min(lines.length,(int)Math.min(Integer.MAX_VALUE,(long)start-1+count));
+        String body=out.substring(0,Math.min(16000,out.length()));
+        // If the text cap cuts the page, compute the next unread line from
+        // the actual returned text, not the requested range.
+        int complete=0;for(int i=0;i<body.length();i++)if(body.charAt(i)=='\n')complete++;
+        int next=out.length()>16000?start+Math.max(1,complete):Math.max(start,end+1);
+        return Map.of("path",name,"sha256",sha(raw),"start",start,"lines",lines.length,"text",body,
+            "requested_count",requested,"next_start",next,"more",next<=lines.length);
     }
     // Literal search over the scoped snapshot. No regex from an untrusted model.
     // A continuation cursor is a path, so searches can cover large directories
     // without reading the entire repository into one inference context.
     public Map<String,Object> search(String query,String contains,String after,int maxFiles,int maxHits)throws Exception{
         if(query.isBlank()||query.length()>240||query.indexOf('\n')>=0||query.indexOf('\r')>=0||
-            contains.length()>100||maxFiles<1||maxFiles>80||maxHits<1||maxHits>80)
+            contains.length()>100||maxFiles<1||maxHits<1)
             throw new IllegalArgumentException("Invalid literal search limits");
+        maxFiles=Math.min(80,maxFiles);maxHits=Math.min(80,maxHits);
         Set<String> all=new TreeSet<>(files.keySet());all.addAll(changes.keySet());
         List<String> eligible=all.stream().filter(p->p.compareTo(after)>0)
             .filter(p->scope.stream().anyMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))
@@ -235,7 +247,7 @@ public final class AntWorkspace {
             byte[] before=pending.containsKey(name)?pending.get(name):original(name);
             if(Set.of("copy","move","replace","replace-all").contains(op)){
                 if(before==null||!(trusted&&"auto".equals(a.get("sha256")))&&!Objects.equals(sha(before),a.get("sha256")))
-                    throw new IllegalArgumentException("Source hash mismatch");
+                    throw new IllegalArgumentException("Source hash mismatch for "+name+"; current SHA-256: "+sha(before));
                 evidence.add(name);
             }
             switch(op){
@@ -266,7 +278,9 @@ public final class AntWorkspace {
         Set<String> names=new HashSet<>(files.keySet());names.addAll(pending.keySet());
         names.removeIf(p->pending.containsKey(p)&&pending.get(p)==null);
         if(names.stream().map(p->p.toLowerCase(Locale.ROOT)).distinct().count()!=names.size())throw new IllegalArgumentException("Case collision");
-        changes.clear();changes.putAll(pending);return Map.of("changed",new ArrayList<>(changes.keySet()),"count",changes.size());
+        changes.clear();changes.putAll(pending);
+        Map<String,Object> hashes=new TreeMap<>();changes.forEach((p,b)->hashes.put(p,sha(b)));
+        return Map.of("changed",new ArrayList<>(changes.keySet()),"count",changes.size(),"hashes",hashes);
     }
     List<Map<String,Object>> manifest()throws Exception{
         List<Map<String,Object>> rows=new ArrayList<>();
