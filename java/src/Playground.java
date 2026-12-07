@@ -17,37 +17,43 @@ public final class Playground {
             frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             JPanel content=new JPanel(new BorderLayout(12,12));
             JPanel grid=new JPanel(new GridLayout(0,2,12,12));
-            grid.add(tile("file-bytes","01 / MATERIAL","File Byte Explorer","Look inside files, byte by byte.",FileByteExplorer::show));
-            grid.add(tile("resources","02 / ENVIRONMENT","Resource Inspector","Discover the machinery already installed.",ResourceInspector::show));
-            grid.add(tile("file-channel","03 / TRANSPORT","FileChannel Playground","Follow a message through its lifecycle.",IpcPlayground::show));
-            grid.add(tile("keflex","04 / RANDOMNESS","Keflex Playground","Turn file material into a living bitstream.",KeflexPlayground::show));
-            grid.add(tile("genetics","05 / INHERITANCE","Genetics Playground","Breed files and inspect the offspring.",GeneticsPlayground::show));
-            grid.add(tile("randomness","06 / DISTRIBUTIONS","Randomness Laboratory","Compare distributions and temporal patterns.",RandomnessLaboratory::show));
-            grid.add(tile("file-creature","07 / MORPHOGENESIS","File Creature","Stir a living pond of file-derived creatures.",FileCreaturePlayground::show));
-            grid.add(tile("wav-inspector","08 / AUDIO","WAV Inspector","Inspect sound as sample material.",WavInspector::show));
-            grid.add(tile("audio-transform","09 / TRANSFORM","Audio Transform Lab","Gain, channels and resampling.",AudioTransformLab::show));
-            grid.add(tile("audio-devices","10 / DEVICES","Audio Device Lab","Record and monitor local devices.",AudioDeviceLab::show));
-            grid.add(tile("keflex-embedding","11 / GEOMETRY","Keflex Embedding Lab","Give words a file-derived geometry.",KeflexEmbeddingLab::show));
-            grid.add(tile("oscillator","12 / OSCILLATORS","Oscillator Playground","Sine waves, panning and phase.",OscillatorPlayground::show));
-            grid.add(tile("tone-mixer","13 / MIXING","Tone Mixer","Layer tones and tune them live.",ToneMixerPlayground::show));
-            grid.add(tile("spectrum-pitch","14 / SPECTRUM","Spectrum and Pitch","Find frequency and periodicity.",SpectrumPitchLab::show));
-            grid.add(tile("wavelets","15 / WAVELETS","Wavelet Laboratory","See sound change across time and scale.",WaveletPlayground::show));
-            grid.add(tile("centroid","16 / CENTROID","Centroid Trail","Follow the angular center of sound.",CentroidPlayground::show));
-            grid.add(tile("composition","17 / COMPOSITION","Sample Composition","Blend two clips into one.",CompositionPlayground::show));
-            grid.add(tile("corpus","18 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
             grid.add(tile("genefall","19 / GENETIC WORLD","Genefall","Explore an evolving terrestrial world.",GenefallPlayground::show));
             grid.add(tile("ant-colony","20 / AGENTS","Ant Colony","Watch worker ants remodel the repository.",AntColonyPlayground::show));
+            grid.add(tile("file-creature","07 / MORPHOGENESIS","File Creature","Stir a living pond of file-derived creatures.",FileCreaturePlayground::show));
+            grid.add(tile("resonance","04 / SOUND GARDEN","Resonance","Grow sound into waveforms, spectra and orbital trails.",ResonancePlayground::show));
+            grid.add(tile("germarium","05 / INHERITED GEOMETRY","Germarium","Breed files, touch their bytes, grow word constellations.",GermariumPlayground::show));
+            grid.add(tile("corpus","18 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
             JScrollPane scroll=new JScrollPane(grid);
             scroll.setBorder(null);scroll.getVerticalScrollBar().setUnitIncrement(20);
             content.add(scroll,BorderLayout.CENTER);
             JLabel historyStatus=Theme.caption(grid.getComponentCount()+" instruments  /  Reading local usage history…");
-            content.add(historyStatus,BorderLayout.SOUTH);
+            JPanel footer=new JPanel(new BorderLayout(8,0));footer.setOpaque(false);footer.add(historyStatus,BorderLayout.CENTER);
+            JPopupMenu menu=new JPopupMenu();
+            addTool(menu,"File Byte Explorer",FileByteExplorer::show);
+            addTool(menu,"Resource Inspector",ResourceInspector::show);
+            addTool(menu,"FileChannel Playground",IpcPlayground::show);
+            addTool(menu,"Keflex Playground",KeflexPlayground::show);
+            addTool(menu,"Genetics Playground",GeneticsPlayground::show);
+            addTool(menu,"Randomness Laboratory",RandomnessLaboratory::show);
+            addTool(menu,"WAV Inspector",WavInspector::show);
+            addTool(menu,"Audio Transform Lab",AudioTransformLab::show);
+            addTool(menu,"Audio Device Lab",AudioDeviceLab::show);
+            addTool(menu,"Keflex Embedding Lab",KeflexEmbeddingLab::show);
+            addTool(menu,"Oscillator Playground",OscillatorPlayground::show);
+            addTool(menu,"Tone Mixer",ToneMixerPlayground::show);
+            addTool(menu,"Spectrum and Pitch",SpectrumPitchLab::show);
+            addTool(menu,"Wavelet Laboratory",WaveletPlayground::show);
+            addTool(menu,"Centroid Trail",CentroidPlayground::show);
+            addTool(menu,"Sample Composition",CompositionPlayground::show);
+            JButton tools=Theme.action("Original instruments…",()->{});tools.addActionListener(e->menu.show(tools,0,-menu.getPreferredSize().height));footer.add(tools,BorderLayout.EAST);
+            content.add(footer,BorderLayout.SOUTH);
             frame.setContentPane(content);
             Theme.frame(frame,"forbanTearny","A cabinet of computational curiosities.");
             trackHistory(frame,grid,historyStatus);
-            frame.setSize(800,660);frame.setMinimumSize(new Dimension(610,440));frame.setLocationByPlatform(true);frame.setVisible(true);
+            frame.setSize(900,720);frame.setMinimumSize(new Dimension(610,440));frame.setLocationByPlatform(true);frame.setVisible(true);
         });
     }
+    private static void addTool(JPopupMenu menu,String title,Runnable launch){JMenuItem item=new JMenuItem(title);item.addActionListener(e->launch.run());menu.add(item);}
     private static void trackHistory(JFrame frame,JPanel grid,JLabel status){
         List<InstrumentTile> tiles=new ArrayList<>();
         for(Component c:grid.getComponents())if(c instanceof InstrumentTile tile)tiles.add(tile);
@@ -119,7 +125,7 @@ public final class Playground {
         }
         void update(UsageHistory.Snapshot history,long now){
             var u=history==null?new UsageHistory.Use(0,0,0):history.use(id);
-            observed=u.observed();unused=history!=null&&history.hasHistory()&&!observed;
+            observed=u.observed();unused=history!=null&&history.hasHistory()&&!observed&&!id.equals("resonance")&&!id.equals("germarium");
             freshness=observed?history.freshness(id,now):unused?0:1;
             glow=observed?history.glow(id,now):0;
             name.setForeground(mix(new Color(151,158,164),Theme.TEXT,.25+.75*freshness));
