@@ -18,7 +18,7 @@ public final class KeflexLenses {
         COMPLEX("Complex walk"), SPECTRUM("Fourier magnitude"), PHASE("Fourier phase"),
         AUTOCORRELATION("Autocorrelation"), ENTROPY("Local byte entropy"), MATRIX("Scalar matrix"),
         AUTOMATON("Elementary automaton"), VECTOR("Text-conditioned vector"), WORDS("Word distances"),
-        FUNCTION("Text-indexed function"), ANATOMY("File Creature anatomy");
+        FUNCTION("Text-indexed function"), ANATOMY("File Creature anatomy"), FLOAT64("IEEE float64 little endian"), FLOAT32("IEEE float32 little endian"), SIGNED_WORD("Signed 16-bit"), BERNOULLI("Bernoulli draws"), LOGISTIC("Logistic transform"), SHUFFLE("Fisher–Yates order"), NETWORK("Dense neural response"), BIFURCATION("Logistic map orbit"), WORD_FIELD("Word constellation");
         public final String title;
         Lens(String title){this.title=title;}
         @Override public String toString(){return title;}
@@ -145,6 +145,42 @@ public final class KeflexLenses {
             case FUNCTION -> {
                 for(int i=0;i<n;i++)a[i]=NativeKeflex.vector(g,text+":"+i,1,offset)[0];
                 return view(Kind.LINE,a,"f(i) = first Keflex vector component conditioned on text:i");
+            }
+            case FLOAT64,FLOAT32,SIGNED_WORD -> {
+                int nonfinite=0;
+                for(int i=0;i<n;i++){
+                    double v;
+                    if(lens==Lens.FLOAT64){long low=b.next(g,32),high=b.next(g,32);v=Double.longBitsToDouble(low|(high<<32));}
+                    else if(lens==Lens.FLOAT32)v=Float.intBitsToFloat((int)b.next(g,32));
+                    else v=(short)b.next(g,16);
+                    if(!Double.isFinite(v)){nonfinite++;v=0;}a[i]=v;
+                }
+                return view(Kind.LINE,a,"Raw little endian numeric decoding; "+nonfinite+" nonfinite values shown as zero");
+            }
+            case BERNOULLI,LOGISTIC -> {
+                for(int i=0;i<n;i++){double v=u(b,g);a[i]=lens==Lens.BERNOULLI?(v<.5?1:0):Math.log(Math.max(0x1.0p-53,v)/Math.max(0x1.0p-53,1-v));}
+                return view(Kind.LINE,a,"Independent read of stream, p = 0.5 or inverse logistic CDF");
+            }
+            case SHUFFLE -> {
+                for(int i=0;i<n;i++)a[i]=i;
+                for(int i=n-1;i>0;i--){int j=(int)(u(b,g)*(i+1));double q=a[j];a[j]=a[i];a[i]=q;}
+                return view(Kind.LINE,a,"Fisher–Yates order driven by Keflex draws");
+            }
+            case NETWORK -> {
+                double[] w=new double[8],bias=new double[8],out=new double[8];
+                for(int k=0;k<8;k++){w[k]=8*u(b,g)-4;bias[k]=4*u(b,g)-2;out[k]=2*u(b,g)-1;}
+                for(int i=0;i<n;i++){x[i]=2*i/(double)(n-1)-1;for(int k=0;k<8;k++)a[i]+=Math.tanh(w[k]*x[i]+bias[k])*out[k];}
+                return xy(Kind.PATH,a,x,"New 1→8 tanh→1 dense function; weights drawn from Keflex (not a Ganglion graph)");
+            }
+            case BIFURCATION -> {
+                double r=2.8+1.2*u(b,g),state=u(b,g);
+                for(int i=0;i<n;i++){state=r*state*(1-state);a[i]=state;}
+                return view(Kind.LINE,a,"Logistic orbit, r = "+String.format(java.util.Locale.ROOT,"%.5f",r));
+            }
+            case WORD_FIELD -> {
+                String[] words=text.strip().split("\\s+");int size=Math.min(24,words.length);double[] wx=new double[size],wy=new double[size];
+                for(int i=0;i<size;i++){double[] v=NativeKeflex.vector(g,words[i],2,offset);wx[i]=v[0];wy[i]=v[1];}
+                return xy(Kind.POINTS,wy,wx,"First two native vector dimensions, input word order; not semantic similarity");
             }
             case ANATOMY -> {
                 var body=FileCreature.grow(g,offset,FileCreature.MAX_NODES);

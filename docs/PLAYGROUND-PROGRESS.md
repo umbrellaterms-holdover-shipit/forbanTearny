@@ -357,3 +357,8 @@ User requested more development and prettier UI. Output of any lens now becomes 
 ## Keflex Atlas — workspace memory and docking preview
 
 Persist layout only at user-home .forbantearny/atlas-layout.json using temp + replace; restore tab/split tree, proportions, IDs, encoding and acyclic source links. No specimen bytes, file paths, text or pinned state persisted; reopen with built-in material. Invalid or missing layout falls back to default; explicit Save layout plus save on normal close. Dragging tabs displays a translucent actual target rectangle. Registered fixed layout error/operation IDs. Source reviewed; compilation and interactive layout roundtrip remain unverified in this environment. No new dependencies.
+
+
+## Keflex Atlas — independent specimens and clocked interpretation
+
+User requested continued development. Added three banks with explicit B/C file loads, per-pane offset/count/text controls, clocked links including self, synchronous snapshot-before-update delay step, opt-in feedback timer and reset to selected bank. Immediate cycles remain rejected; delayed edges cut the immediate dependency graph. On invalid upstream delay output retain previous buffer. Closing source disconnects its consumers. Saved layouts remain backward compatible; restore routing and numeric settings, not private material/text or clock state. Added nine lenses (including native vector scatter and explicitly new tiny dense function), exact byte and XY encodings, safer scalar plotting for large IEEE values. Fixed telemetry action IDs; no paid inference/dependencies. Authored focused regression fixture for encoding and numerical lenses; no local full build or Windows test available (GitHub DNS unavailable in execution container).
