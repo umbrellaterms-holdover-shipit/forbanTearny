@@ -3853,7 +3853,8 @@
         "c03-dashboard-trends",
         "c03-dashboard-activity",
         "c03-dashboard-workgraph",
-        "c03-dashboard-job-inspector"
+        "c03-dashboard-job-inspector",
+        "c03-dashboard-slot-labels"
       ],
       "scope": [
         "java/src/toys/AntColonyPlayground.java",
@@ -4454,6 +4455,53 @@
         }
       ],
       "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c03-dashboard-slot-labels",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Clarify inference slot waiting versus work-slice turn counters in the new colony activity monitor.",
+      "acceptance": [
+        "Translate the known native event detail 'Waiting for inference slot 2/4' into 'Waiting for inference slot · Work slice turn 2 of 4' (parse the complete anchored event pattern only, positive integers with turn <= total). Do not present 4 as the configured slot count. Preserve original event sequence/job and raw details where useful; malformed or unrelated events fall back without inventing values.",
+        "Show configured inference slot capacity independently (e.g. 16); show occupied slots only if the snapshot provides a measured slot counter. Otherwise label actual observed thinking work slices as thinking, not exact occupancy. Unknown remains unknown. Explain work-slice turns vs concurrency in tooltip or legend.",
+        "Use existing ColonyDashboardActivity and its actual metrics/snapshot APIs. No scheduler, inference, authorization, telemetry archive or job lifecycle changes. Java 17 Swing, no extra dependencies, no paid calls. Explicit regression checks for 2/4 with 16 configured slots, altered slice length, missing metrics and malformed detail; preserve existing activity filtering and selection."
+      ],
+      "depends_on": [
+        "c03-dashboard-activity"
+      ],
+      "scope": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java",
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/src/capabilities/AntColony.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ColonyDashboardActivity.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/tests/ColonyDashboardActivityTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 8,
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     }
   ]

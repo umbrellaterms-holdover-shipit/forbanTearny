@@ -309,6 +309,8 @@ The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable 
 | `review-genome-tone-recipe` | Review repair | Make GenomeTone recipes genuinely immutable and bounded. |
 | `review-acoustic-observation-bounds` | Review repair | Make acoustic observations finite and bounded for all permitted clip inputs. |
 
+| `c03-dashboard-slot-labels` | C03 · Minor dashboard usability | Clarify inference slot waiting versus work-slice turn counters in the new colony activity monitor. |
+
 ### Development work, not colony busywork
 
 The five new milestone work packages above implement actual reusable capabilities and regression sources. These are first increments, not completed numbered builds: later instrument assembly must provide standalone themed GUI/IDEA launch, meaningful interaction, telemetry and catalogue coverage under the original completion rule. Build 11 still needs recognition and streaming; Build 12 still needs a tokenizer/sentence instrument and optional model support; Build 14 still needs the existing BM25/Boolean comparison UI and postings; Build 15 still needs archive and code-window interaction; Build 22 still needs graph layout and draggable visualization. Keep these remaining acceptance items on the plan. No artificial research job should replace an implementable milestone merely because an LLM is available.
@@ -427,3 +429,7 @@ User explicitly requested removal of the 128 paid-request ceiling after reports 
 ### Ant Commit 11 behavioral review
 
 Latest report from 62de8fa6eb63705e9eaa3685acb90482762162cd reports 22 applied, five passed checks, 20 active and 30 dependency waiting. KanbanBoard and KanbanGrid compile but do not fulfill editing acceptance: model lacks mutation APIs and explicit placement; UI infers placement from IDs and add/rename/drop/move report success without mutation. Priority repair chain above waits for already-running store/editor to finish before changing common model, then repairs grid/store/editor in parallel; assembly (still queued at report) now depends on actual repair delivery. Do not change the existing running jobs or discard saved attempts. Additional scoped corrections for unbounded cancelled-task queue, mutable GenomeTone recipe, and unbounded/nonfinite acoustic observations. No planner product edits or claims of behavioral passes. A reviewed-test execution failure on immutable source pins remains a recorded failure, not a reason to rerun identical tests on every Wake; retry blocked or compile-failed checks where environment may have changed, and use a new pinned test job for corrected source. Historical baseline retained.
+
+### Minor dashboard usability: inference slot labels
+
+User noticed a misleading waiting-slot event showing 2/4 while configured concurrency was 16. The fraction is a work-slice turn, not a slot limit. Add a small presentation-only package after activity monitor delivery, before dashboard shell integration. Keep the original event record and scheduler unchanged; label slice turns separately from configured capacity and actual observed occupancy (when measurable). No additional inference budget authorization. No change to running activity or metrics job definitions; only the previously queued integration dependency changes. Behavioral checks pending.
