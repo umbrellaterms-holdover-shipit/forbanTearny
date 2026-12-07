@@ -2,6 +2,260 @@
   "schema": 1,
   "jobs": [
     {
+      "id": "kanban-first-model",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Priority Kanban workspace: Deliver reusable local Kanban document model and editing operations.",
+      "acceptance": [
+        "Public model, immutable snapshots and stable opaque IDs for multiple boards, user-defined ordered columns and horizontal swimlanes, ordered cards per intersection. Card title, Markdown description, labels, checklist items/done, timestamped comments, optional card dependencies. Default Backlog, Ready, In progress, Done; one General swimlane.",
+        "Public API for create/rename/reorder board/lane/column, card create/edit/delete, move(cardId,targetLaneId,targetColumnId,targetIndex), labels/checklist/comments, dependency add/remove with no missing/self/cyclic edges. Delete occupied lane/column only with explicit destination or reject; delete card cleans dangling dependencies. Bounded text/counts, immutable defensive snapshots. No Swing/JSON/colony/filesystem.",
+        "Test all operations, stable IDs and ordering, multiple boards, deletion guards, cycles, Unicode and immutable snapshots. Task state never dispatches work.",
+        "Java 17, existing dependencies only, standalone main regression with explicit assertions. Actual scoped changes in every required file. No paid runtime calls, automatic colony execution or Git writes. No private card data in telemetry."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "read_first": [],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-store",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Priority Kanban workspace: Implement versioned local Kanban persistence.",
+      "acceptance": [
+        "Use delivered model and shared Json. Load/save all board/card fields and order, explicit default location user home .forbantearny/kanban. Versioned bounded file, atomic replacement, preserve previous valid snapshot on failure, reject bad references/schema without overwrite. No upload or migration of job board.",
+        "Public load/save API accepting explicit Path. Roundtrip every field, multiple boards, Unicode and order; malformed/oversized input and failed save preserve valid file.",
+        "Java 17, existing dependencies only, standalone main regression with explicit assertions. Actual scoped changes in every required file. No paid runtime calls, automatic colony execution or Git writes. No private card data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-model"
+      ],
+      "scope": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/shared/Json.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Json.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-canvas",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Priority Kanban workspace: Build Trello-style grid with definable swimlanes and drag-and-drop.",
+      "acceptance": [
+        "Dark Swing board, editable vertical columns with counts, collapsible horizontal named swimlanes, card stacks and add card in every intersection, title/labels/checklist counts, both scroll axes. Drag across rows/columns and reorder in cell, visible drop indicator, stable IDs and model move, keyboard/menu fallback.",
+        "Snapshot refresh/callbacks for add/edit/move and lane/column rename/add/reorder/delete (confirm and destination handling). Search/filter title/label without corrupting hidden-card order. Independent of disk/colony. Headless move/drop mapping, filter and selection tests; manual DnD separate.",
+        "Java 17, existing dependencies only, standalone main regression with explicit assertions. Actual scoped changes in every required file. No paid runtime calls, automatic colony execution or Git writes. No private card data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-model"
+      ],
+      "scope": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Theme.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-card-editor",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Priority Kanban workspace: Implement card details editor.",
+      "acceptance": [
+        "Title and multiline Markdown source, labels, checklist add/toggle/remove/reorder, timestamped comments, dependency picker by stable card ID, save/cancel/delete confirmation. Preserve contents and report validation errors. No arbitrary HTML or network. Compatible model callbacks; no disk. Tests for edit/cancel, validation, checklist/label updates and dependency choice.",
+        "Java 17, existing dependencies only, standalone main regression with explicit assertions. Actual scoped changes in every required file. No paid runtime calls, automatic colony execution or Git writes. No private card data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-model"
+      ],
+      "scope": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Theme.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-assemble",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Priority Kanban workspace: Deliver runnable Kanban workspace before dashboard.",
+      "acceptance": [
+        "Standalone IDEA Kanban config (toys.KanbanPlayground), default board, board picker/create/rename/delete, editable columns and definable collapsible swimlanes, create/edit/drag/reorder cards, labels/comments/checklists/dependencies/search. Reuse actual model/grid/editor/store. Separate from jobs/board.json; task creation/movement never wakes colony or creates assignment. No server, account or runtime inference.",
+        "Background serialized coalesced saves of immutable snapshots; visible saved/unsaved/error state; no overwrite after failed load; flush latest edits on close without freezing EDT or silent data loss. Test controller wiring and reopen. Standalone IDEA config first, launcher link later to avoid competing writers.",
+        "Register stable kanban instrument and fixed action/operation IDs in UsageTelemetry; preserve other IDs, no board/card titles, IDs, paths or contents logged. Catalogue/progress entries with actual verification only. Responsive 930x580 and 1250x800 with scroll; manual Windows drag and resize remain separate.",
+        "Java 17, existing dependencies only, standalone main regression with explicit assertions. Actual scoped changes in every required file. No paid runtime calls, automatic colony execution or Git writes. No private card data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-store",
+        "kanban-first-canvas",
+        "kanban-first-card-editor"
+      ],
+      "scope": [
+        "java/src/toys/KanbanPlayground.java",
+        "java/tests/KanbanWorkspaceTest.java",
+        ".run/Kanban.run.xml",
+        "java/src/shared/UsageTelemetry.java",
+        "docs/PLAYGROUND-CATALOG.md",
+        "docs/PLAYGROUND-PROGRESS.md",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/capabilities/KanbanStore.java",
+        "java/src/toys/KanbanGrid.java",
+        "java/src/toys/KanbanCardEditor.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/NativeToy.java",
+        ".run/Germarium.run.xml"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KanbanPlayground.java",
+        "java/tests/KanbanWorkspaceTest.java",
+        ".run/Kanban.run.xml",
+        "java/src/shared/UsageTelemetry.java",
+        "docs/PLAYGROUND-CATALOG.md",
+        "docs/PLAYGROUND-PROGRESS.md"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KanbanPlayground.java",
+        "java/tests/KanbanWorkspaceTest.java",
+        ".run/Kanban.run.xml",
+        "java/src/shared/UsageTelemetry.java",
+        "docs/PLAYGROUND-CATALOG.md",
+        "docs/PLAYGROUND-PROGRESS.md"
+      ],
+      "write_scope": [
+        "java/src/toys/KanbanPlayground.java",
+        "java/tests/KanbanWorkspaceTest.java",
+        ".run/Kanban.run.xml",
+        "java/src/shared/UsageTelemetry.java",
+        "docs/PLAYGROUND-CATALOG.md",
+        "docs/PLAYGROUND-PROGRESS.md"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/KanbanStore.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/KanbanGrid.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/KanbanCardEditor.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 32,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
       "id": "reviewed-corpus-benchmark-baseline",
       "lane": "stabilization",
       "kind": "reviewed-test",

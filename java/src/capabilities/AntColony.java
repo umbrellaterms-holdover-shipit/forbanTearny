@@ -263,11 +263,19 @@ public final class AntColony {
                     String rev; synchronized(this){rev=revision;}
                     Map<String,String> states=new HashMap<>();
                     for(Job j:board)states.put(j.id(),text(result(j),"status"));
+                    // User-prioritized Kanban work gets the next available paid slots.
+                    // Already running work is never cancelled; free jobs can still run.
+                    boolean kanbanPriority=inference.available()&&board.stream().anyMatch(j->
+                        j.id().startsWith("kanban-first-")&&(running.containsValue(j.id())||
+                        Set.of("queued","yielded").contains(states.get(j.id()))&&
+                        (!attemptedThisArm.contains(j.key())||"yielded".equals(states.get(j.id())))&&
+                        j.dependencies().stream().allMatch(d->AntContinuation.complete(states.get(d)))));
                     if(!paused&&!retryRequested&&submitted<128){
                         for(Job j:board){
                             if(stop||paused||retryRequested||running.size()>=24||submitted>=128)break;
                             if(!Set.of("queued","yielded").contains(states.get(j.id()))||running.containsValue(j.id())||attemptedThisArm.contains(j.key())&&!"yielded".equals(states.get(j.id()))||
                                 j.dependencies().stream().anyMatch(d->!AntContinuation.complete(states.get(d))))continue;
+                            if(kanbanPriority&&!j.id().startsWith("kanban-first-")&&!freeJob(j))continue;
                             Map<?,?> previous=result(j);
                             String prior=previous.get("attempt") instanceof String s?s:"";
                             // A restored or already-present candidate gets a mechanical
