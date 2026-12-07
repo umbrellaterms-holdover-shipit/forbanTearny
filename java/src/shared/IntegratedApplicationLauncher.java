@@ -29,7 +29,7 @@ public final class IntegratedApplicationLauncher {
     }
     private static void start(JFrame owner,IntegratedApplications.App app,Path jdk){
         JDialog dialog=new JDialog(owner,"Opening "+app.folder,false);
-        JLabel message=new JLabel("Preparing local source and checking compiled files…");
+        JLabel message=new JLabel("Checking consolidated source and compiled files…");
         JProgressBar progress=new JProgressBar();progress.setIndeterminate(true);
         JPanel panel=new JPanel(new BorderLayout(10,10));
         panel.setBorder(BorderFactory.createEmptyBorder(16,16,16,16));
