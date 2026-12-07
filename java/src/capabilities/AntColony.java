@@ -667,7 +667,8 @@ public final class AntColony {
             recent.put("preloaded",evidence);
             AntInference.append(archive,Map.of("event","preloaded_evidence","result",evidence));
         }
-        AntWorkingMemory memory=new AntWorkingMemory(SYSTEM,Map.of("job",job.raw(),"initial",recent));
+        // Keep the complete authoritative job separate from potentially large source evidence.
+        AntWorkingMemory memory=new AntWorkingMemory(SYSTEM,Map.of("job",job.raw()));
         if(prior!=null){var saved=AntContinuation.memory(prior);if(!saved.isEmpty()){
             memory.restore(saved);recent.put("previous_result",saved.get("latest"));
         }}

@@ -12,7 +12,12 @@ final class AntWorkingMemory {
     private final Deque<String> notes=new ArrayDeque<>();
     private final Set<String> seenEvidence=new LinkedHashSet<>();
     private final Map<String,Map<String,Object>> observations=new LinkedHashMap<>();
-    AntWorkingMemory(String system,Object task){this.system=system;this.task=clip(Json.write(task),14000);}
+    AntWorkingMemory(String system,Object task){
+        this.system=system;
+        // The assignment is authoritative and indivisible; evidence can be clipped.
+        this.task=Json.write(task);
+        if(this.task.length()>24000)throw new IllegalArgumentException("Assignment too large for working context; split the job");
+    }
     static String clip(String s,int cap){return s.substring(0,Math.min(cap,s.length()));}
     void note(Object o){
         if(o instanceof String s&&!s.isBlank()){notes.addLast(clip(s,600));while(notes.size()>8)notes.removeFirst();}
@@ -66,7 +71,7 @@ final class AntWorkingMemory {
         while(true){
             messages=new ArrayList<>();
             messages.add(Map.of("role","system","content",system));
-            messages.add(Map.of("role","user","content","Job and initial evidence:\n"+task));
+            messages.add(Map.of("role","user","content","Complete assignment (objective, scope, acceptance and deliverables; never truncated):\n"+task));
             for(Turn t:keep){
                 messages.add(Map.of("role","assistant","content",t.command()));
                 messages.add(Map.of("role","user","content","Tool result:\n"+t.result()));
