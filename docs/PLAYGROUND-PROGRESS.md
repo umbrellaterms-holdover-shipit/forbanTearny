@@ -149,3 +149,7 @@ Implemented independently runnable Ant Colony GUI, local persistent supervisor, 
 ## Genefall Build 2 planning — First Steps
 
 User requested the next playable build. Prioritize a complete locomotion experiment over a backend-only geography milestone. Plan in docs/GENEFALL-BUILD-02.md, grounded in MaritimeAge habitation Jolt04 and Ganglion main RandomGraph/GraphGrowth, LinearLayer, Engine learning and DelayMemory. Direct copied-source extraction and project-local lib only. Existing session logs contained no Genefall events; no claim of runtime verification or measured performance. Plan only; no implementation or release number changes.
+
+## Genefall Build 2 — player locomotion requirement
+
+User clarified they must be able to run around the world. Added required Jolt CharacterVirtual player controller extraction to Build 2 stage 2.2a, based on Maritime Age habitation Jolt04 constructor/input/extendedUpdate code. Default grounded first-person walk/sprint/jump, real terrain collisions and gravity, safe streaming/spawn, optional flight and independently paced training. Added player acceptance/telemetry requirements. Planning only, no implementation or runtime verification.
