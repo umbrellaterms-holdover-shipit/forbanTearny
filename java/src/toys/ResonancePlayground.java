@@ -31,7 +31,7 @@ public final class ResonancePlayground {
     public static void main(String[] args){SwingUtilities.invokeLater(ResonancePlayground::show);}
     public static void show(){Theme.install();new ResonancePlayground().build();}
     private static double num(Object x){return x instanceof Number n?n.doubleValue():0;}
-    private static List<?> list(Object o){return o instanceof List<?> l?l:List.of();}
+    private static List<?> items(Object o){return o instanceof List<?> l?l:List.of();}
     private static String fmt(Object v){return v instanceof Number n?String.format(Locale.ROOT,"%.1f",n.doubleValue()):"unresolved";}
     private static View analyze(NativeSignal.Named named,int position,double gain){
         NativeAudio.Clip raw=named.clip();
@@ -133,28 +133,28 @@ public final class ResonancePlayground {
             int w=getWidth(),h=getHeight(),x=24,y=34,split=(int)(w*.65),ww=split-x-18,hh=(h-85)/2;
             if(ww<100||hh<35){g.dispose();return;}
             title(g,"01   /   WAVEFORM",x,19);grid(g,x,y,ww,hh);
-            List<?> channels=list(view.wave.get("envelope"));
+            List<?> channels=items(view.wave.get("envelope"));
             for(int c=0;c<channels.size();c++){
-                List<?> env=list(channels.get(c));g.setColor(c==0?TEAL:PURPLE);int lane=hh/Math.max(1,channels.size()),mid=y+c*lane+lane/2;
-                for(int i=0;i<env.size();i++){List<?> p=list(env.get(i));int xx=x+i*ww/Math.max(1,env.size()-1);g.drawLine(xx,mid-(int)(Math.max(-1,Math.min(1,num(p.get(1))))*lane*.48),xx,mid-(int)(Math.max(-1,Math.min(1,num(p.get(0))))*lane*.48));}
+                List<?> env=items(channels.get(c));g.setColor(c==0?TEAL:PURPLE);int lane=hh/Math.max(1,channels.size()),mid=y+c*lane+lane/2;
+                for(int i=0;i<env.size();i++){List<?> p=items(env.get(i));int xx=x+i*ww/Math.max(1,env.size()-1);g.drawLine(xx,mid-(int)(Math.max(-1,Math.min(1,num(p.get(1))))*lane*.48),xx,mid-(int)(Math.max(-1,Math.min(1,num(p.get(0))))*lane*.48));}
             }
             int sy=y+hh+42;title(g,"02   /   FREQUENCIES IN TIME",x,sy-10);
-            List<?> rows=list(view.scalogram.get("relative_db"));int rh=Math.max(1,h-sy-14);
-            for(int i=0;i<rows.size();i++){List<?> row=list(rows.get(i));int a=sy+rh-(i+1)*rh/rows.size(),b=sy+rh-i*rh/rows.size();
+            List<?> rows=items(view.scalogram.get("relative_db"));int rh=Math.max(1,h-sy-14);
+            for(int i=0;i<rows.size();i++){List<?> row=items(rows.get(i));int a=sy+rh-(i+1)*rh/rows.size(),b=sy+rh-i*rh/rows.size();
                 for(int j=0;j<row.size();j++){double t=Math.max(0,Math.min(1,1+num(row.get(j))/60));g.setColor(new Color((int)(16+205*t*t),(int)(23+161*t),(int)(42+126*t)));int xx=x+j*ww/row.size(),end=x+(j+1)*ww/row.size();g.fillRect(xx,a,Math.max(1,end-xx),Math.max(1,b-a));}}
             int rx=split+14,rw=w-rx-20;title(g,"03   /   SPECTRAL RIDGE",rx,19);grid(g,rx,y,rw,hh);
             Path2D path=new Path2D.Double();boolean first=true;double max=num(view.spectrum.get("max_hz"));
-            for(Object item:list(view.spectrum.get("spectrum"))){List<?> p=list(item);double xx=rx+rw*num(p.get(0))/max,yy=y+hh*Math.max(0,Math.min(1,-num(p.get(1))/120));if(first){path.moveTo(xx,yy);first=false;}else path.lineTo(xx,yy);}
+            for(Object item:items(view.spectrum.get("spectrum"))){List<?> p=items(item);double xx=rx+rw*num(p.get(0))/max,yy=y+hh*Math.max(0,Math.min(1,-num(p.get(1))/120));if(first){path.moveTo(xx,yy);first=false;}else path.lineTo(xx,yy);}
             g.setColor(GOLD);g.setStroke(new BasicStroke(1.8f));g.draw(path);
             title(g,"04   /   ORBITAL MASS",rx,sy-10);
             double cx=rx+rw/2.,cy=sy+rh/2.,r=Math.max(1,Math.min(rw,rh)*.43);
             g.setStroke(new BasicStroke(1));g.setColor(new Color(49,65,78));
             for(double q:new double[]{.25,.5,.75,1})g.draw(new Ellipse2D.Double(cx-r*q,cy-r*q,2*r*q,2*r*q));
-            List<?> wave=list(view.centroid.get("wave"));Path2D outline=new Path2D.Double();
+            List<?> wave=items(view.centroid.get("wave"));Path2D outline=new Path2D.Double();
             for(int i=0;i<wave.size();i++){double a=2*Math.PI*i/wave.size(),rad=r*(.66+.3*Math.max(-1,Math.min(1,num(wave.get(i))))),xx=cx+rad*Math.sin(a),yy=cy-rad*Math.cos(a);if(i==0)outline.moveTo(xx,yy);else outline.lineTo(xx,yy);}
             if(!wave.isEmpty()){outline.closePath();g.setColor(PURPLE);g.draw(outline);}
-            List<?> pts=list(view.centroid.get("points"));double px=cx,py=cy;
-            for(int i=0;i<pts.size();i++){List<?> p=list(pts.get(i));double xx=cx+r*num(p.get(0)),yy=cy+r*num(p.get(1));g.setColor(new Color(102,220,196,40+210*(i+1)/pts.size()));if(i>0)g.draw(new Line2D.Double(px,py,xx,yy));px=xx;py=yy;}
+            List<?> pts=items(view.centroid.get("points"));double px=cx,py=cy;
+            for(int i=0;i<pts.size();i++){List<?> p=items(pts.get(i));double xx=cx+r*num(p.get(0)),yy=cy+r*num(p.get(1));g.setColor(new Color(102,220,196,40+210*(i+1)/pts.size()));if(i>0)g.draw(new Line2D.Double(px,py,xx,yy));px=xx;py=yy;}
             g.setColor(TEAL);g.fill(new Ellipse2D.Double(px-4,py-4,8,8));g.dispose();
         }
     }
