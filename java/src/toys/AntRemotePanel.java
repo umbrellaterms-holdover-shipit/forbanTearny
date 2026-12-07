@@ -24,13 +24,13 @@ final class AntRemotePanel extends JDialog {
         autoPoll=new JCheckBox("Poll every 10 seconds",false);
     private final JTextArea status=new JTextArea(14,48);
     private final JLabel notice=new JLabel("Disconnected. Connect does not wake the server.");
-    private final javax.swing.Timer timer=new javax.swing.Timer(10000,e->{if(isShowing()&&autoPoll.isSelected()&&!busy&&remote!=null&&pending==null)refresh();});
     private AntColonyRemote remote;
     private AntColonyRemote.Command pending;
     private boolean busy;
+    private final javax.swing.Timer timer=new javax.swing.Timer(10000,e->{if(isShowing()&&autoPoll.isSelected()&&!busy&&remote!=null&&pending==null)refresh();});
     AntRemotePanel(Frame owner){
         super(owner,"Remote ant colony",false);
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));
         top.add(row(new JLabel("Endpoint"),address,new JLabel("Control token"),token));
         top.add(row(button("Connect",this::connect),button("Refresh",this::refresh),autoPoll));
@@ -43,7 +43,14 @@ final class AntRemotePanel extends JDialog {
             button("Retry same command",this::retry),button("Abandon uncertain command",this::abandon)));
         status.setEditable(false);status.setLineWrap(true);status.setWrapStyleWord(true);
         add(top,BorderLayout.NORTH);add(new JScrollPane(status),BorderLayout.CENTER);add(notice,BorderLayout.SOUTH);
-        addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){timer.stop();token.setText("");}});
+        addWindowListener(new WindowAdapter(){
+            public void windowClosing(WindowEvent e){
+                if(busy){notice.setText("Request in flight; wait for its outcome before closing.");return;}
+                if(pending!=null){notice.setText("Resolve or explicitly abandon the pending command before closing.");return;}
+                dispose();
+            }
+            public void windowClosed(WindowEvent e){timer.stop();token.setText("");}
+        });
         pack();setLocationRelativeTo(owner);timer.start();
     }
     private static JPanel row(Component... components){JPanel p=new JPanel(new FlowLayout(FlowLayout.LEFT));for(Component c:components)p.add(c);return p;}
