@@ -20,6 +20,16 @@ public final class AntAdmissionTest{
             check(e.getValue().equals(counts.get(e.getKey())),e.getKey());
         check(AntColony.overlaps("java/src","java/src/Board.java"),"directory conflict");
         check(!AntColony.overlaps("java/src/A.java","java/src/AB.java"),"distinct files");
+        var promotedRaw=new LinkedHashMap<String,Object>();
+        promotedRaw.put("write_scope",List.of("java/src/Other.java"));
+        var before=AntColony.instructionKey(promotedRaw,"revision",false);
+        promotedRaw.put("planner_priority",true);
+        var promoted=new AntColony.Job("integration","code","cultivation","integration",List.of("java/src/Other.java"),List.of(),promotedRaw,"integration");
+        check(AntColony.priorityJob(first),"Existing Kanban priority");
+        check(AntColony.priorityJob(promoted),"Planner priority should affect dispatch");
+        check(!AntColony.priorityJob(independent),"Reserve job remains ordinary");
+        check(before.equals(AntColony.instructionKey(promotedRaw,"revision",false)),"Priority must preserve paid receipt identity");
+        check(!AntColony.writeConflict(promoted,board,List.of(first.id())),"Priority must not block disjoint writers");
         System.out.println("AntAdmissionTest passed");
     }
 }
