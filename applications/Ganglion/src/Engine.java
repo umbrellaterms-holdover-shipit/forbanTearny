@@ -1,4 +1,5 @@
 import capabilities.BodyIpc;
+import capabilities.KeflexBits;
 import javax.sound.sampled.*;
 import java.io.*;
 import java.nio.*;
@@ -434,8 +435,8 @@ final class Engine implements AutoCloseable {
         return s!=null&&d!=null&&trainable(d.kind)&&(signalRef(source)||!source.equals(dest)&&providesFunction(s.kind));
     }
     // Ingest allocates a new byte array; a snapshot can retain the old immutable array.
-    record KeflexState(Keflex instance,byte[] genome,int pointer,int bits,long buffer){
-        void restore(){instance.genome=genome;instance.pointer=pointer;instance.bits=bits;instance.buffer=buffer;}
+    record KeflexState(Keflex instance,byte[] genome,KeflexBits.State cursor){
+        void restore(){instance.genome=genome;instance.cursor.restore(cursor);}
     }
     void collectFunction(String id,Map<String,Node> index,Set<String> seen,List<Keflex> result)throws IOException{
         if(id==null||!seen.add(id))return;
@@ -452,7 +453,7 @@ final class Engine implements AutoCloseable {
         collectGraph(n.input,index,seen,result);
     }
     static List<KeflexState> snapshot(List<Keflex> instances){
-        return instances.stream().map(k->new KeflexState(k,k.genome,k.pointer,k.bits,k.buffer)).toList();
+        return instances.stream().map(k->new KeflexState(k,k.genome,k.cursor.state())).toList();
     }
     static void restore(List<KeflexState> states){for(KeflexState state:states)state.restore();}
     static double rms(float[] values){double sum=0;for(float x:values)sum+=(double)x*x;return Math.sqrt(sum/Math.max(1,values.length));}
@@ -665,11 +666,11 @@ final class Engine implements AutoCloseable {
     void pause(){running=false;resetClock++;stopMicrophones();stopCameras();mixerOutputs.close();audio.stopListening();}
     @Override public void close(){closed=true;running=false;stopMicrophones();stopCameras();mixerOutputs.close();audio.close();clock.shutdownNow();for(AudioFile stream:wavs.values())stream.close();wavs.clear();for(RawFile f:rawFiles.values())f.close();rawFiles.clear();Worker w=worker;if(w!=null)w.close();}
     static final class Keflex {
-        byte[] genome;int pointer,bits;long buffer;
+        byte[] genome;final KeflexBits cursor=new KeflexBits(0);
         Keflex(byte[] g){if(g.length==0)throw new IllegalArgumentException("empty genome");genome=g.clone();}
-        long next(int k){if(k<1||k>53)throw new IllegalArgumentException();while(bits<k){buffer|=(long)(genome[pointer]&255)<<bits;bits+=8;if(++pointer==genome.length)pointer=0;}long v=buffer&((1L<<k)-1);buffer>>>=k;bits-=k;return v;}
+        long next(int k){return cursor.next(genome,k);}
         double random(){return next(53)*0x1.0p-53;}
-        void ingest(byte[] other){int n=Math.max(genome.length,other.length);if(n>16*1024*1024)throw new IllegalArgumentException("Genome too large");byte[] a=new byte[n];int first=Math.min(genome.length,n-pointer);System.arraycopy(genome,0,a,pointer,first);if(first<genome.length)System.arraycopy(genome,first,a,0,genome.length-first);for(int i=0;i<other.length;i++)a[i]^=other[i];genome=a;}
+        void ingest(byte[] other){int n=Math.max(genome.length,other.length);if(n>16*1024*1024)throw new IllegalArgumentException("Genome too large");genome=KeflexBits.ingest(genome,other,(int)cursor.pointer());}
     }
     /** Resolve an existing project virtual environment; never install or use PATH Python. */
     static Path detectPython(Path root,String override)throws IOException{

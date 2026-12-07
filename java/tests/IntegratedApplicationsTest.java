@@ -18,6 +18,7 @@ public final class IntegratedApplicationsTest {
             String original="public class Ganglion { public static void main(String[] a) { System.out.println(capabilities.BodyIpc.value()); } }";
             write(root,"java/src/capabilities/NativeFileChannel.java","package capabilities; public class NativeFileChannel { public static String value(){return \"fixture\";} }");
             write(root,"java/src/capabilities/BodyIpc.java","package capabilities; public class BodyIpc { public static String value(){return NativeFileChannel.value();} }");
+            write(root,"java/src/capabilities/KeflexBits.java","package capabilities; public class KeflexBits {}");
             write(root,"applications/Ganglion/src/Ganglion.java",original);
             write(root,"applications/Ganglion/PLAYGROUND-SOURCE.txt","fixture");
             write(ganglion,"src/Ganglion.java",original);
@@ -75,7 +76,7 @@ public final class IntegratedApplicationsTest {
             String cp=argv.get(argv.indexOf("-classpath")+1);
             check(cp.contains("lwjgl.jar")&&!cp.contains("javafx.controls.jar")&&!cp.contains("jolt-jni.jar"),"Chatterbox classpath isolation");
             check(argv.stream().anyMatch(s->s.startsWith("-Djava.library.path=")&&s.contains(root.resolve("lib/javafx/bin").toString())),"merged native library path");
-            check(IntegratedApplications.sources(m).size()==1,"unrelated application does not compile Ganglion IPC");
+            check(IntegratedApplications.sources(m).size()==2&&IntegratedApplications.sources(m).contains(root.resolve("java/src/capabilities/KeflexBits.java")),"Maritime shares Keflex without Ganglion IPC");
             check(m.original().equals(m.sources()),"no sibling checkout required");
             check(c.original().equals(c.sources()),"no Chatterbox sibling checkout required");
             System.out.println("IntegratedApplicationsTest passed");

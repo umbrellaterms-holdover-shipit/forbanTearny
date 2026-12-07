@@ -62,10 +62,7 @@ public final class NativeKeflex {
     }
     private static void little(ByteArrayOutputStream out,long value,int bytes){for(int i=0;i<bytes;i++)out.write((int)(value>>>(8*i))&255);}
     public Map<String,Object> ingest(String text){
-        byte[] other=strand(text);int n=Math.max(data.length,other.length);
-        byte[] next=new byte[n];
-        for(int i=0;i<n;i++)next[i]=(byte)(at(data,Math.floorMod(i-pointer,n))^at(other,i));
-        data=next;ingestions++;material=null;return info();
+        data=KeflexBits.ingest(data,strand(text),pointer);ingestions++;material=null;return info();
     }
     public BigInteger bits(int count){
         if(count<1||count>256)throw new IllegalArgumentException("Bit count must be 1–256");

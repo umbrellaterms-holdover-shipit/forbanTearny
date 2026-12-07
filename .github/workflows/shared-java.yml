@@ -7,6 +7,11 @@ on:
       - 'java/src/shared/IntegratedApplications.java'
       - 'java/src/capabilities/BodyIpc.java'
       - 'java/src/capabilities/NativeFileChannel.java'
+      - 'java/src/capabilities/KeflexBits.java'
+      - 'java/src/capabilities/NativeKeflex.java'
+      - 'java/src/capabilities/FileCreature.java'
+      - 'java/tests/SharedKeflexTest.java'
+      - 'applications/MaritimeAge/src/Genome.java'
       - 'java/tests/IntegratedApplicationsTest.java'
       - 'java/tests/BodyIpcLifecycleTest.java'
       - 'java/tests/capabilities/BodyIpcTest.java'
@@ -29,8 +34,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/playground" "$RUNNER_TEMP/ganglion"
-          shared=(java/src/capabilities/NativeFileChannel.java java/src/capabilities/BodyIpc.java)
-          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/playground" "${shared[@]}" java/src/shared/IntegratedApplications.java java/tests/IntegratedApplicationsTest.java java/tests/capabilities/BodyIpcTest.java java/tests/BodyIpcLifecycleTest.java java/tests/SharedIpcProcessTest.java
+          shared=(java/src/capabilities/NativeFileChannel.java java/src/capabilities/BodyIpc.java java/src/capabilities/KeflexBits.java)
+          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/playground" "${shared[@]}" java/src/shared/IntegratedApplications.java java/tests/IntegratedApplicationsTest.java java/tests/capabilities/BodyIpcTest.java java/tests/BodyIpcLifecycleTest.java java/tests/SharedIpcProcessTest.java java/src/capabilities/NativeKeflex.java java/src/capabilities/FileCreature.java java/tests/SharedKeflexTest.java
           mapfile -t ganglion < <(find applications/Ganglion/src -name '*.java' | sort)
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/ganglion" "${shared[@]}" "${ganglion[@]}" applications/Ganglion/tests/GanglionTest.java java/tests/SharedIpcProcessTest.java
       - name: Shared build and IPC regression
@@ -38,6 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           java -cp "$RUNNER_TEMP/playground" shared.IntegratedApplicationsTest
+          java -cp "$RUNNER_TEMP/playground" capabilities.SharedKeflexTest
           java -cp "$RUNNER_TEMP/playground" capabilities.BodyIpcTest
           java -cp "$RUNNER_TEMP/playground" capabilities.BodyIpcLifecycleTest
           java -cp "$RUNNER_TEMP/playground" capabilities.SharedIpcProcessTest "$RUNNER_TEMP/ganglion"

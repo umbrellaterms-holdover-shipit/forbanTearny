@@ -11,18 +11,13 @@ public final class FileCreature {
     private FileCreature(){}
     public static final class Bits {
         private final byte[] genome;
-        private int pointer,bits;
-        private long buffer;
+        private final KeflexBits cursor;
         public Bits(byte[] genome,int offset){
             if(genome.length==0||offset<0||offset>=genome.length)throw new IllegalArgumentException("Invalid genome or offset");
-            this.genome=genome;pointer=offset;
+            this.genome=genome;cursor=new KeflexBits(offset);
         }
-        public int pointer(){return pointer;}
-        public long next(int k){
-            if(k<1||k>53)throw new IllegalArgumentException("Bit width must be 1–53");
-            while(bits<k){buffer|=(long)(genome[pointer]&255)<<bits;bits+=8;if(++pointer==genome.length)pointer=0;}
-            long v=buffer&((1L<<k)-1);buffer>>>=k;bits-=k;return v;
-        }
+        public int pointer(){return (int)cursor.pointer();}
+        public long next(int k){return cursor.next(genome,k);}
     }
     public record Organ(int parent,int depth,int slot,int siblings,int address,int children,int angle,
                         int length,int thickness,int contraction,int frequency,int conductivity,int decay){}

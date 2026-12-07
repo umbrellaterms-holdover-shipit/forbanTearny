@@ -1,3 +1,4 @@
+import capabilities.KeflexBits;
 import java.io.*;
 import java.nio.file.*;
 import java.security.*;
@@ -76,11 +77,11 @@ final class Genome {
         return new Genome(path,size,hash);
     }
     /** Buffered random byte access; bounded memory, including multi-GB genomes. */
-    static final class Reader implements AutoCloseable {
+    static final class Reader implements AutoCloseable,KeflexBits.ByteReader<IOException> {
         final RandomAccessFile file;final long size;
         final byte[] block=new byte[65536];long base=-1;int count;
         Reader(Genome g)throws IOException{g.requireReadable();file=new RandomAccessFile(g.path.toFile(),"r");size=g.size;}
-        int at(long p)throws IOException{
+        public int at(long p)throws IOException{
             if(p<0||p>=size)return 0;
             if(base<0||p<base||p-base>=count){
                 base=p/block.length*block.length;file.seek(base);
@@ -163,19 +164,15 @@ final class Genome {
     }
     /** Port of Keflex's circular, low-endian bit consumption. No rejection loops. */
     static final class Keflex implements AutoCloseable {
-        Genome genome;Reader reader;long ptr,buffer;int bits;
+        Genome genome;Reader reader;final KeflexBits cursor;
         record State(long ptr,long buffer,int bits){}
-        Keflex(Genome g,long offset)throws IOException{genome=g;reader=new Reader(g);ptr=g.size==0?0:Math.floorMod(offset,g.size);}
-        long bits(int k)throws IOException{
-            if(k<1||k>53)throw new IllegalArgumentException("Keflex bits 1..53");
-            while(bits<k){buffer|=(long)reader.at(ptr)<<bits;bits+=8;if(genome.size>0&&++ptr==genome.size)ptr=0;}
-            long result=buffer&((1L<<k)-1);buffer>>>=k;bits-=k;return result;
-        }
+        Keflex(Genome g,long offset)throws IOException{genome=g;reader=new Reader(g);cursor=new KeflexBits(g.size==0?0:Math.floorMod(offset,g.size));}
+        long bits(int k)throws IOException{return cursor.next(genome.size,reader,k);}
         double random()throws IOException{return bits(53)*0x1.0p-53;}
         int choose(int n)throws IOException{if(n<=0)throw new IllegalArgumentException("empty choices");return (int)(bits(53)%n);}
-        State state(){return new State(ptr,buffer,bits);}
-        void restore(State s){if(s.ptr<0||s.ptr>=Math.max(1,genome.size)||s.bits<0||s.bits>7)throw new IllegalArgumentException("state");ptr=s.ptr;buffer=s.buffer;bits=s.bits;}
-        void ingest(Genome other)throws IOException{Genome next=Genome.ingest(genome,other,ptr);reader.close();genome=next;reader=new Reader(next);}
+        State state(){var s=cursor.state();return new State(s.pointer(),s.buffer(),s.bits());}
+        void restore(State s){if(s.ptr<0||s.ptr>=Math.max(1,genome.size)||s.bits<0||s.bits>7)throw new IllegalArgumentException("state");cursor.restore(new KeflexBits.State(s.ptr,s.buffer,s.bits));}
+        void ingest(Genome other)throws IOException{Genome next=Genome.ingest(genome,other,cursor.pointer());reader.close();genome=next;reader=new Reader(next);}
         public void close()throws IOException{reader.close();}
     }
 }
