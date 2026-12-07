@@ -21,7 +21,7 @@ final class AntManagementReport {
     static final long SCAN_BYTES=16L*1024*1024,SCAN_NANOS=java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
     static final Set<String> STATES=Set.of("queued","running","passed","failed","blocked","applied","reported","already-present","candidate","sleeping","yielded","interrupted");
     static final Set<String> PHASES=Set.of("starting","thinking","waiting-slot","waiting-compiler","mechanical","tool","verify","integrate","queued","passed","failed","blocked","applied","reported","already-present","candidate","sleeping","yielded","interrupted","error","ready","retry","billing");
-    static final Set<String> KINDS=Set.of("code","remodel","research","idea-audit","telemetry-audit","java-compile","reviewed-test");
+    static final Set<String> KINDS=Set.of("code","remodel","research","idea-audit","telemetry-audit","java-compile","reviewed-test","sibling-inventory");
     static final Set<String> ERROR_TYPES=Set.of("IOException","IllegalArgumentException","IllegalStateException","SecurityException","AssertionError","NoSuchFileException","FileSystemException","AccessDeniedException","AtomicMoveNotSupportedException","InterruptedException","TimeoutException","HttpTimeoutException","HttpConnectTimeoutException","ConnectException","UnknownHostException","SocketException","ExecutionException","NullPointerException","NumberFormatException","UnsupportedOperationException");
     static final List<String> COUNTERS=List.of("tool_list","tool_read","tool_search","tool_actions","tool_verify","tool_rejected","repeat_observation","mutation_batches","new_observations","verify_passed","verify_failed","exceptions","calls");
     static final Set<String> BENCH_KEYS=Set.of("files","input_paragraphs","index_ms","files_per_second","first_query_p50_ms","first_query_p95_ms","warm_p95_ms","concurrent_queries","concurrent_p95_ns","edt_samples","edt_p95_ns","heap_delta_bytes","writer_completion_ms","uncontended_ms","first_query_p50_us","first_query_p95_us","warm_p50_us","warm_p95_us","heap_peak_delta_bytes","cancel_latency_ns");
@@ -156,6 +156,13 @@ final class AntManagementReport {
             out.put("integration",integration);
         }
         if(job.kind().equals("java-compile"))out.put("verification",check(raw,allowed,false));
+        if(job.kind().equals("sibling-inventory")&&"passed".equals(raw.get("status"))){
+            Map<String,Object> inventory=new LinkedHashMap<>();
+            inventory.put("repository",pick(job.raw().get("sibling"),Set.of("Ganglion","MaritimeAge","Chatterbox")));
+            inventory.put("revision",revisionId(raw.get("revision")));
+            inventory.putAll(nums(raw,List.of("source_count","exact_duplicate_count")));
+            out.put("sibling_inventory",inventory);
+        }
         if(job.kind().equals("reviewed-test")){
             out.put("reviewed_test",check(raw,allowed,true));
             out.put("test_revision",revisionId(job.raw().get("test_revision")));
