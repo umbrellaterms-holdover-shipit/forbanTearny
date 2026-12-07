@@ -228,13 +228,14 @@ final class GenefallHud implements AutoCloseable {
             text(g,state+" · "+String.format(Locale.ROOT,"%+.2f m toward goal",t.progress),615,330,18,MUTED);
             if(training)text(g,"Trials "+game.trial.search.trials+"   Improvements "+game.trial.search.accepted,615,368,18,MUTED);
         }else text(g,"Grow a creature to develop its brain.",615,246,18,MUTED);
-        button(g,"Brain Management",615,420,265,65,training);button(g,"Evolution history",890,420,275,65,training);
-        text(g,"Open the neural graph, inspect signals, and edit the brain.",615,510,16,MUTED);
-        if(training){button(g,game.trial.evolveBody?"Body evolution: ON":"Body evolution: OFF",615,528,260,45,true);
+        button(g,game.ganglionConnected()?"Disconnect Ganglion":"Connect Ganglion",615,420,265,65,exists);button(g,"Evolution history",890,420,275,65,training&&!game.ganglionConnected());
+        text(g,game.ganglionConnected()?game.ganglionStatus():"Run Ganglion separately · use its Body graph preset.",615,510,16,MUTED);
+        if(training&&!game.ganglionConnected()){button(g,game.trial.evolveBody?"Body evolution: ON":"Body evolution: OFF",615,528,260,45,true);
             text(g,"Accepted bodies: "+game.trial.morphAccepted+" / "+game.trial.morphAttempts,890,546,15,MINT);
             text(g,game.trial.parent==null?"Brain training phase":"Testing mutated anatomy "+game.trial.morphEpisodes+" / 4",890,570,13,MUTED);}
+        if(training&&!game.ganglionConnected())button(g,"Local brain (legacy)",615,577,260,32,true);
         button(g,"Back to inventory",95,620,200,42,true);button(g,"Watch in world",310,620,220,42,exists);
-        button(g,training&&game.trial.training&&!game.trial.paused?"Pause learning":"Train creature",545,620,200,42,training);
+        button(g,game.ganglionConnected()?(game.ganglionTarget().paused?"Resume body":"Pause body"):training&&game.trial.training&&!game.trial.paused?"Pause learning":"Train creature",545,620,200,42,training);
         button(g,game.inhabitant==null?"Release into world":"Recall inhabitant",760,620,205,42,training);
         button(g,"Replay best",980,620,205,42,training);
         text(g,game.inhabitant==null?"Release places the best brain in your world.":"A released creature is living in your world.",95,698,14,MUTED);
@@ -393,12 +394,13 @@ final class GenefallHud implements AutoCloseable {
             else if(in(365,162,46,44)){game.world.selected++;game.report("select",false,true,0);}
             else if(in(95,215,220,44)){game.grow(game.world.selected().bytes(),null,false);}
             else if(in(325,215,250,44)){game.randomCreature();}
-            else if(in(615,420,265,65)&&game.trial!=null)game.openScreen(7);
-            else if(in(890,420,275,65)&&game.trial!=null)game.openScreen(8);
-            else if(in(615,528,260,45)&&game.trial!=null){game.trial.setEvolveBody(!game.trial.evolveBody);game.report("body-evolution",false,true,0);}
+            else if(in(615,420,265,65))game.toggleGanglion();
+            else if(in(615,577,260,32)&&game.trial!=null&&!game.ganglionConnected())game.openScreen(7);
+            else if(in(890,420,275,65)&&game.trial!=null&&!game.ganglionConnected())game.openScreen(8);
+            else if(in(615,528,260,45)&&game.trial!=null&&!game.ganglionConnected()){game.trial.setEvolveBody(!game.trial.evolveBody);game.report("body-evolution",false,true,0);}
             else if(in(95,620,200,42)){game.report("inventory-back",false,true,0);game.openScreen(2);}
             else if(in(310,620,220,42)&&game.displayCreature()!=null){game.follow=true;game.report("follow",false,true,0);game.openScreen(0);}
-            else if(in(545,620,200,42)&&game.trial!=null){if(game.trial.training&&!game.trial.paused){game.trial.paused=true;game.report("trial-pause",false,true,0);}else{game.trial.train();game.trialClock=0;game.report("train",false,true,0);}}
+            else if(in(545,620,200,42)&&game.trial!=null){if(game.ganglionConnected()){var target=game.ganglionTarget();target.paused=!target.paused;game.report("trial-pause",false,true,0);}else if(game.trial.training&&!game.trial.paused){game.trial.paused=true;game.report("trial-pause",false,true,0);}else{game.trial.train();game.trialClock=0;game.report("train",false,true,0);}}
             else if(in(760,620,205,42)&&game.trial!=null){if(game.inhabitant==null)game.releaseCreature();else game.recallCreature();}
             else if(in(980,620,205,42)&&game.trial!=null){game.trial.replay();game.trialClock=0;game.report("replay",false,true,0);}
             else if(in(545,674,150,36)&&game.trial!=null)game.trainHere();

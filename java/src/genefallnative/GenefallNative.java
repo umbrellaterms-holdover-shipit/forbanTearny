@@ -361,7 +361,11 @@ public final class GenefallNative {
         }catch(RuntimeException ex){report(request.action,request.automatic,false,0);say("Cannot grow creature: "+ex.getMessage());}
     }
     GenefallTrial displayCreature(){return inhabitant!=null?inhabitant:trial;}
-    void inhabitantBefore(){if(inhabitant!=null)inhabitant.actuate();}
+    GenefallTrial ganglionTarget(){return inhabitant!=null?inhabitant:trial;}
+    boolean ganglionConnected(){var t=ganglionTarget();return t!=null&&t.external!=null;}
+    String ganglionStatus(){var t=ganglionTarget();return t==null||t.external==null?"Disconnected":t.external.status();}
+    void toggleGanglion(){var t=ganglionTarget();if(t==null)return;if(t.external!=null){t.disconnectGanglion();report("ganglion-disconnect",false,true,0);say("Ganglion disconnected. Muscles relaxed.");}else{if(trial!=null&&trial!=t)trial.disconnectGanglion();t.connectGanglion();trialClock=0;report("ganglion-connect",false,true,0);say("Run Ganglion with Body Sensors and Muscle Output blocks.");}}
+    void inhabitantBefore(){if(inhabitant!=null){if(!inhabitant.paused)inhabitant.actuate();else Arrays.fill(inhabitant.outputs,0);}}
     void inhabitantAfter(){
         if(inhabitant==null)return;
         inhabitant.liveTick();V pos=inhabitant.center();
@@ -387,6 +391,7 @@ public final class GenefallNative {
             var champion=trial.champion();inhabitant=new GenefallTrial(world,champion.genome(),px,pz,List.of(),physics,champion.policy().specs());
             System.arraycopy(champion.search().champion,0,inhabitant.policy.weights,0,inhabitant.policy.weights.length);
             inhabitant.training=false;inhabitant.goal=inhabitant.spawn.add(flat.mul(20));
+            if(trial.external!=null){trial.disconnectGanglion();inhabitant.connectGanglion();}
             trial.paused=true;headless=false;follow=false;nextCreature=0;
             report("release-creature",false,true,0);openInventory(false);
             say("Creature released into your world. J points it toward a new destination.");
@@ -394,7 +399,7 @@ public final class GenefallNative {
     }
     void recallCreature(){
         if(inhabitant==null){report("recall-creature",false,false,0);return;}
-        inhabitant.close();inhabitant=null;nextCreature=0;report("recall-creature",false,true,0);say("Creature recalled; training specimen retained.");
+        boolean reconnect=inhabitant.external!=null;inhabitant.close();inhabitant=null;if(reconnect&&trial!=null)trial.connectGanglion();nextCreature=0;report("recall-creature",false,true,0);say("Creature recalled; training specimen retained.");
     }
     void goal(){
         GenefallTrial c=displayCreature();if(c==null)return;V d=aim(),flat=new V(d.x(),0,d.z()).unit();
@@ -410,6 +415,7 @@ public final class GenefallNative {
     }
     void train(double dt){
         if(trial==null){singleStep=false;return;}if(trial.paused&&!singleStep){trialClock=0;return;}
+        if(trial.external!=null){trialClock=Math.min(.1,trialClock+dt);int steps=singleStep?1:Math.min(6,(int)(trialClock/GenefallPhysics.DT));for(int i=0;i<steps;i++){trial.externalStep();trialClock=Math.max(0,trialClock-GenefallPhysics.DT);}singleStep=false;return;}
         trialClock=Math.min(.25,trialClock+dt*speed);
         int steps=singleStep?1:Math.min(headless?16:8,(int)(trialClock/GenefallPhysics.DT));
         long start=System.nanoTime();
@@ -446,6 +452,7 @@ public final class GenefallNative {
     }
     Path championPath(){return Path.of(System.getProperty("user.home"),".genefall","champion.gfl");}
     void saveChampion(){
+        if(ganglionConnected()){say("Save the external brain in Ganglion itself.");return;}
         if(trial==null)return;
         try{var champion=trial.champion();GenefallBrain.save(championPath(),champion.genome(),champion.search().champion,champion.policy().specs());report("save",false,true,0);say("Champion saved locally.");}
         catch(java.io.IOException ex){report("save",false,false,0);say("Champion save failed: "+ex.getMessage());}

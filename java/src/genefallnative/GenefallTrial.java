@@ -23,6 +23,10 @@ final class GenefallTrial implements AutoCloseable {
     final ArrayDeque<Double> returns=new ArrayDeque<>();
     record Morph(byte[] genome,Body body,Policy policy,Search search){}
     Morph parent;
+    capabilities.BodyIpc.Client external;
+    void connectGanglion(){cancelMorph();evolveBody=false;training=false;paused=false;Arrays.fill(outputs,0);if(external==null)external=new capabilities.BodyIpc.Client(capabilities.BodyIpc.root());}
+    void disconnectGanglion(){if(external!=null){external.close();external=null;Arrays.fill(outputs,0);paused=true;}}
+    void externalStep(){actuate();physics.tick();liveTick();}
     float[] outputs,sensors;int ticks;double effort,progress,score;boolean training=true,paused;
     GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain){this(world,bytes,x,z,terrain,null);}
     GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain,GenefallPhysics shared){this(world,bytes,x,z,terrain,shared,null);}
@@ -86,7 +90,7 @@ final class GenefallTrial implements AutoCloseable {
         for(Muscle m:body.muscles())a[i++]=norm(physics.anchor(ids[m.a()],m.anchorA()).sub(physics.anchor(ids[m.b()],m.anchorB())).length()/m.rest()-1);
     }
     void actuate(){
-        if(ticks%3==0){read();policy.actInto(sensors,outputs);}
+        if(ticks%3==0){read();if(external!=null)external.exchange(sensors,outputs);else policy.actInto(sensors,outputs);}
         for(int i=0;i<outputs.length;i++){
             Muscle m=body.muscles().get(i);int a=ids[m.a()],b=ids[m.b()];
             V aa=physics.anchor(a,m.anchorA()),bb=physics.anchor(b,m.anchorB()),delta=bb.sub(aa);double len=delta.length();
@@ -123,8 +127,8 @@ final class GenefallTrial implements AutoCloseable {
         }
         search.next();reset();
     }
-    void replay(){cancelMorph();training=false;paused=false;search.replay();reset();}
-    void train(){if(training&&paused){paused=false;return;}cancelMorph();training=true;paused=false;search.replay();reset();}
+    void replay(){if(external!=null){reset();paused=false;return;}cancelMorph();training=false;paused=false;search.replay();reset();}
+    void train(){if(external!=null){paused=false;return;}if(training&&paused){paused=false;return;}cancelMorph();training=true;paused=false;search.replay();reset();}
     void faces(List<Face> out){bodyFaces(out);V g=goal;GenefallNative.gem(out,new V(g.x(),spawn.y()+.5,g.z()),.4,0xeccf69);}
     void bodyFaces(List<Face> out){
         for(int i=0;i<ids.length;i++){Bone b=body.bones().get(i);V p=physics.pos(ids[i]),axis=b.half().x()>=b.half().y()&&b.half().x()>=b.half().z()?new V(1,0,0):b.half().y()>=b.half().z()?new V(0,1,0):new V(0,0,1);
@@ -136,5 +140,5 @@ final class GenefallTrial implements AutoCloseable {
             GenefallNative.prism(out,physics.anchor(ids[m.a()],m.anchorA()),physics.anchor(ids[m.b()],m.anchorB()),.035+v*.045,color);}
     }
     void liveTick(){ticks++;V c=center();progress=Math.hypot(c.x()-spawn.x(),c.z()-spawn.z());}
-    public void close(){if(ownsPhysics)physics.close();else physics.clearBones();}
+    public void close(){disconnectGanglion();if(ownsPhysics)physics.close();else physics.clearBones();}
 }
