@@ -100,6 +100,70 @@ public final class ThoughtCollisionsTest {
         assertTrue(result.hasCollision(), "A novel response should yield collision");
         assertEquals("a new emergent property", result.result(), "result must be the novel response");
 
+        // 15. Reject multi-line responses (explanations or lists)
+        result = ThoughtCollisions.parseCollisionResponse("line1\nline2", assocA, assocB);
+        assertFalse(result.hasCollision(), "Multi-line response should yield no collision");
+
+        result = ThoughtCollisions.parseCollisionResponse("first line\nsecond line\nthird", assocA, assocB);
+        assertFalse(result.hasCollision(), "Multi-line response with three lines should yield no collision");
+
+        // 16. Reject list-like responses (bulleted or numbered)
+        result = ThoughtCollisions.parseCollisionResponse("- bullet item", assocA, assocB);
+        assertFalse(result.hasCollision(), "Bulleted response should yield no collision");
+
+        result = ThoughtCollisions.parseCollisionResponse("* asterisk item", assocA, assocB);
+        assertFalse(result.hasCollision(), "Asterisk list response should yield no collision");
+
+        result = ThoughtCollisions.parseCollisionResponse("1. numbered item", assocA, assocB);
+        assertFalse(result.hasCollision(), "Numbered list response should yield no collision");
+
+        result = ThoughtCollisions.parseCollisionResponse("2) parenthetical number", assocA, assocB);
+        assertFalse(result.hasCollision(), "Parenthetical number response should yield no collision");
+
+        // 17. Reject over-limit responses (length > 1024)
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 200; i++) {
+            sb.append("overlimit");
+        }
+        String overLimit = sb.toString();
+        assertTrue(overLimit.length() > 1024, "Test string must exceed 1024 characters");
+        result = ThoughtCollisions.parseCollisionResponse(overLimit, assocA, assocB);
+        assertFalse(result.hasCollision(), "Over-limit response should yield no collision");
+
+        // 18. Provenance: valid collision yields SYNTHESIZED
+        result = ThoughtCollisions.parseCollisionResponse("a new emergent property", assocA, assocB);
+        assertTrue(result.hasCollision(), "A novel response should yield collision");
+        assertEquals(ThoughtCollisions.Provenance.SYNTHESIZED, result.provenance(), "Valid collision provenance must be SYNTHESIZED");
+
+        // 19. Provenance: no collision yields SOURCE
+        result = ThoughtCollisions.parseCollisionResponse(null, assocA, assocB);
+        assertFalse(result.hasCollision(), "Null response should yield no collision");
+        assertEquals(ThoughtCollisions.Provenance.SOURCE, result.provenance(), "No collision provenance must be SOURCE");
+
+        result = ThoughtCollisions.parseCollisionResponse("NO ASSOCIATION", assocA, assocB);
+        assertFalse(result.hasCollision(), "NO ASSOCIATION should yield no collision");
+        assertEquals(ThoughtCollisions.Provenance.SOURCE, result.provenance(), "No collision provenance must be SOURCE");
+
+        result = ThoughtCollisions.parseCollisionResponse("", assocA, assocB);
+        assertFalse(result.hasCollision(), "Empty response should yield no collision");
+        assertEquals(ThoughtCollisions.Provenance.SOURCE, result.provenance(), "No collision provenance must be SOURCE");
+
+        result = ThoughtCollisions.parseCollisionResponse("   \n\t  ", assocA, assocB);
+        assertFalse(result.hasCollision(), "Whitespace-only response should yield no collision");
+        assertEquals(ThoughtCollisions.Provenance.SOURCE, result.provenance(), "No collision provenance must be SOURCE");
+
+        result = ThoughtCollisions.parseCollisionResponse(assocA, assocA, assocB);
+        assertFalse(result.hasCollision(), "Response identical to association A should yield no collision");
+        assertEquals(ThoughtCollisions.Provenance.SOURCE, result.provenance(), "No collision provenance must be SOURCE");
+
+        result = ThoughtCollisions.parseCollisionResponse("line1\nline2", assocA, assocB);
+        assertFalse(result.hasCollision(), "Multi-line response should yield no collision");
+        assertEquals(ThoughtCollisions.Provenance.SOURCE, result.provenance(), "No collision provenance must be SOURCE");
+
+        result = ThoughtCollisions.parseCollisionResponse("- bullet", assocA, assocB);
+        assertFalse(result.hasCollision(), "Bulleted response should yield no collision");
+        assertEquals(ThoughtCollisions.Provenance.SOURCE, result.provenance(), "No collision provenance must be SOURCE");
+
         System.out.println("All ThoughtCollisionsTest checks passed.");
     }
 

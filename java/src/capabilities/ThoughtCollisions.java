@@ -217,39 +217,68 @@ WHY BAD:
 It explains instead of colliding.
 """;
 
+    public enum Provenance {
+        SOURCE,
+        SYNTHESIZED
+    }
+
     public static final class CollisionResult {
         private final String sourceA;
         private final String sourceB;
         private final String result; // null if NO ASSOCIATION
+        private final Provenance provenance;
 
-        public CollisionResult(String sourceA, String sourceB, String result) {
+        public CollisionResult(String sourceA, String sourceB, String result, Provenance provenance) {
             this.sourceA = sourceA;
             this.sourceB = sourceB;
             this.result = result;
+            this.provenance = provenance;
+        }
+
+        public CollisionResult(String sourceA, String sourceB, String result) {
+            this(sourceA, sourceB, result, result != null ? Provenance.SYNTHESIZED : Provenance.SOURCE);
         }
 
         public String sourceA() { return sourceA; }
         public String sourceB() { return sourceB; }
         public String result() { return result; }
         public boolean hasCollision() { return result != null; }
+        public Provenance provenance() { return provenance; }
     }
+
+    private static final int MAX_RESPONSE_LENGTH = 1024;
 
     public static String buildCollisionPrompt(String associationA, String associationB) {
         return "ASSOCIATION A:\n" + associationA + "\n\nASSOCIATION B:\n" + associationB;
     }
 
     public static CollisionResult parseCollisionResponse(String response, String associationA, String associationB) {
+        if (response == null) {
+            return new CollisionResult(associationA, associationB, null, Provenance.SOURCE);
+        }
         String trimmed = response.trim();
         if (trimmed.isEmpty()) {
-            return new CollisionResult(associationA, associationB, null);
+            return new CollisionResult(associationA, associationB, null, Provenance.SOURCE);
+        }
+        // Reject multi-line responses (explanations or lists) as invalid
+        if (trimmed.contains("\n")) {
+            return new CollisionResult(associationA, associationB, null, Provenance.SOURCE);
+        }
+        // Reject list-like responses (numbered or bulleted)
+        if (trimmed.matches("^\\s*[-*]\\s.*") || trimmed.matches("^\\s*\\d+[\\.)]\\s.*")) {
+            return new CollisionResult(associationA, associationB, null, Provenance.SOURCE);
+        }
+        // Reject over-limit responses
+        if (trimmed.length() > MAX_RESPONSE_LENGTH) {
+            return new CollisionResult(associationA, associationB, null, Provenance.SOURCE);
         }
         if (trimmed.toUpperCase(Locale.ROOT).startsWith("NO ASSOCIATION")) {
-            return new CollisionResult(associationA, associationB, null);
+            return new CollisionResult(associationA, associationB, null, Provenance.SOURCE);
         }
         if (trimmed.equalsIgnoreCase(associationA.trim()) || trimmed.equalsIgnoreCase(associationB.trim())) {
-            return new CollisionResult(associationA, associationB, null);
+            return new CollisionResult(associationA, associationB, null, Provenance.SOURCE);
         }
-        return new CollisionResult(associationA, associationB, trimmed);
+        return new CollisionResult(associationA, associationB, trimmed, Provenance.SYNTHESIZED);
     }
 
     private ThoughtCollisions() {}
