@@ -47,8 +47,8 @@ public final class KeflexAtlas extends JPanel {
     private final Timer clock=new Timer(250,e->tickFeedback());
     private final Timer sweep=new Timer(200,e->moveOffset(1));
     private enum Side { TAB, LEFT, RIGHT, ABOVE, BELOW }
-    public static void main(String[] args){SwingUtilities.invokeLater(KeflexAtlas::show);}
-    public static void show(){
+    public static void main(String[] args){SwingUtilities.invokeLater(KeflexAtlas::openWindow);}
+    public static void openWindow(){
         Theme.install();JFrame f=new JFrame("Keflex Atlas");f.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         KeflexAtlas atlas=new KeflexAtlas(f);f.setContentPane(atlas);
         Theme.frame(f,"Keflex Atlas","One specimen. Many interpretations. Drag tabs to dock; pin a lens to compare.");

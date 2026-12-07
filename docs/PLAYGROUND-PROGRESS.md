@@ -367,3 +367,8 @@ User requested continued development. Added three banks with explicit B/C file l
 ## Keflex Atlas — editable outputs and feedback verification
 
 Draw mode clones the current line or scalar grid as an editable specimen output; left paint/high, right erase/low for grids; interpolate line strokes and rasterize grid paths. Release updates connected lenses; edit remains fixed until Draw off or source/parameter changes. No edited material persisted automatically. Factored simultaneous delay snapshot capture into AtlasFeedback; retained failed targets and copied snapshot arrays. AtlasDrawing/AtlasFeedback and AtlasInteractionTest compiled with local JDK 21 `javac --release 17` and test passed (two-way delay swap, failed target retention, reversed line stroke, diagonal grid stroke, extreme midpoint). Full repository/UI compilation, visual interaction and telemetry session unverified. No new dependencies or paid calls.
+
+
+## Keflex Atlas — launch compilation fix
+
+User reported show-method bug. JPanel inherits instance Component.show(), so static KeflexAtlas.show() is illegal. Renamed static entry point to openWindow and updated standalone main and Playground method reference together. Reproduced original diagnostic with javac --release 17 on a minimal JPanel subclass; renamed entry point and Runnable/SwingUtilities method references compiled successfully. Full repository build and Windows launch not executed. No telemetry behavior changes.
