@@ -331,6 +331,30 @@ The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable 
 | `instrument-experiment-prior` | Experiment Garden simple belief display | InstrumentEvidencePosterior: double mean(long success,long failure,double alpha,double beta): beta posterior mean (success+alpha)/(success+failure+alpha+beta), nonnegative counts, finite positive priors, overflow safe. |
 | `instrument-thought-distance` | Thought exploration novelty display | InstrumentThoughtNovelty: double[] distances(double[][] candidates,double[][] archive): nearest Euclidean distance per candidate, empty archive return zero, finite equal-dimensional rows, no mutation. |
 | `instrument-thought-trails` | Thought exploration revisit avoidance | InstrumentThoughtTrail: int[] unseen(List<String> trail,List<String> candidates,int limit): indices of first occurrence of each candidate not previously in trail, stable order, limit nonnegative, exact strings. |
+| `discovery-ripple-pond` | New playable toy | Ripple Pond: Clickable water canvas with a central initial disturbance, damping control, step wave simulation and reset. |
+| `discovery-rule-tapestry` | New playable toy | Rule Tapestry: Elementary cellular automaton tapestry, editable seed, rule slider 0–255; Step appends a row and Reset restores starter. |
+| `discovery-magnetic-ink` | New playable toy | Magnetic Ink: Drag signed poles, adjust strength and Step moves a bounded set of ink particles along the field; starter has two poles. |
+| `discovery-gravity-orchard` | New playable toy | Gravity Orchard: Drag attractors, scatter particles, Step advances their velocities and positions; show their trails, start with moving particles. |
+| `discovery-sand-table` | New playable toy | Sand Table: Editable sand/wall/empty canvas, brush selector, initial falling grain, Step moves sand visibly. |
+| `discovery-moss-window` | New playable toy | Moss Window: Life-like colored terrarium, click planting, adjustable birth/survival masks, starter blinker, Step evolves. |
+| `discovery-path-loom` | New playable toy | Path Loom: Paint walls, move endpoints; Step searches or reveals next part of a real route, start with a reachable goal. |
+| `discovery-paper-river` | New playable toy | Paper River: Editable colored height map, raise/lower brush, pick a source, Step traces a droplet downhill; starter slopes. |
+| `discovery-crystal-table` | New playable toy | Crystal Table: Click to plant different colors, Step grows one layer, start with two separated species. |
+| `discovery-ink-diffusion` | New playable toy | Ink Diffusion: Pigment canvas, click brush, adjustable diffusion rate, starter ink blot, Step diffuses. |
+| `discovery-orbit-clock` | New playable toy | Orbit Clock: Three adjustable epicycles with visible pen trace; Step advances phase and adds a point, starter has nontrivial orbit. |
+| `discovery-folded-light` | New playable toy | Folded Light: Kaleidoscope canvas with direct drag drawing, selectable mirror count, Step rotates the actual drawing, starter has visible mark. |
+| `discovery-bead-abacus` | New playable toy | Bead Abacus: Clickable base-N abacus, base selector, Step increments with visible carry; initial least-significant digit 3 in base 4. |
+| `discovery-strange-atlas` | New playable toy | Strange Atlas: Logistic trajectory canvas, sliders for r and seed, show two nearby trajectories; Step extends both. |
+| `discovery-little-language` | New playable toy | Little Language: Editable axiom and rules, colorful string or turtle display, Step rewrites simultaneously. Start with A→AB,B→A. |
+| `discovery-word-constellations` | New playable toy | Word Constellations: Editable word list, click focus word; radial positions by distinct-letter similarity, Step changes focus, starter five words. |
+| `discovery-phrase-press` | New playable toy | Phrase Press: Two editable phrases, output colored by provenance, Step rotates second phrase before weaving, starter nonempty distinct phrases. |
+| `discovery-string-orchard` | New playable toy | String Orchard: Editable parents, split control, Step breeds and adds actual child lineage; colorful ancestry cards, starter distinct strings. |
+| `discovery-color-mill` | New playable toy | Color Mill: Two color controls, blend slider and large painted swatch strip. Step moves interpolation along palette; starter distinct colors. |
+| `discovery-tile-weaver` | New playable toy | Tile Weaver: Editable tile grid with palette; Step rotates rows alternately left and right, show evolving mosaic. Starter nonuniform. |
+| `discovery-signal-garden` | New playable toy | Signal Garden: Mouse-editable sample canvas, adjustable smoothing window, show original and filtered curves, Step replaces current signal with smoothed one; initial spike. |
+| `discovery-echo-mirror` | New playable toy | Echo Mirror: Draw pulse samples, adjust delay and decay, Step mixes one delayed copy into a fixed display buffer, initial pulse. Visual only; no device dependency. |
+| `discovery-tiny-compass` | New playable toy | Tiny Compass: A turtle canvas with step length and turn controls, Step advances and leaves a trail, starter path and heading. |
+| `discovery-domino-garden` | New playable toy | Domino Garden: Editable grid of upright and fallen dominoes, click to topple, Step propagates adjacent topples synchronously; starter chain. |
 | `c02-latest-work-queue` | C02 | Implement a reusable cancellable latest-request-wins background queue for text UI consumers. |
 | `c02-index-session-lifecycle` | C02 | Give NativeCorpusSession precise progress, cancellation and lifetime behavior. |
 | `c04-body-protocol-v2` | C04 | Implement a versioned body-control wire codec independent of the running v1 BodyIpc. |
@@ -570,3 +594,8 @@ The planner remains responsible for inspecting actual code, composing coherent e
 ### Instrument-facing independent reserve
 
 At 09:19:40 UTC the management report showed 112 applied, seven running, nine dependency-blocked, zero ready; six of sixteen inference slots occupied. Add 48 independently writable, narrow native contracts oriented toward specific existing instrument interactions (waveform manipulation and displays, genome editing and inspection, passage/evidence presentation, graph navigation, bodily controls, experiment and thought feedback). Keep the promoted integration work ahead of the reserve and all existing paid checkpoints untouched. No change to budget controls, inference settings, concurrency, dependencies or spending authorization. These are concrete interaction primitives, not claims that UI controls have been wired. Supervisor fixtures are pinned, reflection-based and isolated per profile; local compile and behavioral execution remain unverified. Reuse the implementations in the named instruments rather than creating redundant standalone toys.
+
+
+### Discovery wave: new experiences before unrequested polish
+
+User explicitly asks for new toys, not repeated polish of instruments with no feedback. Give ants 24 independent whole-toy assignments with supervisor-owned behavioral and actual headless Step/Reset interaction fixtures. Each toy owns one source file and no shared files; new discovery jobs have planner priority. The existing Playground launcher remains the only launcher; register each toy in its main grid as soon as its class is present, using an explicit fixed class-name list so pending implementations never prevent the project compiling. Standalone IDEA run configurations may use each toy's main. Supervisor owns shared registrations and catalogue. No automatic new model calls, downloads, new dependencies or changes to spending controls. Do not interpret missing usage as approval or rejection; further polish needs user feedback, measured defect or explicit request. A toy counts as delivered only after real interaction tests and compilation; graphical appearance still needs local review.
