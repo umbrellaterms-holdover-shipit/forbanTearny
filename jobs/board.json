@@ -5169,6 +5169,1350 @@
         "profile": "neighborhood-links",
         "fixture_blob": "4a0b8449e3a548fb6cff47b45465c943ce149cc0"
       }
+    },
+    {
+      "id": "backlog-sound-envelope",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance: create public final class capabilities.SoundEnvelope with public static double[] apply(double[] x,int attack,int release): inclusive linear attack and release fades, multiply if overlapping; zero length disables fade; one sample fade is zero. Validate lengths, preserve x. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SoundEnvelope.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundEnvelope.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/SoundEnvelope.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundEnvelope.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 14,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-sound-envelope",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-sound-delay",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance: create public final class capabilities.SoundDelay with public static double[] echo(double[] x,int delay,double gain,int repeats): additive linear echoes with gain^k, length n+delay*repeats, empty returns empty; delay>0, abs(gain)<=1, repeats 0..32, output <=1048576. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SoundDelay.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundDelay.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/SoundDelay.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundDelay.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 21,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-sound-delay",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-sound-crossfade",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance: create public final class capabilities.SoundCrossfade with public static double[] join(double[] a,double[] b,int overlap): concatenate when overlap zero, average when one, otherwise blend endpoints 0 and 1 inclusive. Validate overlap and cap output 1048576. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SoundCrossfade.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundCrossfade.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/SoundCrossfade.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundCrossfade.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 28,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-sound-crossfade",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-sound-dynamics",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance: create public final class capabilities.SoundDynamics with public static double[] compress(double[] x,double threshold,double ratio): symmetric static hard knee, magnitudes above threshold become threshold+(magnitude-threshold)/ratio. Threshold positive, ratio>=1. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SoundDynamics.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundDynamics.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/SoundDynamics.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundDynamics.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 35,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-sound-dynamics",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-sound-loop",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance: create public final class capabilities.SoundLoop with public static double[] repeat(double[] x,int offset,int length): circular sample playback from floorMod(offset,n), exact length 0..1048576, empty input only for length zero. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SoundLoop.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundLoop.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/SoundLoop.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundLoop.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 42,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-sound-loop",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-sound-period",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance: create public final class capabilities.SoundPeriod with public static int strongestLag(double[] x,int min,int max): highest Pearson correlation of paired subsequences, skip zero variance, ties within 1e-12 favor lower lag, -1 if none; 1<=min<=max<n, at most 4096 samples. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SoundPeriod.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundPeriod.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/SoundPeriod.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundPeriod.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 49,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-sound-period",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-sound-onsets",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance: create public final class capabilities.SoundOnsets with public static int[] detect(double[] x,int window,double threshold,int minGap): nonoverlapping complete RMS windows, positive increase >=threshold from preceding window (initial zero); index at window start; suppress events less than minGap from last accepted. Positive window/threshold, nonnegative gap. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SoundOnsets.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundOnsets.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/SoundOnsets.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundOnsets.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 56,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-sound-onsets",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-sound-pan",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Resonance: create public final class capabilities.SoundSpatialPan with public static double[][] pan(double[] mono,double pan,double gain): equal-power stereo gain cos((pan+1)*pi/4), sin((pan+1)*pi/4), output [left,right]. pan [-1,1], gain>=0. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SoundSpatialPan.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundSpatialPan.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/SoundSpatialPan.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundSpatialPan.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 63,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-sound-pan",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-genome-runs",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium: create public final class capabilities.GenomeRuns with public static int[][] runs(byte[] x): maximal equal-byte spans in order, rows [startInclusive,endExclusive,unsignedByte], empty yields empty, cap input 1MiB. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenomeRuns.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeRuns.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/GenomeRuns.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeRuns.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 70,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-genome-runs",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-genome-distance",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium: create public final class capabilities.GenomeBitDistance with public static long distance(byte[] a,byte[] b): bitwise Hamming distance with zero-padded tails. double normalized(byte[] a,byte[] b): divide by 8*max length, both empty zero. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenomeBitDistance.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeBitDistance.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/GenomeBitDistance.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeBitDistance.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 77,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-genome-distance",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-genome-rotation",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium: create public final class capabilities.GenomeRotation with public static byte[] rotate(byte[] x,int bits): circular left rotation across whole array in MSB-first bit order, negative right, empty returns empty. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenomeRotation.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeRotation.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/GenomeRotation.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeRotation.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 84,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-genome-rotation",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-genome-splice",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium: create public final class capabilities.GenomeSplice with public static byte[] splice(byte[] x,int from,int to,byte[] replacement): replace half-open range including insert/delete, validate bounds and cap result 16MiB. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenomeSplice.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeSplice.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/GenomeSplice.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeSplice.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 91,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-genome-splice",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-genome-mask",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium: create public final class capabilities.GenomeMaskBlend with public static byte[] blend(byte[] a,byte[] b,byte[] mask): max parent length, missing bytes zero, cyclic nonempty mask, set bit chooses a else b. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenomeMaskBlend.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeMaskBlend.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/GenomeMaskBlend.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeMaskBlend.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 98,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-genome-mask",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-genome-motifs",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium: create public final class capabilities.GenomeMotifs with public static int[] locate(byte[] genome,byte[] motif,int limit): exact overlapping match offsets ascending, limit 0..65536, nonempty motif, use linear pattern matching. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenomeMotifs.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeMotifs.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/GenomeMotifs.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeMotifs.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 105,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-genome-motifs",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-genome-bitplanes",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium: create public final class capabilities.GenomeBitPlanes with public static int[][] planes(byte[] x,int width): eight rows of width counts per bit (row 0 LSB); index modulo width chooses column, width 1..4096. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenomeBitPlanes.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeBitPlanes.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/GenomeBitPlanes.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeBitPlanes.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 112,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-genome-bitplanes",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-genome-diversity",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Germarium: create public final class capabilities.GenomeDiversity with public static double[] meanDistances(byte[][] genomes): each genome mean normalized zero-padded bit distance to others, singleton zero, empty empty, cap population 128 and input 16MiB. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenomeDiversity.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeDiversity.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/GenomeDiversity.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeDiversity.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 119,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-genome-diversity",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-passage-context",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Text Repository: create public final class capabilities.PassageContext with public static int[] expand(String text,int from,int to,int radius): expand half-open UTF-16 range by at most radius Unicode code points on either side, never split surrogate pairs, validate boundaries, return [start,end]. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PassageContext.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PassageContext.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PassageContext.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PassageContext.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 126,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-passage-context",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-passage-ngrams",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Text Repository: create public final class capabilities.PassageNgrams with public static Map<String,Integer> count(List<String> tokens,int n): count contiguous n-grams joined by one space in first occurrence order, n 1..8, no empty/whitespace-bearing tokens, immutable, cap 65536 tokens. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PassageNgrams.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PassageNgrams.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PassageNgrams.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PassageNgrams.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 133,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-passage-ngrams",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-passage-concordance",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Text Repository: create public final class capabilities.PassageConcordance with public static int[][] find(String text,String literal,int radius,int limit): exact case-sensitive overlapping matches, rows [matchStart,matchEnd,contextStart,contextEnd] radius UTF-16 units clamped to text; limit 0..65536, literal nonempty. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PassageConcordance.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PassageConcordance.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PassageConcordance.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PassageConcordance.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 140,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-passage-concordance",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-passage-lines",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Text Repository: create public final class capabilities.PassageLineMap with public static int[] location(String text,int offset): 1-based line and UTF-16 column; CRLF one newline, standalone CR/LF newline, offset between CR and LF at end of preceding line; validate offset. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PassageLineMap.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PassageLineMap.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PassageLineMap.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PassageLineMap.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 147,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-passage-lines",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-passage-overlap",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Text Repository: create public final class capabilities.PassageOverlap with public static double jaccard(List<String> a,List<String> b): case-sensitive set intersection/union, both empty=1. List<String> shared(List<String> a,List<String> b): unique intersection in first occurrence order of a, immutable, reject null tokens. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PassageOverlap.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PassageOverlap.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PassageOverlap.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PassageOverlap.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 154,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-passage-overlap",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-passage-selection",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Text Repository: create public final class capabilities.PassageSelection with public static int[] select(double[] scores,double[][] similarities,int count,double penalty): greedy largest score minus penalty*max similarity to selected, initially no penalty, ties lower index; square similarities [0,1], count 0..n, penalty nonnegative, no repeats. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PassageSelection.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PassageSelection.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PassageSelection.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PassageSelection.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 161,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-passage-selection",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-passage-fusion",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Text Repository: create public final class capabilities.PassageRankFusion with public static List<String> fuse(List<List<String>> rankings,int k,int limit): reciprocal rank fusion sum 1/(k+rank), one-based original rank, first occurrence per ranking only; score descending then lexicographic ID; k>=1, limit>=0, immutable. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PassageRankFusion.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PassageRankFusion.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PassageRankFusion.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PassageRankFusion.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 168,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-passage-fusion",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-passage-ranges",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Text Repository: create public final class capabilities.PassageRanges with public static int[][] merge(int[][] ranges,int gap): merge overlapping or at most gap-separated half-open nonempty nonnegative ranges, unsorted input allowed, sorted output, gap>=0, overflow-safe comparison. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PassageRanges.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PassageRanges.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PassageRanges.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PassageRanges.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 175,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-passage-ranges",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-graph-components",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Graph exploration: create public final class capabilities.PlayGraphComponents with public static List<List<Integer>> components(int nodes,int[][] edges): undirected components including isolated nodes, sorted ascending members and groups by smallest member; duplicates/self-loops allowed, validate endpoints, cap nodes 65536. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PlayGraphComponents.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PlayGraphComponents.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PlayGraphComponents.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PlayGraphComponents.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 182,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-graph-components",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-graph-walk",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Graph exploration: create public final class capabilities.PlayGraphWalk with public static int[] shortest(int nodes,int[][] edges,double[] weights,int start,int target): directed nonnegative weighted shortest path inclusive, empty unreachable, start==target singleton; parallel edges, finite weights, stable ties. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PlayGraphWalk.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PlayGraphWalk.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PlayGraphWalk.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PlayGraphWalk.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 189,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-graph-walk",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-graph-frontier",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Graph exploration: create public final class capabilities.PlayGraphFrontier with public static int[] within(int nodes,int[][] edges,int start,int depth): directed BFS reachable up to depth inclusive, ordered by hop then ascending node ID, start included, no duplicates, validate inputs. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PlayGraphFrontier.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PlayGraphFrontier.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PlayGraphFrontier.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PlayGraphFrontier.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 196,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-graph-frontier",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-evidence-entropy",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Experiment Garden: create public final class capabilities.PlayEvidenceEntropy with public static double entropy(long[] counts): Shannon bits, zero counts ignored, total zero=0, reject negatives, overflow-safe. double gain(long[] parent,long[][] partitions): parent entropy minus weighted child entropy, require exact per-class conservation. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PlayEvidenceEntropy.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PlayEvidenceEntropy.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PlayEvidenceEntropy.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PlayEvidenceEntropy.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 203,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-evidence-entropy",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-thought-novelty",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Thought exploration: create public final class capabilities.PlayNoveltyArchive with public static int[] rank(double[][] vectors,double[][] archive,int k): rank by descending Euclidean distance to nearest archive vector, tie ascending index; empty archive all tie, k 0..n, equal finite dimensions. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PlayNoveltyArchive.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PlayNoveltyArchive.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PlayNoveltyArchive.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PlayNoveltyArchive.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 210,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-thought-novelty",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-population-selection",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Genefall: create public final class capabilities.PlayPopulationSelection with public static int[] elite(double[] fitness,int count): highest fitness descending, ties lower index, no repetitions, count 0..length. int tournament(double[] fitness,int[] candidates): highest among nonempty valid candidates, ties lower index. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PlayPopulationSelection.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PlayPopulationSelection.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PlayPopulationSelection.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PlayPopulationSelection.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 217,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-population-selection",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-muscle-signal",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Genefall: create public final class capabilities.PlayMuscleSignal with public static double tension(double rest,double actual,double activation,double stiffness,double maxForce): pull only, effective rest=rest*(1-clamp(activation,0,1)); tension=min(maxForce,max(0,actual-effectiveRest)*stiffness). Nonnegative lengths/stiffness/cap. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PlayMuscleSignal.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PlayMuscleSignal.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PlayMuscleSignal.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PlayMuscleSignal.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 224,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-muscle-signal",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
+    },
+    {
+      "id": "backlog-sensor-history",
+      "kind": "code",
+      "lane": "cultivation",
+      "objective": "Genefall: create public final class capabilities.PlaySensorHistory with public static double[][] windows(double[] x,int width,int hop): complete chronological overlapping windows, positive width/hop, cap output values 1048576, no input/row aliasing. Use Java 17 standard library. Validate all numeric input as finite where applicable; preserve caller inputs.",
+      "acceptance": [
+        "Pass pinned supervisor fixture with actual implementation, not hardcoded responses. Implement documented validation and behavior; no dependency downloads, no paid calls, no test edits."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PlaySensorHistory.java",
+        "java/tests/SupervisorProductBacklog.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PlaySensorHistory.java"
+      ],
+      "required_files": [
+        "java/src/capabilities/PlaySensorHistory.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PlaySensorHistory.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 1,
+          "count": 13
+        },
+        {
+          "path": "java/tests/SupervisorProductBacklog.java",
+          "start": 231,
+          "count": 7
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "backlog-sensor-history",
+        "fixture_blob": "a304cff5c59b9d349f923b37aa6b47b80a91c584"
+      }
     }
   ]
 }
