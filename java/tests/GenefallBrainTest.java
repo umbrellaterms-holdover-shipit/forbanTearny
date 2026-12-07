@@ -22,7 +22,10 @@ public final class GenefallBrainTest{
     public static void main(String[] args)throws Exception{
         byte[] bytes=Genefall.starter();var body=GenefallBrain.grow(bytes);
         check(body.equals(GenefallBrain.grow(bytes)),"deterministic body");
-        check(body.bones().size()>=5&&body.muscles().size()==2*(body.bones().size()-1),"connected body");
+        check(body.bones().size()>=3&&body.muscles().size()>=body.bones().size()-1,"connected body");
+        Set<Integer> boneCounts=new HashSet<>(),muscleCounts=new HashSet<>();Set<GenefallBrain.Body> bodies=new HashSet<>();
+        for(int k=0;k<32;k++){byte[] genome=bytes.clone();genome[genome.length-1-k%genome.length]^=(byte)(1<<(k%8));var v=GenefallBrain.grow(genome);bodies.add(v);boneCounts.add(v.bones().size());muscleCounts.add(v.muscles().size());check(v.equals(GenefallBrain.grow(genome)),"stable expression");check(v.muscles().size()<=64,"bounded channels");}
+        check(bodies.size()>8&&boneCounts.size()>2&&muscleCounts.size()>2,"morphological diversity");
         check(body.bones().stream().map(GenefallBrain.Bone::center).distinct().count()==body.bones().size(),"distinct bones");
         var p=new GenefallBrain.Policy(bytes,24,body.muscles().size());float[] in=new float[24];
         var first=p.act(in);p.reset();check(Arrays.equals(first,p.act(in)),"state reset");

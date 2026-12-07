@@ -56,6 +56,22 @@ public final class Genefall {
             return out;
         }
     }
+    /** Distributed Keflex expression: cyclic raw bytes plus a bit-rotated XOR
+     * fold of every byte, so distal genetic changes are not silently ignored.
+     * No seeded conventional PRNG or opaque digest. */
+    public static byte[] expression(byte[] genome,int domain){
+        if(genome.length==0)throw new IllegalArgumentException("empty genome");
+        byte[] out=new byte[64];
+        for(int i=0;i<genome.length;i++){
+            int value=genome[i]&255,shift=(i/64+domain)&7;
+            int rotated=((value<<shift)|(value>>>(8-shift)))&255;
+            out[Math.floorMod(i*17+domain,64)]^=(byte)rotated;
+            out[Math.floorMod(i*31+domain*3+7,64)]^=(byte)(((value<<1)|(value>>>7))&255);
+        }
+        var raw=new FileCreature.Bits(genome,Math.floorMod(domain,genome.length));
+        for(int i=0;i<out.length;i++)out[i]^=(byte)raw.next(8);
+        return out;
+    }
     public static long address(long x,long z){return x*73856093L+z*19349663L;}
     static double clamp(double v,double lo,double hi){return Math.max(lo,Math.min(hi,v));}
     static double mix(double a,double b,double t){return a+(b-a)*t;}
@@ -92,6 +108,7 @@ public final class Genefall {
     record Province(Gene gene,List<Lobe> lobes,double caveY,double caveZ,double radius,double phase,double slope){}
     public static final class World{
         public final Pool pool;
+        public final boolean flat;
         final Map<Key,Province> provinces=new HashMap<>();
         public final Map<Key,Chunk> meshes=new LinkedHashMap<>(32,.75f,true);
         public final Map<Key,ArrayList<Tree>> forests=new HashMap<>();
@@ -105,7 +122,8 @@ public final class Genefall {
         private final Map<Key,Map<Cell,Edit>> editBuckets=new HashMap<>();
         private final Map<Key,Long> revisions=new HashMap<>();
         private final Map<Integer,Integer> stock=new TreeMap<>();
-        public World(byte[] data){pool=new Pool(data);seeds.add(pool.root());seedStock.put(0,8);}
+        public World(byte[] data){this(data,true);}
+        public World(byte[] data,boolean flat){this.flat=flat;pool=new Pool(data);seeds.add(pool.root());seedStock.put(0,8);}
         public static Key key(double x,double z){return new Key((long)Math.floor(x/CHUNK),(long)Math.floor(z/CHUNK));}
         public int provinceCount(){return provinces.size();}
         Province province(long x,long z){
@@ -121,8 +139,8 @@ public final class Genefall {
                 return new Province(g,List.copyOf(lobes),12+r.next(8)/255.0*22,z*192+96+(r.next(8)/255.0-.5)*90,6+r.next(8)/255.0*7,r.next(8)/255.0*6.28,(r.next(8)/255.0-.5)*.12);
             });
         }
-        public double river(double z){return 38*Math.sin(z/132+pool.root().trait(3)*3)+22*Math.sin(z/51)+18*Math.sin(z/300);}
-        double base(double x,double z){
+        public double river(double z){if(flat)return Double.POSITIVE_INFINITY;return 38*Math.sin(z/132+pool.root().trait(3)*3)+22*Math.sin(z/51)+18*Math.sin(z/300);}
+        double base(double x,double z){if(flat)return 2;
             double bank=Math.abs(x-river(z)),valley=smooth(clamp((bank-8)/55,0,1));
             return mix(-4,13+6*Math.sin(x/97)+8*Math.sin(z/103),valley);
         }
@@ -133,7 +151,7 @@ public final class Genefall {
             final ArrayList<Lobe> lobes=new ArrayList<>();
             final ArrayList<Province> caves=new ArrayList<>();
             Column(double x,double z){
-                this.x=x;this.z=z;base=base(x,z);bank=Math.abs(x-river(z));
+                this.x=x;this.z=z;base=base(x,z);bank=Math.abs(x-river(z));if(flat)return;
                 long px=(long)Math.floor(x/192),pz=(long)Math.floor(z/192);
                 for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){
                     Province p=province(px+dx,pz+dz);caves.add(p);
@@ -144,7 +162,7 @@ public final class Genefall {
                 }
             }
             double density(double y){
-                double result=base-y;
+                double result=base-y;if(flat)return result;
                 if(bank>12){
                     double valley=smooth(clamp((bank-12)/40,0,1));
                     for(Lobe l:lobes){
@@ -233,7 +251,7 @@ public final class Genefall {
                 double lo=y,hi=y+STEP;for(int i=0;i<6;i++){double m=(lo+hi)/2;if(density(c,m)>=0)lo=m;else hi=m;}return (lo+hi)/2;
             }return LOW;
         }
-        Gene soil(double x,double z){return province((long)Math.floor(x/192),(long)Math.floor(z/192)).gene;}
+        Gene soil(double x,double z){if(flat)return pool.root();return province((long)Math.floor(x/192),(long)Math.floor(z/192)).gene;}
         public Chunk chunk(Key k){
             Chunk cached=meshes.get(k);if(cached!=null)return cached;
             Chunk c=prepare(k).mesh();accept(c);return c;
@@ -246,11 +264,11 @@ public final class Genefall {
             public Chunk mesh(){return copy.mesh(key);}
         }
         public TerrainSnapshot prepare(Key k){
-            World copy=new World(pool.root().bytes());
+            World copy=new World(pool.root().bytes(),flat);
             double ox=k.x*CHUNK,oz=k.z*CHUNK;
             long minX=(long)Math.floor((ox-STEP)/192)-1,maxX=(long)Math.floor((ox+CHUNK+STEP)/192)+1;
             long minZ=(long)Math.floor((oz-STEP)/192)-1,maxZ=(long)Math.floor((oz+CHUNK+STEP)/192)+1;
-            for(long z=minZ;z<=maxZ;z++)for(long x=minX;x<=maxX;x++)copy.provinces.put(new Key(x,z),province(x,z));
+            if(!flat)for(long z=minZ;z<=maxZ;z++)for(long x=minX;x<=maxX;x++)copy.provinces.put(new Key(x,z),province(x,z));
             for(long dz=-1;dz<=1;dz++)for(long dx=-1;dx<=1;dx++){
                 var bucket=editBuckets.get(new Key(k.x+dx,k.z+dz));if(bucket==null)continue;
                 for(var e:bucket.entrySet()){V p=e.getKey().point();if(p.x>=ox-STEP&&p.x<=ox+CHUNK+STEP&&p.z>=oz-STEP&&p.z<=oz+CHUNK+STEP)copy.edits.put(e.getKey(),e.getValue());}
@@ -266,7 +284,7 @@ public final class Genefall {
             forests.computeIfAbsent(k,this::found);fruits.computeIfAbsent(k,q->new ArrayList<>());
         }
         ArrayList<Tree> found(Key k){
-            ArrayList<Tree> out=new ArrayList<>();Gene g=soil(k.x*CHUNK+32,k.z*CHUNK+32);var r=g.read(address(k.x,k.z));
+            ArrayList<Tree> out=new ArrayList<>();if(flat)return out;Gene g=soil(k.x*CHUNK+32,k.z*CHUNK+32);var r=g.read(address(k.x,k.z));
             for(int i=0;i<3;i++){
                 double x=k.x*CHUNK+5+r.next(8)/255.0*54,z=k.z*CHUNK+5+r.next(8)/255.0*54;
                 if(Math.abs(x-river(z))>13){Tree t=new Tree(g,x,surface(x,z),z,address(k.x,k.z)+i);t.age=14+r.next(4);out.add(t);}
@@ -286,6 +304,20 @@ public final class Genefall {
             int n=seedAmount(g.id);if(n==Integer.MAX_VALUE)return false;
             seedStock.put(g.id,n+1);selected=seeds.indexOf(g);return true;
         }
+        public int seedCraftMaximum(int a,int b){
+            if(a<0||b<0||a>=pool.genes.size()||b>=pool.genes.size())return 0;
+            return a==b?seedAmount(a)/2:Math.min(seedAmount(a),seedAmount(b));
+        }
+        public int craftSeeds(int a,int b,int mask,int count){
+            if(mask<0||mask>=pool.genes.size()||count<1)return 0;
+            int limit=Math.min(512,Math.min(count,seedCraftMaximum(a,b))),made=0;
+            for(int i=0;i<limit;i++){
+                Gene child=pool.breed(pool.genes.get(a),pool.genes.get(b),pool.genes.get(mask),++serial);
+                if(child==null)break;
+                takeSeed(a);takeSeed(b);collect(child);made++;
+            }return made;
+        }
+        void takeSeed(int id){int n=seedAmount(id);if(n<=0)throw new IllegalStateException("Missing seed");if(n==1)seedStock.remove(id);else seedStock.put(id,n-1);}
         public boolean plantSelected(double x,double z){
             Gene g=selected();int n=seedAmount(g.id);if(n==0||!plant(x,z,g))return false;
             if(n==1)seedStock.remove(g.id);else seedStock.put(g.id,n-1);return true;
@@ -307,7 +339,7 @@ public final class Genefall {
                         for(int i=0;i<count;i++){long a=id*31+i;Gene child=pool.breed(t.gene,pool.choose(a),soil(t.x,t.z),a);if(child!=null)offspring.add(child);}
                         if(offspring.isEmpty())continue;
                         Branch b=t.branches.get((int)(r.next(16)%t.branches.size()));V at=t.end(b).add(new V(t.x,t.y,t.z));
-                        double ground=surface(at.x,at.z);list.add(new Fruit(at.x,Math.max(at.y,ground+.6),at.z,ground+.6,t.fruitColor,List.copyOf(offspring)));
+                        double ground=surface(at.x,at.z);list.add(new Fruit(at.x,Math.max(at.y,ground+.6),at.z,ground+.6,t.gene,List.copyOf(offspring)));
                         fruitCount++;seedCount+=offspring.size();births++;
                     }
                 }
@@ -348,7 +380,7 @@ public final class Genefall {
                 if(a!=(d[x][y+1][z]>=0))quad(out,v[x-1][y][z-1],v[x-1][y][z],v[x][y][z],v[x][y][z-1],a);
                 if(a!=(d[x][y][z+1]>=0))quad(out,v[x-1][y-1][z],v[x][y-1][z],v[x][y][z],v[x-1][y][z],a);
             }
-            for(int z=0;z<N;z++){double za=oz+z*STEP,zb=za+STEP,xa=river(za),xb=river(zb);
+            if(!flat)for(int z=0;z<N;z++){double za=oz+z*STEP,zb=za+STEP,xa=river(za),xb=river(zb);
                 if((xa+xb)*.5<ox||(xa+xb)*.5>=ox+CHUNK)continue;
                 V a=new V(xa-7,0,za),b=new V(xb-7,0,zb),c=new V(xb+7,0,zb),e=new V(xa+7,0,za);
                 out.add(new Face(a,b,c,0x427d8e));out.add(new Face(a,c,e,0x427d8e));}
@@ -417,8 +449,31 @@ public final class Genefall {
         }
     }
     public static final int[] SEED_COUNTS={1,1,1,2,2,3,3,4,4,4,5,5,6,7,8,9};
+    public record FruitForm(int lobes,int segments,double width,double height,double depth,double rib,double taper,int color,int accent){
+        public static FruitForm of(byte[] bytes){
+            var r=new FileCreature.Bits(expression(bytes,41),0);
+            int lobes=1+(int)(r.next(5)%7),segments=6+2*(int)(r.next(3)%5);
+            double w=.36+r.next(8)/255.0*.54,h=.32+r.next(8)/255.0*.88,d=.34+r.next(8)/255.0*.52;
+            double rib=r.next(8)/255.0*.32,taper=(r.next(8)/255.0-.5)*.8;
+            int color=java.awt.Color.HSBtoRGB((float)(r.next(8)/255.0),.72f,.94f)&0xffffff;
+            int accent=java.awt.Color.HSBtoRGB((float)(r.next(8)/255.0),.8f,.95f)&0xffffff;
+            return new FruitForm(lobes,segments,w,h,d,rib,taper,color,accent);
+        }
+        public List<Face> faces(V center){
+            ArrayList<Face> out=new ArrayList<>();int rings=6;V[][] v=new V[rings+1][segments];
+            for(int j=0;j<=rings;j++){
+                double phi=-Math.PI/2+Math.PI*j/rings,up=Math.sin(phi),radius=Math.cos(phi)*(1+taper*up);
+                for(int i=0;i<segments;i++){double a=2*Math.PI*i/segments,r=radius*(1+rib*Math.cos(a*lobes));
+                    v[j][i]=center.add(new V(width*r*Math.cos(a),height*up,depth*r*Math.sin(a)));}
+            }
+            for(int j=0;j<rings;j++)for(int i=0;i<segments;i++){int k=(i+1)%segments,col=(i+lobes)%5==0?accent:color;
+                if(j>0)out.add(new Face(v[j][i],v[j+1][i],v[j][k],col));
+                if(j<rings-1)out.add(new Face(v[j][k],v[j+1][i],v[j+1][k],col));}
+            return List.copyOf(out);
+        }
+    }
     public static final class Fruit{
-        public final double x,z,floor;public final int color;public final List<Gene> seeds;public double y,v;
-        Fruit(double x,double y,double z,double floor,int color,List<Gene> seeds){this.x=x;this.y=y;this.z=z;this.floor=floor;this.color=color;this.seeds=seeds;}
+        public final double x,z,floor;public final int color;public final FruitForm form;public final List<Gene> seeds;public double y,v;
+        Fruit(double x,double y,double z,double floor,Gene gene,List<Gene> seeds){this.x=x;this.z=z;form=FruitForm.of(gene.bytes());this.floor=floor-.6+form.height();this.y=Math.max(y,this.floor);color=form.color();this.seeds=seeds;}
     }
 }

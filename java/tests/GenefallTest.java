@@ -14,7 +14,11 @@ public final class GenefallTest {
             double turn=Genefall.mouseYaw(yaw,10,.0025);
             check(new Genefall.V(Math.sin(turn),0,Math.cos(turn)).dot(r)>0,"mouse right turns right");
         }
-        var w=new Genefall.World(Genefall.starter());
+        var flat=new Genefall.World(Genefall.starter());check(flat.flat&&Math.abs(flat.surface(0,0)-flat.surface(999,-888))<.01,"flat default");
+        check(flat.chunk(new Genefall.Key(0,0)).faces().stream().noneMatch(f->f.rgb()==0x427d8e),"no river");
+        int count=flat.seedAmount(0);check(flat.craftSeeds(0,0,0,1)==1,"seed craft");check(flat.seedAmount(0)==count-2&&flat.pool.genes.size()>1,"two parents consumed, offspring registered");
+        var fruitA=Genefall.FruitForm.of(Genefall.starter());var fruitB=Genefall.FruitForm.of(new byte[]{7,23,71,94});check(!fruitA.equals(fruitB)&&!fruitA.faces(new Genefall.V(0,0,0)).equals(fruitB.faces(new Genefall.V(0,0,0))),"genetic fruit geometry");
+        var w=new Genefall.World(Genefall.starter(),false);
         check(w.pool.genes.size()==1,"one founder");
         var c=w.chunk(new Genefall.Key(1,0));check(!c.faces().isEmpty(),"surface nets");
         var snapshot=w.prepare(new Genefall.Key(5,-2));var before=snapshot.mesh();

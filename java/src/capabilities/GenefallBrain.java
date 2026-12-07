@@ -21,31 +21,38 @@ public final class GenefallBrain {
         double unit(){return bits.next(16)/65536.0;}
     }
     public static Body grow(byte[] bytes){
-        Draw r=new Draw(bytes,3);int n=5+r.pick(8);
+        Draw r=new Draw(Genefall.expression(bytes,13),0);
+        int n=3+r.pick(16),style=r.pick(5);
         ArrayList<Bone> bones=new ArrayList<>();ArrayList<Muscle> muscles=new ArrayList<>();
-        Set<V> occupied=new HashSet<>();V zero=new V(0,0,0);occupied.add(zero);
-        bones.add(new Bone(-1,zero,new V(.38,.25,.39),DIR[4],350+r.unit()*450));
-        double radius=1;
+        V zero=new V(0,0,0),rootHalf=new V(.24+r.unit()*.65,.18+r.unit()*.53,.24+r.unit()*.65);
+        bones.add(new Bone(-1,zero,rootHalf,DIR[4],280+r.unit()*620));
+        double radius=rootHalf.length();
         for(int i=1;i<n;i++){
-            int parent=r.pick(i),direction=r.pick(DIR.length);V center=null,dir=null;
-            // Deterministic bounded fallback prevents coincident bones even for constant streams.
+            int chosen=r.pick(i),direction=r.pick(DIR.length);V center=null,dir=null,half=null;int parent=-1;
+            double thick=.10+r.unit()*.22,len=.24+r.unit()*.64,gap=.08+r.unit()*.22;
+            int preferred=switch(style){case 0->i-1;case 1->0;case 2->i/2;case 3->r.pick(2)==0?0:chosen;default->chosen;};
             for(int a=0;a<i&&center==null;a++){
-                int p=(parent+a)%i;
-                for(int b=0;b<DIR.length;b++){
-                    V d=DIR[(direction+b)%DIR.length],c=bones.get(p).center.add(d);
-                    if(!occupied.contains(c)){parent=p;center=c;dir=d;break;}
+                int p=(preferred+a)%i;Bone base=bones.get(p);
+                for(int k=0;k<DIR.length;k++){
+                    V d=DIR[(direction+k)%DIR.length];
+                    V h=new V(thick+Math.abs(d.x())*(len-thick),thick+Math.abs(d.y())*(len-thick),thick+Math.abs(d.z())*(len-thick));
+                    double reach=Math.abs(d.x())*(base.half.x()+h.x())+Math.abs(d.y())*(base.half.y()+h.y())+Math.abs(d.z())*(base.half.z()+h.z())+gap;
+                    V point=base.center.add(d.mul(reach));boolean clear=true;
+                    for(Bone old:bones){V delta=point.sub(old.center);if(Math.abs(delta.x())<h.x()+old.half.x()+.02&&Math.abs(delta.y())<h.y()+old.half.y()+.02&&Math.abs(delta.z())<h.z()+old.half.z()+.02){clear=false;break;}}
+                    if(clear){parent=p;center=point;dir=d;half=h;break;}
                 }
             }
             if(center==null)break;
-            occupied.add(center);double thick=.13+r.unit()*.14,len=.30+r.unit()*.16;
-            V half=new V(thick+Math.abs(dir.x())*(len-thick),thick+Math.abs(dir.y())*(len-thick),thick+Math.abs(dir.z())*(len-thick));
-            V hingeAxis=DIR[r.pick(DIR.length)];if(Math.abs(hingeAxis.dot(dir))>.5)hingeAxis=Math.abs(dir.y())>.5?DIR[0]:DIR[2];
-            bones.add(new Bone(parent,center,half,hingeAxis,350+r.unit()*450));radius=Math.max(radius,center.length()+.7);
-            V side=hingeAxis.cross(dir).unit();double lever=.18+r.unit()*.13;
-            for(int sign:new int[]{-1,1}){
-                V aa=dir.mul(.18).add(side.mul(lever*sign)),ab=dir.mul(-.18).add(side.mul(lever*sign));
-                double rest=center.add(ab).sub(bones.get(parent).center.add(aa)).length();
-                muscles.add(new Muscle(parent,i,aa,ab,rest,70+r.unit()*260));
+            V axis=DIR[r.pick(DIR.length)];if(Math.abs(axis.dot(dir))>.5)axis=Math.abs(dir.y())>.5?DIR[0]:DIR[2];
+            bones.add(new Bone(parent,center,half,axis,280+r.unit()*620));radius=Math.max(radius,center.length()+half.length());
+            Bone base=bones.get(parent);V side=axis.cross(dir).unit();int count=1+r.pick(3);if(i==1)count=Math.max(2,count);
+            double reach=center.sub(base.center).length();
+            for(int k=0;k<count;k++){
+                int sign=k%2==0?1:-1;double lever=.12+r.unit()*.27;
+                V aa=dir.mul(reach*.22).add(side.mul(sign*lever)),ab=dir.mul(-reach*.22).add(side.mul(sign*lever));
+                if(k==2){aa=aa.add(axis.mul(.12));ab=ab.sub(axis.mul(.12));}
+                double rest=center.add(ab).sub(base.center.add(aa)).length();
+                muscles.add(new Muscle(parent,i,aa,ab,rest,60+r.unit()*350));
             }
         }
         return new Body(List.copyOf(bones),List.copyOf(muscles),radius);
@@ -131,13 +138,13 @@ public final class GenefallBrain {
     public static void save(Path p,byte[] bytes,float[] weights)throws IOException{
         if(bytes.length<1||bytes.length>4096||weights.length>100000)throw new IOException("Champion size");
         Path dir=p.toAbsolutePath().getParent();Files.createDirectories(dir);Path tmp=Files.createTempFile(dir,"genefall-",".tmp");
-        try{try(var out=new DataOutputStream(Files.newOutputStream(tmp))){out.writeInt(0x47464c32);out.writeInt(bytes.length);out.write(bytes);out.writeInt(weights.length);for(float w:weights){if(!Float.isFinite(w))throw new IOException("Nonfinite weight");out.writeFloat(w);}}
+        try{try(var out=new DataOutputStream(Files.newOutputStream(tmp))){out.writeInt(0x47464c33);out.writeInt(bytes.length);out.write(bytes);out.writeInt(weights.length);for(float w:weights){if(!Float.isFinite(w))throw new IOException("Nonfinite weight");out.writeFloat(w);}}
             try{Files.move(tmp,p,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,p,StandardCopyOption.REPLACE_EXISTING);}
         }finally{Files.deleteIfExists(tmp);}
     }
     public static Saved load(Path p)throws IOException{
         if(Files.size(p)>500000)throw new IOException("Champion too large");
-        try(var in=new DataInputStream(Files.newInputStream(p))){if(in.readInt()!=0x47464c32)throw new IOException("Champion version");
+        try(var in=new DataInputStream(Files.newInputStream(p))){if(in.readInt()!=0x47464c33)throw new IOException("Champion uses an older anatomy format; grow and train a new specimen.");
             int n=in.readInt();if(n<1||n>4096)throw new IOException("Genome size");byte[] bytes=in.readNBytes(n);if(bytes.length!=n)throw new EOFException();
             int m=in.readInt();if(m<1||m>100000)throw new IOException("Weight count");float[] w=new float[m];for(int i=0;i<m;i++){w[i]=in.readFloat();if(!Float.isFinite(w[i]))throw new IOException("Nonfinite weight");}
             if(in.read()!=-1)throw new IOException("Trailing champion data");return new Saved(bytes,w);}

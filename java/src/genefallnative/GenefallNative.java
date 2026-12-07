@@ -510,7 +510,7 @@ public final class GenefallNative {
             for(Branch b:t.branches){double g=t.growth(b);if(g<=0)continue;V a=root.add(b.a()),end=root.add(t.end(b));prism(faces,a,end,b.radius()*Math.sqrt(g),t.bark);if(b.leaf()){
                 double s=t.leafSize*g;if(t.form==1)prism(faces,end,end.add(new V(0,-2*s,0)),s*.55,t.color);else if(t.form==3){gem(faces,end.add(new V(s*.7,0,0)),s,t.color);gem(faces,end.add(new V(-s*.7,0,0)),s,t.color);}else gem(faces,end,s,t.color);
             }}}
-            var fruits=world.fruits.get(k);if(fruits!=null)for(Fruit f:fruits)gem(faces,new V(f.x,f.y,f.z),.62,f.color);
+            var fruits=world.fruits.get(k);if(fruits!=null)for(Fruit f:fruits)faces.addAll(f.form.faces(new V(f.x,f.y,f.z)));
         }living.upload(pack(faces,0,0),GL_DYNAMIC_DRAW);
     }
 }

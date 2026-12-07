@@ -70,7 +70,8 @@ final class GenefallTrial implements AutoCloseable {
     void faces(List<Face> out){
         for(int i=0;i<ids.length;i++){Bone b=body.bones().get(i);V p=physics.pos(ids[i]),axis=b.half().x()>=b.half().y()&&b.half().x()>=b.half().z()?new V(1,0,0):b.half().y()>=b.half().z()?new V(0,1,0):new V(0,0,1);
             double len=Math.max(b.half().x(),Math.max(b.half().y(),b.half().z()));V d=physics.rotate(ids[i],axis).mul(len);
-            GenefallNative.prism(out,p.sub(d),p.add(d),.13,0xd9d6bf);GenefallNative.gem(out,p,.15,0x9dc6c0);}
+            V[] corners=new V[8];for(int k=0;k<8;k++)corners[k]=p.add(physics.rotate(ids[i],new V((k&1)==0?-b.half().x():b.half().x(),(k&2)==0?-b.half().y():b.half().y(),(k&4)==0?-b.half().z():b.half().z())));
+            int[][] sides={{0,2,3,1},{4,5,7,6},{0,1,5,4},{2,6,7,3},{0,4,6,2},{1,3,7,5}};for(int[] s:sides){out.add(new Face(corners[s[0]],corners[s[1]],corners[s[2]],0xd9d6bf));out.add(new Face(corners[s[0]],corners[s[2]],corners[s[3]],0xd9d6bf));}}
         for(int i=0;i<outputs.length;i++){Muscle m=body.muscles().get(i);float v=outputs[i];int color=(0xc0+(int)(v*63))<<16|((int)(65+v*125))<<8|(int)(72+v*54);
             GenefallNative.prism(out,physics.anchor(ids[m.a()],m.anchorA()),physics.anchor(ids[m.b()],m.anchorB()),.035+v*.045,color);}
         V g=goal;GenefallNative.gem(out,new V(g.x(),spawn.y()+.5,g.z()),.4,0xeccf69);
