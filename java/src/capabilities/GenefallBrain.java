@@ -12,7 +12,18 @@ public final class GenefallBrain {
     private GenefallBrain(){}
     public record Bone(int parent,V center,V half,V axis,double density){}
     public record Muscle(int a,int b,V anchorA,V anchorB,double rest,double strength){}
-    public record Body(List<Bone> bones,List<Muscle> muscles,double radius){}
+    public record Joint(int a,int b,V anchorA,V anchorB,V axis,V normal,double limit){}
+    public record Body(List<Bone> bones,List<Muscle> muscles,double radius){
+        public List<Joint> joints(){ArrayList<Joint> out=new ArrayList<>();for(int i=1;i<bones.size();i++){Bone b=bones.get(i),a=bones.get(b.parent);V d=b.center.sub(a.center);out.add(new Joint(b.parent,i,d.mul(.5),d.mul(-.5),b.axis,d.unit(),1.1));}return List.copyOf(out);}
+    }
+    /** Unilateral analog muscle. Passive elasticity is separate from active pull. */
+    public static double tension(Muscle m,double length,double rate,double signal){
+        if(!Double.isFinite(length)||!Double.isFinite(rate)||!Double.isFinite(signal)||length<=0)return 0;
+        double activation=Math.max(0,Math.min(1,signal));
+        double passive=Math.max(0,(length/m.rest-1)*m.strength*.35);
+        double active=activation*m.strength*Math.max(0,Math.min(1,length/(m.rest*.65)));
+        return Math.max(0,Math.min(m.strength,passive+active+activation*rate*6));
+    }
     static final V[] DIR={new V(1,0,0),new V(-1,0,0),new V(0,1,0),new V(0,-1,0),new V(0,0,1),new V(0,0,-1)};
     static final class Draw {
         final byte[] bytes;final FileCreature.Bits bits;
@@ -128,6 +139,7 @@ public final class GenefallBrain {
         if(old.sensors!=sensorCount(before)||old.muscles!=before.muscles.size()||champion.length!=old.weights.length)throw new IllegalArgumentException("Parent interface");
         Policy next=new Policy(child,sensorCount(after),after.muscles.size(),old.specs());
         Correspondence map=correspond(before,after);int copied=0;
+        if(old.network!=null){int[] same=new int[old.specs().size()];for(int i=0;i<same.length;i++)same[i]=i;copied=old.network.transfer(next.network,champion,same,map);return new Inheritance(next,(int)Arrays.stream(map.bones).filter(x->x>=0).count(),(int)Arrays.stream(map.muscles).filter(x->x>=0).count(),copied);}
         int rootOld=old.sensors+old.muscles,rootNew=next.sensors+next.muscles;
         for(int i=0;i<next.regions.size();i++){
             Region p=old.regions.get(i),q=next.regions.get(i);boolean motor=i==next.regions.size()-1;
@@ -178,13 +190,20 @@ public final class GenefallBrain {
         }return new Pruned(List.copyOf(graph),ids);
     }
     public record Spec(int parent,int extra,int width,String activation,int taps){public Spec(int parent,int extra,int width,String activation){this(parent,extra,width,activation,1);}}
-    public record Region(int parent,int extra,int width,int inputs,int start,String activation,int taps){public int parameters(){return (inputs*taps+1)*width;}}
+    public record Region(int parent,int extra,int width,int inputs,int start,String activation,int taps){public int parameters(){return physical(activation)?0:(inputs*taps+1)*width;}}
+    public static boolean physical(String kind){return kind.equals("sensor")||kind.equals("muscle");}
+    public static boolean explicit(List<Spec> graph){return graph.stream().anyMatch(n->physical(n.activation));}
     public static final class Policy {
         public final int sensors,muscles;public final List<Region> regions;public final float[] weights;
         public final float[][] activity;public final float[] previous;
         private final float[][] values;
         private final float[][] history;
         private final float[] root,all,scratch;
+        final GenefallGraph network;
+        public boolean explicit(){return network!=null;}
+        public int processingCount(){return (int)specs().stream().filter(n->!physical(n.activation)).count();}
+        public int channelStart(int node){return network==null?-1:network.starts[node];}
+        public int channelCount(int node){return network==null?0:network.counts[node];}
         public static List<Spec> genetic(byte[] bytes){
             Draw r=new Draw(bytes,23);int count=3+r.pick(5);ArrayList<Spec> out=new ArrayList<>();
             for(int i=0;i<count;i++){
@@ -195,11 +214,16 @@ public final class GenefallBrain {
             }return List.copyOf(out);
         }
         public List<Spec> specs(){
+            if(network!=null)return network.graph;
             return regions.subList(0,regions.size()-1).stream().map(n->new Spec(n.parent,n.extra,n.width,n.activation,n.taps)).toList();
         }
         public Policy(byte[] bytes,int sensors,int muscles){this(bytes,sensors,muscles,genetic(bytes));}
         public Policy(byte[] bytes,int sensors,int muscles,List<Spec> graph){
-            if(sensors<1||muscles<1||sensors>256||muscles>64||graph.isEmpty()||graph.size()>24)throw new IllegalArgumentException("Graph size");
+            if(sensors<1||muscles<1||sensors>256||muscles>64||graph.isEmpty())throw new IllegalArgumentException("Graph size");
+            if(GenefallBrain.explicit(graph)){
+                this.sensors=sensors;this.muscles=muscles;network=new GenefallGraph(bytes,sensors,muscles,graph);regions=network.regions;weights=network.weights;activity=network.activity;previous=new float[muscles];values=null;history=null;root=all=scratch=null;return;
+            }
+            network=null;if(graph.size()>24)throw new IllegalArgumentException("Legacy graph size");
             this.sensors=sensors;this.muscles=muscles;ArrayList<Region> out=new ArrayList<>();int start=0;
             for(int i=0;i<graph.size();i++){
                 Spec s=graph.get(i);
@@ -230,6 +254,7 @@ public final class GenefallBrain {
         public float[] act(float[] input){float[] result=new float[muscles];actInto(input,result);return result;}
         public void actInto(float[] input,float[] output){
             if(input.length!=sensors||output.length!=muscles)throw new IllegalArgumentException("channel width");
+            if(network!=null){network.act(input,output);System.arraycopy(output,0,previous,0,muscles);return;}
             System.arraycopy(input,0,root,0,sensors);System.arraycopy(previous,0,root,sensors,muscles);
             System.arraycopy(root,0,all,0,root.length);int used=root.length;
             for(int i=0;i<regions.size();i++){
@@ -254,12 +279,13 @@ public final class GenefallBrain {
             System.arraycopy(values[values.length-1],0,previous,0,muscles);System.arraycopy(previous,0,output,0,muscles);
         }
         public Policy edited(byte[] bytes,List<Spec> graph,float[] champion){
-            int[] mapping=new int[graph.size()];for(int i=0;i<mapping.length;i++)mapping[i]=i<regions.size()-1?i:-1;
+            int[] mapping=new int[graph.size()];for(int i=0;i<mapping.length;i++)mapping[i]=i<specs().size()?i:-1;
             return edited(bytes,graph,champion,mapping);
         }
         public Policy edited(byte[] bytes,List<Spec> graph,float[] champion,int[] oldIndices){
             if(champion.length!=weights.length||oldIndices.length!=graph.size())throw new IllegalArgumentException("Graph mapping");
-            Policy next=new Policy(bytes,sensors,muscles,graph);List<Spec> old=specs();boolean[] used=new boolean[old.size()];
+            Policy next=new Policy(bytes,sensors,muscles,graph);if(network!=null&&next.network!=null){network.transfer(next.network,champion,oldIndices,null);return next;}if(network!=null||next.network!=null)return next;
+            List<Spec> old=specs();boolean[] used=new boolean[old.size()];
             for(int i=0;i<graph.size();i++){
                 int j=oldIndices[i];if(j<0)continue;if(j>=old.size()||used[j])throw new IllegalArgumentException("Graph mapping");used[j]=true;
                 Spec x=old.get(j),y=graph.get(i);Region p=regions.get(j),q=next.regions.get(i);
@@ -281,7 +307,7 @@ public final class GenefallBrain {
             System.arraycopy(champion,p.start+p.inputs*muscles,next.weights,q.start+q.inputs*muscles,muscles);
             return next;
         }
-        public void reset(){Arrays.fill(previous,0);for(float[] v:values)Arrays.fill(v,0);for(float[] v:history)if(v!=null)Arrays.fill(v,0);Arrays.fill(activity,null);}
+        public void reset(){Arrays.fill(previous,0);if(network!=null){network.reset();return;}for(float[] v:values)Arrays.fill(v,0);for(float[] v:history)if(v!=null)Arrays.fill(v,0);Arrays.fill(activity,null);}
     }
     public static final class Search {
         public final Policy policy;public float[] champion;public double best=Double.NEGATIVE_INFINITY,last=Double.NaN;
@@ -295,6 +321,7 @@ public final class GenefallBrain {
         }
         public void next(){
             System.arraycopy(champion,0,policy.weights,0,champion.length);policy.reset();candidate=true;
+            if(champion.length==0)return;
             int count=Math.min(64,champion.length);
             int start=Math.floorMod(sweep++*37+mutation.pick(champion.length),champion.length-count+1);
             double rate=.06+.13*mutation.unit();
@@ -310,16 +337,16 @@ public final class GenefallBrain {
     public static void save(Path p,byte[] bytes,float[] weights,List<Spec> graph)throws IOException{
         if(bytes.length<1||bytes.length>4096||weights.length>100000)throw new IOException("Champion size");
         Path dir=p.toAbsolutePath().getParent();Files.createDirectories(dir);Path tmp=Files.createTempFile(dir,"genefall-",".tmp");
-        try{try(var out=new DataOutputStream(Files.newOutputStream(tmp))){out.writeInt(0x47464c35);out.writeInt(bytes.length);out.write(bytes);out.writeInt(graph.size());for(Spec s:graph){out.writeInt(s.parent);out.writeInt(s.extra);out.writeInt(s.width);out.writeUTF(s.activation);out.writeInt(s.taps);}out.writeInt(weights.length);for(float w:weights){if(!Float.isFinite(w))throw new IOException("Nonfinite weight");out.writeFloat(w);}}
+        try{try(var out=new DataOutputStream(Files.newOutputStream(tmp))){out.writeInt(0x47464c36);out.writeInt(bytes.length);out.write(bytes);out.writeInt(graph.size());for(Spec s:graph){out.writeInt(s.parent);out.writeInt(s.extra);out.writeInt(s.width);out.writeUTF(s.activation);out.writeInt(s.taps);}out.writeInt(weights.length);for(float w:weights){if(!Float.isFinite(w))throw new IOException("Nonfinite weight");out.writeFloat(w);}}
             try{Files.move(tmp,p,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,p,StandardCopyOption.REPLACE_EXISTING);}
         }finally{Files.deleteIfExists(tmp);}
     }
     public static Saved load(Path p)throws IOException{
         if(Files.size(p)>500000)throw new IOException("Champion too large");
-        try(var in=new DataInputStream(Files.newInputStream(p))){int version=in.readInt();if(version!=0x47464c33&&version!=0x47464c34&&version!=0x47464c35)throw new IOException("Champion uses an older anatomy format; grow and train a new specimen.");
+        try(var in=new DataInputStream(Files.newInputStream(p))){int version=in.readInt();if(version!=0x47464c33&&version!=0x47464c34&&version!=0x47464c35&&version!=0x47464c36)throw new IOException("Champion uses an older anatomy format; grow and train a new specimen.");
             int n=in.readInt();if(n<1||n>4096)throw new IOException("Genome size");byte[] bytes=in.readNBytes(n);if(bytes.length!=n)throw new EOFException();
-            List<Spec> graph;if(version==0x47464c33)graph=Policy.genetic(bytes);else{int count=in.readInt();if(count<1||count>24)throw new IOException("Graph count");var specs=new ArrayList<Spec>();for(int i=0;i<count;i++)specs.add(new Spec(in.readInt(),in.readInt(),in.readInt(),in.readUTF(),version==0x47464c35?in.readInt():1));graph=List.copyOf(specs);}
-            int m=in.readInt();if(m<1||m>100000)throw new IOException("Weight count");float[] w=new float[m];for(int i=0;i<m;i++){w[i]=in.readFloat();if(!Float.isFinite(w[i]))throw new IOException("Nonfinite weight");}
+            List<Spec> graph;if(version==0x47464c33)graph=Policy.genetic(bytes);else{int count=in.readInt();if(count<1||count>(version==0x47464c36?128:24))throw new IOException("Graph count");var specs=new ArrayList<Spec>();for(int i=0;i<count;i++)specs.add(new Spec(in.readInt(),in.readInt(),in.readInt(),in.readUTF(),version>=0x47464c35?in.readInt():1));graph=List.copyOf(specs);}
+            int m=in.readInt();if(m<0||m>100000||m==0&&version!=0x47464c36)throw new IOException("Weight count");float[] w=new float[m];for(int i=0;i<m;i++){w[i]=in.readFloat();if(!Float.isFinite(w[i]))throw new IOException("Nonfinite weight");}
             if(in.read()!=-1)throw new IOException("Trailing champion data");return new Saved(bytes,w,graph);}
     }
 }

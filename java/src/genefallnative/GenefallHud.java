@@ -223,7 +223,7 @@ final class GenefallHud implements AutoCloseable {
         text(g,orbit?"Drag to inspect · automatic orbit":"Drag to inspect · fixed view",115,582,14,MUTED);button(g,orbit?"Hold":"Orbit",456,557,100,34,true);
         panel(g,595,162,590,434);text(g,"Brain",614,195,25,MINT);
         if(exists){String state=t==game.inhabitant?"Living in world":t.paused?"Training paused":t.training?"Learning":"Champion replay";
-            text(g,t.policy.regions.size()-1+" neural regions · "+t.policy.sensors+" sensory channels",615,246,19,WHITE);
+            text(g,t.policy.processingCount()+" neural regions · "+t.policy.sensors+" sensory channels",615,246,19,WHITE);
             text(g,t.policy.muscles+" muscle outputs · "+t.policy.weights.length+" weights",615,282,19,WHITE);
             text(g,state+" · "+String.format(Locale.ROOT,"%+.2f m toward goal",t.progress),615,330,18,MUTED);
             if(training)text(g,"Trials "+game.trial.search.trials+"   Improvements "+game.trial.search.accepted,615,368,18,MUTED);
@@ -305,7 +305,7 @@ final class GenefallHud implements AutoCloseable {
             for(PreviewFace f:projected){int[] xs={(int)(x+w*.5+f.a.x()*scale),(int)(x+w*.5+f.b.x()*scale),(int)(x+w*.5+f.c.x()*scale)};
                 int[] ys={(int)(y+h*.5-f.a.y()*scale),(int)(y+h*.5-f.b.y()*scale),(int)(y+h*.5-f.c.y()*scale)};
                 p.setColor(new Color(f.color));p.fillPolygon(xs,ys,3);}
-            text(p,t.ids.length+" bones · "+t.outputs.length+" muscles",x+12,y+20,15,MINT);
+            text(p,t.ids.length+" bones · "+t.body.joints().size()+" joints · "+t.outputs.length+" muscles",x+12,y+20,15,MINT);
         }finally{p.dispose();}
     }
     int[] parents={-1,-1};int mask=0,role=0;

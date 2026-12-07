@@ -178,6 +178,7 @@ final class GenefallPhysics implements AutoCloseable {
         V t=u.cross(p).mul(2);return p.add(t.mul(q.getW())).add(u.cross(t));
     }
     V anchor(int id,V local){return pos(id).add(rotate(id,local));}
+    V anchorVelocity(int id,V point){return velocity(id).add(angular(id).cross(point.sub(pos(id))));}
     void force(int id,V point,V force){
         V torque=point.sub(pos(id)).cross(force);
         bi.addForce(id,(float)force.x(),(float)force.y(),(float)force.z());

@@ -29,7 +29,7 @@ final class GenefallTrial implements AutoCloseable {
     GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain,GenefallPhysics shared,List<Spec> graph){
         genome=bytes.clone();body=GenefallBrain.grow(bytes);
         int n=body.bones().size(),m=body.muscles().size();
-        policy=new Policy(bytes,9+(n-1)*2+m,m,graph==null?Policy.genetic(bytes):graph);search=new Search(bytes,policy);
+        policy=new Policy(bytes,9+(n-1)*2+m,m,graph==null?capabilities.GenefallGraph.random(bytes,6):graph);search=new Search(bytes,policy);
         ground=world.surface(x,z);spawn=new V(x,ground,z);goal=spawn.add(new V(0,0,20));configureBody();
         ownsPhysics=shared==null;evolveBody=ownsPhysics;physics=ownsPhysics?new GenefallPhysics(spawn,false):shared;
         try{if(ownsPhysics)for(Chunk chunk:terrain)physics.terrain(chunk);reset();}
@@ -72,8 +72,7 @@ final class GenefallTrial implements AutoCloseable {
     void reset(){
         physics.clearBones();Arrays.fill(joints,null);
         for(int i=0;i<ids.length;i++){Bone b=body.bones().get(i);ids[i]=physics.bone(spawn.add(b.center()),b.half(),b.density());}
-        for(int i=1;i<ids.length;i++){Bone b=body.bones().get(i),a=body.bones().get(b.parent());V d=b.center().sub(a.center());
-            joints[i]=physics.hinge(ids[b.parent()],ids[i],d.mul(.5),d.mul(-.5),b.axis(),d.unit(),1.1);}
+        for(Joint joint:body.joints())joints[joint.b()]=physics.hinge(ids[joint.a()],ids[joint.b()],joint.anchorA(),joint.anchorB(),joint.axis(),joint.normal(),joint.limit());
         ticks=0;effort=progress=score=0;Arrays.fill(outputs,0);Arrays.fill(sensors,0);policy.reset();
     }
     void setGoal(V p){cancelMorph();brainEpisodes=0;goal=p;search.best=Double.NEGATIVE_INFINITY;search.replay();reset();}
@@ -83,7 +82,7 @@ final class GenefallTrial implements AutoCloseable {
         float[] a=sensors;int i=0;V v=physics.velocity(ids[0]),up=physics.rotate(ids[0],new V(0,1,0)),d=direction(),w=physics.angular(ids[0]);
         a[i++]=norm(v.dot(d)/5);a[i++]=norm(v.y()/5);a[i++]=norm(v.dot(new V(d.z(),0,-d.x()))/5);
         a[i++]=norm(up.x());a[i++]=norm(up.y());a[i++]=norm(up.z());a[i++]=norm(w.x()/5);a[i++]=norm(w.y()/5);a[i++]=norm(w.z()/5);
-        for(int j=1;j<ids.length;j++){double angle=joints[j].getCurrentAngle();a[i++]=norm(angle/1.1);a[i++]=norm(physics.angular(ids[j]).sub(physics.angular(ids[body.bones().get(j).parent()])).length()/10);}
+        for(int j=1;j<ids.length;j++){double angle=joints[j].getCurrentAngle();a[i++]=norm(angle/1.1);a[i++]=norm(physics.angular(ids[j]).sub(physics.angular(ids[body.bones().get(j).parent()])).dot(physics.rotate(ids[body.bones().get(j).parent()],body.bones().get(j).axis()))/10);}
         for(Muscle m:body.muscles())a[i++]=norm(physics.anchor(ids[m.a()],m.anchorA()).sub(physics.anchor(ids[m.b()],m.anchorB())).length()/m.rest()-1);
     }
     void actuate(){
@@ -92,8 +91,8 @@ final class GenefallTrial implements AutoCloseable {
             Muscle m=body.muscles().get(i);int a=ids[m.a()],b=ids[m.b()];
             V aa=physics.anchor(a,m.anchorA()),bb=physics.anchor(b,m.anchorB()),delta=bb.sub(aa);double len=delta.length();
             if(len<1e-6)continue;V dir=delta.mul(1/len);
-            double rate=physics.velocity(b).sub(physics.velocity(a)).dot(dir);
-            double target=m.rest()*(1-.40*outputs[i]),tension=Math.max(0,Math.min(m.strength(),(len-target)*m.strength()*3+rate*12));
+            double rate=physics.anchorVelocity(b,bb).sub(physics.anchorVelocity(a,aa)).dot(dir);
+            double tension=GenefallBrain.tension(m,len,rate,outputs[i]);
             V f=dir.mul(tension);physics.force(a,aa,f);physics.force(b,bb,f.mul(-1));effort+=outputs[i]/outputs.length*GenefallPhysics.DT;
         }
     }
@@ -132,6 +131,7 @@ final class GenefallTrial implements AutoCloseable {
             double len=Math.max(b.half().x(),Math.max(b.half().y(),b.half().z()));V d=physics.rotate(ids[i],axis).mul(len);
             V[] corners=new V[8];for(int k=0;k<8;k++)corners[k]=p.add(physics.rotate(ids[i],new V((k&1)==0?-b.half().x():b.half().x(),(k&2)==0?-b.half().y():b.half().y(),(k&4)==0?-b.half().z():b.half().z())));
             int[][] sides={{0,2,3,1},{4,5,7,6},{0,1,5,4},{2,6,7,3},{0,4,6,2},{1,3,7,5}};for(int[] s:sides){out.add(new Face(corners[s[0]],corners[s[1]],corners[s[2]],0xd9d6bf));out.add(new Face(corners[s[0]],corners[s[2]],corners[s[3]],0xd9d6bf));}}
+        for(Joint j:body.joints()){V a=physics.anchor(ids[j.a()],j.anchorA()),b=physics.anchor(ids[j.b()],j.anchorB()),p=a.add(b).mul(.5),axis=physics.rotate(ids[j.a()],j.axis());GenefallNative.gem(out,p,.13,0x73d9e8);GenefallNative.prism(out,p.sub(axis.mul(.20)),p.add(axis.mul(.20)),.055,0x498da5);}
         for(int i=0;i<outputs.length;i++){Muscle m=body.muscles().get(i);float v=outputs[i];int color=(0xc0+(int)(v*63))<<16|((int)(65+v*125))<<8|(int)(72+v*54);
             GenefallNative.prism(out,physics.anchor(ids[m.a()],m.anchorA()),physics.anchor(ids[m.b()],m.anchorB()),.035+v*.045,color);}
     }
