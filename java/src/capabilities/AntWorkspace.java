@@ -16,7 +16,7 @@ import static java.nio.file.StandardOpenOption.*;
 public final class AntWorkspace {
     static final int MAX_FILE=256_000, MAX_ACTIONS=64, MAX_STAGE=64*1024*1024;
     static final Set<String> SUFFIX=Set.of(".py",".java",".md",".xml",".txt");
-    static final List<String> PREFIX=List.of("src/","java/src/","java/tests/","tests/","docs/",".run/","scripts/");
+    static final List<String> PREFIX=List.of("src/","java/src/","java/tests/","tests/","docs/",".run/","scripts/","scratch/");
     static final Set<String> PROTECTED=Set.of("src/forbantearny/ant_tools.py","src/forbantearny/ant_colony.py",
         "src/forbantearny/worker_ants.py","src/forbantearny/playground/ant_adapter.py","java/src/toys/AntColonyPlayground.java",
         "java/src/shared/RepositoryRoot.java","java/src/shared/PlaygroundCredentials.java","java/src/shared/PlaygroundSettings.java");
@@ -43,7 +43,7 @@ public final class AntWorkspace {
         Map<String,String> inventory=new TreeMap<>();
         Map<String,byte[]> captured=new HashMap<>();
         long size=0;
-        for(String name:utf8(git(root,"ls-files","-z","--cached","--others","--exclude-standard","--","java/src","java/tests","src","tests","docs",".run","scripts")).split("\\x00")){
+        for(String name:utf8(git(root,"ls-files","-z","--cached","--others","--exclude-standard","--","java/src","java/tests","src","tests","docs",".run","scripts","scratch")).split("\\x00")){
             if(inventory.containsKey(name)||scope.stream().noneMatch(s->name.equals(s)||name.startsWith(s.endsWith("/")?s:s+"/")))continue;
             try{safe(name);}catch(IllegalArgumentException denied){continue;}
             byte[] data=working(path(root,name));if(data==null)continue;
@@ -120,7 +120,7 @@ public final class AntWorkspace {
         safe(p);
         if(scope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Outside job scope: "+p);
         if(write&&writeScope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Write outside authorized deliverables: "+p);
-        if(write&&(PROTECTED.contains(p)||p.startsWith("java/src/capabilities/Ant")||p.startsWith("src/forbantearny/llm/")||
+        if(write&&(p.startsWith("scratch/")||PROTECTED.contains(p)||p.startsWith("java/src/capabilities/Ant")||p.equals("docs/PLAYGROUND-PLAN.md")||p.equals("docs/WORKER-ANTS.md")||p.startsWith("src/forbantearny/llm/")||
             p.startsWith("src/forbantearny/playground/error_details")||p.startsWith("java/src/shared/Json")))
             throw new IllegalArgumentException("Worker infrastructure protected");
         path(root,p);return p;

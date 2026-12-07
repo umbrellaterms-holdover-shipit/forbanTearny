@@ -2,32 +2,180 @@
   "schema": 1,
   "jobs": [
     {
-      "id": "c01-corpus-benchmark-delivery",
+      "id": "reviewed-corpus-benchmark-baseline",
       "lane": "stabilization",
-      "kind": "remodel",
-      "objective": "C01: deliver a real standalone synthetic corpus benchmark to the local checkout without inference. Measure index time, first and repeated query latency, concurrent search latency and synthetic EDT heartbeat; verify result stability and passage provenance.",
+      "kind": "reviewed-test",
+      "objective": "Execute the exact committed corpus-benchmark synthetic fixture at the reviewed pre-repair revision. Record actual exit and bounded output; no inference or checkout changes.",
       "acceptance": [
-        "Create exactly java/tests/NativeCorpusBenchmark.java using supplied source; compile and apply through journaled local delivery. No Git write, paid calls or access to personal data.",
-        "Benchmark uses synthetic temporary files and separate index, no model/network, compares first and cached results and checks passage provenance.",
-        "Compiler success is delivery only. Run main separately and retain actual stdout before optimizing; first queries are not OS-cache-cold. Full C01 requires baseline, measured improvement, cancellation and memory checks."
+        "Compile pinned source closure only and execute fixed main in temporary working directory; retain local receipt, actual exit and output.",
+        "A failed test is evidence, not success; no private corpus, hardware, paid inference or Git writes."
       ],
       "depends_on": [],
       "scope": [
         "java/tests/NativeCorpusBenchmark.java",
-        "java/src/capabilities/NativeCorpus.java"
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/CorpusImport.java",
+        "java/src/capabilities/CorpusRouting.java",
+        "java/src/shared/Json.java"
       ],
-      "write_scope": [
-        "java/tests/NativeCorpusBenchmark.java"
+      "test_profile": "corpus-benchmark",
+      "test_revision": "f66dd7da2aefb96904360f3e549571bbc80a7e5d",
+      "test_blobs": {
+        "java/tests/NativeCorpusBenchmark.java": "7951e018b79565cb19e700e58c7b0ccc6ceec8c3",
+        "java/src/capabilities/NativeCorpus.java": "e52d9e81fe35eb6e79ab20b66b2a567fd6a14ee7",
+        "java/src/capabilities/CorpusImport.java": "4b88e9b675fc55beefc2e9f7a46726a7adbe5a1a",
+        "java/src/capabilities/CorpusRouting.java": "4af3306f03c4decfeb774e816131d43e19b1a6a0",
+        "java/src/shared/Json.java": "5ea0cc0037e90cfb61356d7c9b504b6f0f4735c2"
+      },
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "reviewed-quote-anchors-baseline",
+      "lane": "stabilization",
+      "kind": "reviewed-test",
+      "objective": "Execute the exact committed quote-anchors synthetic fixture at the reviewed pre-repair revision. Record actual exit and bounded output; no inference or checkout changes.",
+      "acceptance": [
+        "Compile pinned source closure only and execute fixed main in temporary working directory; retain local receipt, actual exit and output.",
+        "A failed test is evidence, not success; no private corpus, hardware, paid inference or Git writes."
       ],
-      "required_files": [
-        "java/tests/NativeCorpusBenchmark.java"
+      "depends_on": [],
+      "scope": [
+        "java/tests/NativeQuoteAnchorsTest.java",
+        "java/src/capabilities/NativeQuoteAnchors.java"
+      ],
+      "test_profile": "quote-anchors",
+      "test_revision": "f66dd7da2aefb96904360f3e549571bbc80a7e5d",
+      "test_blobs": {
+        "java/tests/NativeQuoteAnchorsTest.java": "3d02f16cff5a068ea30307c9b0efc28bb00d49ca",
+        "java/src/capabilities/NativeQuoteAnchors.java": "268bc60198fc4cd8a7f6ecebb2232b5d55876416"
+      },
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "reviewed-error-summary-baseline",
+      "lane": "stabilization",
+      "kind": "reviewed-test",
+      "objective": "Execute the exact committed error-summary synthetic fixture at the reviewed pre-repair revision. Record actual exit and bounded output; no inference or checkout changes.",
+      "acceptance": [
+        "Compile pinned source closure only and execute fixed main in temporary working directory; retain local receipt, actual exit and output.",
+        "A failed test is evidence, not success; no private corpus, hardware, paid inference or Git writes."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/tests/UsageErrorSummaryTest.java",
+        "java/src/shared/UsageErrorSummary.java",
+        "java/src/shared/RepositoryRoot.java"
+      ],
+      "test_profile": "error-summary",
+      "test_revision": "f66dd7da2aefb96904360f3e549571bbc80a7e5d",
+      "test_blobs": {
+        "java/tests/UsageErrorSummaryTest.java": "8eb6c9eb66a762e4853deef7e10d77cc2447c695",
+        "java/src/shared/UsageErrorSummary.java": "3e03687da31fa0a8049855fc815583c9aabd63e9",
+        "java/src/shared/RepositoryRoot.java": "40fa4d796cc68f423a61ed8308b45096dc4a760b"
+      },
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "repair-quote-anchor-contract",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Repair delivered NativeQuoteAnchors and its tests after review of Ant commit 3. Preserve public records and literal UTF-16 offsets; fix multiline context, bounds and incorrect tests.",
+      "acceptance": [
+        "Use both matchStartOffset and exclusive matchEndOffset; validate nonempty in-range offsets and nonnegative bounded context counts. Match text spans all touched lines including original CRLF and Unicode. Context counts begin outside entire matched span. Truncated flags mean actual source lines exist outside selected window; no phantom trailing empty line. Document contract.",
+        "Bound source and quote sizes, context line count and total matches (reject overflow explicitly instead of claiming uniqueness). Preserve overlapping matches, immutable result lists and source hash. Tests: multiline, invalid offsets, end-of-source, trailing newline, repeated quotes, match cap and context limit; correct inconsistent truncation assertions and remove fake hash placeholder.",
+        "Both production and test files must change. Java 17 standalone main, no JUnit. Compile and apply; planner will pin and execute reviewed result in next verification turn."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
       ],
       "apply": true,
-      "actions": [
+      "max_calls": 12,
+      "required_files": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java"
+      ],
+      "read_first": [
         {
-          "op": "create",
-          "path": "java/tests/NativeCorpusBenchmark.java",
-          "text": "import capabilities.NativeCorpus;\nimport java.nio.file.*;\nimport java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.AtomicBoolean;\nimport javax.swing.SwingUtilities;\n\n/** Synthetic-only repeatable baseline. Run main in IDEA; no private corpus or network. */\npublic final class NativeCorpusBenchmark {\n    static final int FILES=96, PARAGRAPHS=48, QUERIES=24;\n    static long ms(long ns){return TimeUnit.NANOSECONDS.toMillis(ns);}\n    static String marker(int n){return \"marker\"+(char)('a'+n/26)+(char)('a'+n%26);}\n    static long percentile(List<Long> values,double p){\n        if(values.isEmpty())return -1;\n        var sorted=new ArrayList<>(values);Collections.sort(sorted);\n        return sorted.get(Math.max(0,(int)Math.ceil(p*sorted.size())-1));\n    }\n    static void check(boolean b,String reason){if(!b)throw new AssertionError(reason);}\n    static long heap(){Runtime r=Runtime.getRuntime();return r.totalMemory()-r.freeMemory();}\n    public static void main(String[] args)throws Exception{\n        Path temp=Files.createTempDirectory(\"corpus-benchmark\");\n        ScheduledExecutorService ticker=Executors.newSingleThreadScheduledExecutor();\n        ExecutorService scanThread=Executors.newSingleThreadExecutor();\n        AtomicBoolean pending=new AtomicBoolean();\n        List<Long> beats=Collections.synchronizedList(new ArrayList<>());\n        try{\n            Path input=Files.createDirectory(temp.resolve(\"texts\"));\n            for(int i=0;i<FILES;i++){\n                StringBuilder b=new StringBuilder();\n                for(int j=0;j<PARAGRAPHS;j++){\n                    b.append(marker(i)).append(\" river garden water passage \")\n                     .append(j).append(\" synthetic benchmark repeated terms.\\n\\n\");\n                }\n                Files.writeString(input.resolve(\"note-\"+i+\".md\"),b);\n            }\n            SwingUtilities.invokeAndWait(()->{});\n            ticker.scheduleAtFixedRate(()->{\n                if(pending.compareAndSet(false,true)){\n                    long start=System.nanoTime();\n                    SwingUtilities.invokeLater(()->{\n                        beats.add(System.nanoTime()-start);pending.set(false);\n                    });\n                }\n            },0,20,TimeUnit.MILLISECONDS);\n            NativeCorpus writer=new NativeCorpus(temp.resolve(\"index\"));\n            NativeCorpus reader=new NativeCorpus(temp.resolve(\"index\"));\n            long initialHeap=heap(),start=System.nanoTime();\n            Future<?> scan=scanThread.submit(()->{\n                try{writer.scan(input,m->{},()->Thread.currentThread().isInterrupted());}\n                catch(Exception ex){throw new CompletionException(ex);}\n            });\n            List<Long> concurrent=new ArrayList<>();\n            int probes=0;\n            while(!scan.isDone()&&probes++<100){\n                long q=System.nanoTime();reader.search(marker(0),10);\n                concurrent.add(System.nanoTime()-q);\n                Thread.sleep(20);\n            }\n            scan.get(120,TimeUnit.SECONDS);\n            long indexNs=System.nanoTime()-start;\n            ticker.shutdownNow();\n            SwingUtilities.invokeAndWait(()->{});\n            check(((Number)writer.stats().get(\"files\")).intValue()==FILES,\"source count\");\n            List<Long> first=new ArrayList<>(),warm=new ArrayList<>();\n            for(int i=1;i<=QUERIES;i++){\n                String query=marker(i)+\" river\";\n                long q=System.nanoTime();var a=reader.search(query,10);first.add(System.nanoTime()-q);\n                check(!a.isEmpty(),\"expected hit \"+i);\n                q=System.nanoTime();var b=reader.search(query,10);warm.add(System.nanoTime()-q);\n                check(a.equals(b),\"cached results differ\");\n                check(reader.passage(a.get(0).get(\"id\")).get(\"body\").toString().contains(marker(i)),\"provenance\");\n            }\n            check(reader.search(\"nonexistentzzmarker\",10).isEmpty(),\"absent term\");\n            System.out.printf(Locale.ROOT,\"files=%d input_paragraphs=%d index_ms=%d files_per_second=%.2f%n\",\n                FILES,FILES*PARAGRAPHS,ms(indexNs),FILES*1e9/indexNs);\n            System.out.printf(\"first_query_p50_ms=%d first_query_p95_ms=%d warm_p95_ms=%d%n\",\n                ms(percentile(first,.50)),ms(percentile(first,.95)),ms(percentile(warm,.95)));\n            System.out.printf(\"concurrent_queries=%d concurrent_p95_ns=%d edt_samples=%d edt_p95_ns=%d heap_delta_bytes=%d%n\",\n                concurrent.size(),percentile(concurrent,.95),beats.size(),percentile(beats,.95),heap()-initialHeap);\n            System.out.println(\"First-query measurements are not OS-cache-cold; heap delta is not peak memory.\");\n            System.out.println(\"NativeCorpusBenchmark completed; compare identical fixture and environment before/after.\");\n        }finally{\n            ticker.shutdownNow();scanThread.shutdownNow();\n            if(!scanThread.awaitTermination(10,TimeUnit.SECONDS)){\n                System.err.println(\"Scan still stopping; synthetic temporary directory retained.\");\n            }else try(var paths=Files.walk(temp)){\n                for(Path path:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);\n            }\n        }\n    }\n}\n"
+          "path": "java/src/capabilities/NativeQuoteAnchors.java",
+          "start": 1,
+          "count": 150
+        },
+        {
+          "path": "java/tests/NativeQuoteAnchorsTest.java",
+          "start": 1,
+          "count": 180
+        }
+      ],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "repair-error-summary-contract",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Repair delivered UsageErrorSummary and fixture. Use existing shared.Json; return safe repeatable schema-1 session aggregates, not arbitrary log metadata.",
+      "acceptance": [
+        "Remove static processedFiles and bespoke JSON parser; use shared.Json. Each call independently scans bounded regular local JSONL files, identifies valid schema-1 session_start with valid session ID, deduplicates sessions deterministically, tolerates malformed/incomplete tails, skips unreadable files and malformed frames without discarding valid groups. Avoid symlinks and oversized reads; enforce file count/total-byte/group/count caps.",
+        "Never emit arbitrary instrument, operation, type or frame source strings. Use conservative finite known-ID allowlists informed by UsageTelemetry/ErrorDetails; unknowns map to fixed other categories. Source is a known repository identifier, not a path. No raw exception message or user content. Preserve ErrorGroup API; document counting of multiple frames.",
+        "Tests: repeated call stability, same session under two filenames, append/new error visibility, malformed frames/tails, unsafe metadata rejection, count bounds and real schema-1 writer shape. Java 17 standalone main, both files change. Compile/apply; planner will pin and execute reviewed result next."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java",
+        "java/src/shared/Json.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/shared/ErrorDetails.java",
+        "docs/PLAYGROUND-TELEMETRY.md"
+      ],
+      "apply": true,
+      "max_calls": 16,
+      "required_files": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java"
+      ],
+      "write_scope": [
+        "java/src/shared/UsageErrorSummary.java",
+        "java/tests/UsageErrorSummaryTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/shared/UsageErrorSummary.java",
+          "start": 1,
+          "count": 145
+        },
+        {
+          "path": "java/tests/UsageErrorSummaryTest.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 18,
+          "count": 50
+        },
+        {
+          "path": "java/src/shared/ErrorDetails.java",
+          "start": 1,
+          "count": 50
+        },
+        {
+          "path": "java/src/shared/Json.java",
+          "start": 1,
+          "count": 100
         }
       ],
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
@@ -253,48 +401,6 @@
       }
     },
     {
-      "id": "build-15-quote-anchors",
-      "lane": "exploration",
-      "kind": "code",
-      "objective": "Implement a native quote anchoring and code-window capability for Playground Build 15. It must preserve exact source provenance and distinguish unique matches, ambiguity and no match. Do not invent or alter existing conversation import formats.",
-      "acceptance": [
-        "Create NativeQuoteAnchors.java and NativeQuoteAnchorsTest.java only. Accept explicit source identifier, bounded text and literal nonempty quote; report exact UTF-16 start/end offsets, 1-based line numbers, SHA-256 of source text and all bounded matches, including overlapping matches if documented.",
-        "Offer a bounded source-line context window around a selected match, preserving original line endings and exact quote. Label ambiguity and truncation; never choose an arbitrary duplicate as uniquely anchored; no fuzzy matching or filesystem mutation.",
-        "Regression source covers repeated quotes, CRLF, Unicode, no match, context boundaries and limit behavior. Compile and apply.",
-        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
-      ],
-      "depends_on": [],
-      "scope": [
-        "java/src/capabilities/NativeQuoteAnchors.java",
-        "java/tests/NativeQuoteAnchorsTest.java",
-        "java/src/capabilities/CorpusImport.java",
-        "java/src/capabilities/NativeCorpus.java"
-      ],
-      "apply": true,
-      "read_first": [
-        {
-          "path": "java/src/capabilities/CorpusImport.java",
-          "start": 20,
-          "count": 40
-        },
-        {
-          "path": "java/src/capabilities/NativeCorpus.java",
-          "start": 238,
-          "count": 57
-        }
-      ],
-      "max_calls": 10,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
-      "required_files": [
-        "java/src/capabilities/NativeQuoteAnchors.java",
-        "java/tests/NativeQuoteAnchorsTest.java"
-      ],
-      "write_scope": [
-        "java/src/capabilities/NativeQuoteAnchors.java",
-        "java/tests/NativeQuoteAnchorsTest.java"
-      ]
-    },
-    {
       "id": "build-22-graph-traversal",
       "lane": "exploration",
       "kind": "code",
@@ -377,54 +483,2775 @@
       ]
     },
     {
-      "id": "review-error-groups",
+      "id": "c01-corpus-cancellation-fixture",
       "lane": "stabilization",
       "kind": "code",
-      "objective": "Add an independent native Java error-summary helper (shared/UsageErrorSummary.java), reading local schema-1 JSONL and grouping safe fixed instrument, operation, type, source location and counts. No modifications to existing telemetry writer or colony engine. Do not expose raw log content.",
+      "objective": "Add a synthetic cancellation and concurrent-reader regression for NativeCorpus.",
       "acceptance": [
-        "Native helper and fixture regression source; deduplicate session IDs, skip malformed or incomplete tails, bound file reads, filter unsafe metadata; no raw error messages",
-        "Make actual Java changes and verify them; no Python or external dependencies.",
-        "Java 17, no preview features or JUnit. Standalone main regression. Host verifies required files after mutations without requiring a separate finish command."
+        "Temporary independent corpus; cancel scan and search, check no partially published source, reopening works, readers remain correct; bounded wait and deterministic latches rather than sleeps where possible. No modifying production index.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
       ],
-      "depends_on": [
-        "audit-telemetry"
-      ],
+      "depends_on": [],
       "scope": [
-        "java/src/shared/UsageErrorSummary.java",
-        "java/tests/UsageErrorSummaryTest.java",
-        "docs/PLAYGROUND-TELEMETRY.md",
-        "java/src/shared/UsageTelemetry.java",
-        "java/src/shared/ErrorDetails.java",
-        "java/src/shared/Json.java"
+        "java/tests/NativeCorpusCancellationTest.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/NativeCorpusSession.java",
+        "java/tests/NativeCorpusTest.java",
+        "java/tests/NativeCorpusPerformanceTest.java"
       ],
-      "max_calls": 10,
       "apply": true,
+      "required_files": [
+        "java/tests/NativeCorpusCancellationTest.java"
+      ],
+      "required_changed_files": [
+        "java/tests/NativeCorpusCancellationTest.java"
+      ],
+      "write_scope": [
+        "java/tests/NativeCorpusCancellationTest.java"
+      ],
       "read_first": [
         {
-          "path": "java/src/shared/UsageTelemetry.java",
-          "start": 150,
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
           "count": 100
         },
         {
-          "path": "java/src/shared/ErrorDetails.java",
+          "path": "java/src/capabilities/NativeCorpusSession.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/tests/NativeCorpusTest.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/tests/NativeCorpusPerformanceTest.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 8,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c01-corpus-ranking-fixture",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Protect exact current BM25 and phrase/provenance semantics before optimization.",
+      "acceptance": [
+        "Independent small mathematical BM25 oracle for fixed documents, rare/common terms, ties, multi-term AND, ordered phrases, replacement and reopened index. Compare order and scores using documented tolerance; do not change ranking implementation to fit fixture.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/tests/NativeCorpusRankingTest.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/CorpusRouting.java",
+        "java/tests/NativeCorpusTest.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/tests/NativeCorpusRankingTest.java"
+      ],
+      "required_changed_files": [
+        "java/tests/NativeCorpusRankingTest.java"
+      ],
+      "write_scope": [
+        "java/tests/NativeCorpusRankingTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/CorpusRouting.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/tests/NativeCorpusTest.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 8,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c01-benchmark-measurement-quality",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Improve existing benchmark instrumentation without changing the corpus engine.",
+      "acceptance": [
+        "Measure writer completion timestamp inside writer task, separate uncontended versus concurrent indexing, record query latency in micro/nanoseconds, bounded sampled heap peak and cancellation latency. Keep original fixed workload and original metrics for comparison. Do not call OS-cache-cold what is merely first-query. No fabricated timings.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "reviewed-corpus-benchmark-baseline"
+      ],
+      "scope": [
+        "java/tests/NativeCorpusBenchmark.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/tests/NativeCorpusPerformanceTest.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/tests/NativeCorpusBenchmark.java"
+      ],
+      "required_changed_files": [
+        "java/tests/NativeCorpusBenchmark.java"
+      ],
+      "write_scope": [
+        "java/tests/NativeCorpusBenchmark.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/tests/NativeCorpusBenchmark.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/tests/NativeCorpusPerformanceTest.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 10,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c01-corpus-query-io",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Optimize a measured/structurally evidenced NativeCorpus query I/O bottleneck, preserving all results and disk compatibility.",
+      "acceptance": [
+        "Use actual synthetic baseline receipt supplied by supervisor. Inspect searchUnlocked, bucket/segment opens and hit extraction. Choose a bounded change that removes repeated reads (e.g. group hit loads by segment or reuse bounded readers), never approximate DF or skip valid matches. Add instrumentation or deterministic operation-count fixture, not fabricated speedup. Preserve existing source/manifest/segment format; test rank and provenance.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "reviewed-corpus-benchmark-baseline",
+        "c01-corpus-ranking-fixture"
+      ],
+      "scope": [
+        "java/src/capabilities/NativeCorpus.java",
+        "java/tests/NativeCorpusQueryIoTest.java",
+        "java/src/capabilities/CorpusRouting.java",
+        "java/tests/NativeCorpusBenchmark.java",
+        "java/tests/NativeCorpusRankingTest.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/NativeCorpus.java",
+        "java/tests/NativeCorpusQueryIoTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeCorpus.java",
+        "java/tests/NativeCorpusQueryIoTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeCorpus.java",
+        "java/tests/NativeCorpusQueryIoTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/CorpusRouting.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/tests/NativeCorpusBenchmark.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/tests/NativeCorpusRankingTest.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c01-corpus-index-io",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Improve corpus indexing I/O after query optimization without reimporting old data.",
+      "acceptance": [
+        "Inspect real scanOne, writeSegment, catalog publication and unchanged-file path; remove redundant catalog/I/O work only if source evidence supports it. Preserve atomic publish, cancellation and readers, existing format and replacement. Test rescan, aborted scan, reopen and old segment compatibility. No speed claims without measured execution.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c01-corpus-query-io"
+      ],
+      "scope": [
+        "java/src/capabilities/NativeCorpus.java",
+        "java/tests/NativeCorpusIndexIoTest.java",
+        "java/src/capabilities/CorpusImport.java",
+        "java/src/capabilities/CorpusRouting.java",
+        "java/tests/NativeCorpusBenchmark.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/NativeCorpus.java",
+        "java/tests/NativeCorpusIndexIoTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeCorpus.java",
+        "java/tests/NativeCorpusIndexIoTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeCorpus.java",
+        "java/tests/NativeCorpusIndexIoTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/CorpusImport.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/CorpusRouting.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/tests/NativeCorpusBenchmark.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c02-latest-work-queue",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Implement a reusable cancellable latest-request-wins background queue for text UI consumers.",
+      "acceptance": [
+        "One bounded worker per instance, coalesces pending work, passes cancellation signal, completion delivered via supplied dispatcher only for current request. Close cancels and never blocks EDT. Deterministic latch fixture for stale results, queue bounds, cancellation and close. No Swing dependency in core.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/tests/NativeLatestWorkTest.java",
+        "java/src/capabilities/NativeCorpusSession.java",
+        "java/src/toys/GermariumLibrary.java",
+        "java/src/toys/CorpusPlayground.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/tests/NativeLatestWorkTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/tests/NativeLatestWorkTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/tests/NativeLatestWorkTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeCorpusSession.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/GermariumLibrary.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/CorpusPlayground.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c02-index-session-lifecycle",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Give NativeCorpusSession precise progress, cancellation and lifetime behavior.",
+      "acceptance": [
+        "Preserve existing public start/optimize/progress/stop/close methods. Nonblocking close, terminal status on cancellation/success/failure, no stale running flag, prevent overlapping scan, clear pending safely. Test with temporary corpus or injected bounded worker; no raw paths in telemetry.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c01-corpus-cancellation-fixture"
+      ],
+      "scope": [
+        "java/src/capabilities/NativeCorpusSession.java",
+        "java/tests/NativeCorpusSessionTest.java",
+        "java/src/capabilities/NativeCorpus.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/NativeCorpusSession.java",
+        "java/tests/NativeCorpusSessionTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeCorpusSession.java",
+        "java/tests/NativeCorpusSessionTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeCorpusSession.java",
+        "java/tests/NativeCorpusSessionTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeCorpusSession.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c04-body-protocol-v2",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Implement a versioned body-control wire codec independent of the running v1 BodyIpc.",
+      "acceptance": [
+        "Fixed binary format with magic/version/message kind/session/episode/sequence, anatomy channel IDs and bounds, reset/fitness/request/reply types, finite signals, exact length validation and immutable defensive arrays. Golden byte fixtures, wrong version, malformed data and stale sequence cases. Do not change v1 or claim Ganglion compatibility; counterpart review required.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/BodyProtocolV2.java",
+        "java/tests/BodyProtocolV2Test.java",
+        "java/src/capabilities/BodyIpc.java",
+        "java/src/capabilities/NativeFileChannel.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/BodyProtocolV2.java",
+        "java/tests/BodyProtocolV2Test.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/BodyProtocolV2.java",
+        "java/tests/BodyProtocolV2Test.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/BodyProtocolV2.java",
+        "java/tests/BodyProtocolV2Test.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/BodyIpc.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeFileChannel.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c04-body-episode-state",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Implement body episode/control-state rules for the proposed v2 protocol.",
+      "acceptance": [
+        "Per session and episode monotonic sequence, reset invalidates previous replies, channel identity/shape match, finite score, bounded histories and safe zero outputs for timeout/disconnect/stale replies. Pure deterministic tests, no file/network calls.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c04-body-protocol-v2"
+      ],
+      "scope": [
+        "java/src/capabilities/BodyEpisodeState.java",
+        "java/tests/BodyEpisodeStateTest.java",
+        "java/src/capabilities/BodyProtocolV2.java",
+        "java/src/capabilities/BodyIpc.java",
+        "java/src/capabilities/GenefallEpisodeComparison.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/BodyEpisodeState.java",
+        "java/tests/BodyEpisodeStateTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/BodyEpisodeState.java",
+        "java/tests/BodyEpisodeStateTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/BodyEpisodeState.java",
+        "java/tests/BodyEpisodeStateTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/BodyProtocolV2.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/BodyIpc.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/GenefallEpisodeComparison.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c04-body-ipc-v1-regression",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Exercise current BodyIpc client/server on disposable local queues.",
+      "acceptance": [
+        "Two actual endpoints, finite analogue outputs, stale reply and disconnect behavior, fresh session isolation, bounded timeouts and cleanup; no hardware. Use package capabilities if needed. Do not change production v1.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/tests/BodyIpcLifecycleTest.java",
+        "java/src/capabilities/BodyIpc.java",
+        "java/src/capabilities/NativeFileChannel.java",
+        "java/tests/capabilities/BodyIpcTest.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/tests/BodyIpcLifecycleTest.java"
+      ],
+      "required_changed_files": [
+        "java/tests/BodyIpcLifecycleTest.java"
+      ],
+      "write_scope": [
+        "java/tests/BodyIpcLifecycleTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/BodyIpc.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeFileChannel.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/tests/capabilities/BodyIpcTest.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 8,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c05-passage-material",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Introduce a bounded immutable provenance-bearing passage value with exact original text and derived byte material.",
+      "acceptance": [
+        "Adapter for actual search/passage map fields; retain source locator, revision/content digest when available and stable ID, never invent source. UTF-8 material conversion bounded at complete code points, defensive values, explicit invalid input. Test Unicode, truncation, exact identity.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/PassageMaterial.java",
+        "java/tests/PassageMaterialTest.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/CorpusExploration.java",
+        "java/src/capabilities/NativeKeflex.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/PassageMaterial.java",
+        "java/tests/PassageMaterialTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/PassageMaterial.java",
+        "java/tests/PassageMaterialTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/PassageMaterial.java",
+        "java/tests/PassageMaterialTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/CorpusExploration.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeKeflex.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c05-genome-tone",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Implement a playable deterministic genome-to-tone operation using real native synthesis.",
+      "acceptance": [
+        "Use NativeKeflex draws to map byte genome to bounded musical frequency/pan/duration and NativeTones or shared native oscillator to generate actual PCM. Return seed/parameter recipe and Clip, reproducible, finite, bounded output; no implicit playback. Test exact replay and empty/oversized input.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/GenomeTone.java",
+        "java/tests/GenomeToneTest.java",
+        "java/src/capabilities/NativeKeflex.java",
+        "java/src/capabilities/NativeTones.java",
+        "java/src/capabilities/NativeAudio.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/GenomeTone.java",
+        "java/tests/GenomeToneTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeTone.java",
+        "java/tests/GenomeToneTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeTone.java",
+        "java/tests/GenomeToneTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeKeflex.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeTones.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c05-signal-value",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Implement a bounded immutable tensor/sample value for cross-capability operations, without a new framework.",
+      "acceptance": [
+        "Shape validation, finite values, defensive copies, maximum sample count, explicit units/channel semantics. Convert bounded audio clip to/from sample representation without silent reinterpretation. Test dimensions, invalid values, round trip and bounds.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SignalValue.java",
+        "java/tests/SignalValueTest.java",
+        "java/src/capabilities/NativeAudio.java",
+        "java/src/capabilities/NativeSignal.java",
+        "java/src/capabilities/BodyIpc.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/SignalValue.java",
+        "java/tests/SignalValueTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SignalValue.java",
+        "java/tests/SignalValueTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SignalValue.java",
+        "java/tests/SignalValueTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeSignal.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/BodyIpc.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c06-genome-neighborhood",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Build deterministic genome-driven lexical neighborhood exploration over the shared corpus.",
+      "acceptance": [
+        "Derive repeatable term selection from genome and actual passage words; run real bounded corpus searches, retain source/result IDs and exact query/seed trace. Distinguish lexical results from semantic similarity. Exclude recent visited IDs optionally; cancellation support. Synthetic indexed fixtures, no LLM.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c05-passage-material"
+      ],
+      "scope": [
+        "java/src/capabilities/GenomeNeighborhood.java",
+        "java/tests/GenomeNeighborhoodTest.java",
+        "java/src/capabilities/PassageMaterial.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/NativeKeflex.java",
+        "java/src/capabilities/CorpusExploration.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/GenomeNeighborhood.java",
+        "java/tests/GenomeNeighborhoodTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeNeighborhood.java",
+        "java/tests/GenomeNeighborhoodTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeNeighborhood.java",
+        "java/tests/GenomeNeighborhoodTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeKeflex.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/CorpusExploration.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c06-specimen-lineage",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Implement bounded document/genome specimen ancestry and reversible navigation.",
+      "acceptance": [
+        "Immutable snapshot of bytes, parent IDs, source references, operation recipe and seed, bounded collection and explicit selection/back/branch. Dedup by documented identity without dropping different lineages. Tests for branching, mutation isolation, invalid parent and cap.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c05-passage-material"
+      ],
+      "scope": [
+        "java/src/capabilities/GenomeLineage.java",
+        "java/tests/GenomeLineageTest.java",
+        "java/src/capabilities/PassageMaterial.java",
+        "java/src/capabilities/NativeGenetics.java",
+        "java/src/capabilities/NativeKeflex.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/GenomeLineage.java",
+        "java/tests/GenomeLineageTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeLineage.java",
+        "java/tests/GenomeLineageTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeLineage.java",
+        "java/tests/GenomeLineageTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeGenetics.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeKeflex.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c07-sound-terrarium-core",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Port actual sound-creature ecology from the archived Python Sound Terrarium into native Java.",
+      "acceptance": [
+        "Use bounded world and actual clips; deterministic motion and reflection, contact-entry-only reproduction with age gating, crossfade and bounded playback-rate mutation, generation/parent IDs. No audio device access in simulation. Tests for no repeated births during sustained contact, deterministic seed, finite PCM and population cap.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/tests/SoundTerrariumTest.java",
+        "scratch/gensound/sound_terrarium.py",
+        "java/src/capabilities/NativeAudio.java",
+        "java/src/capabilities/NativeComposition.java",
+        "java/src/capabilities/NativeSignal.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/tests/SoundTerrariumTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/tests/SoundTerrariumTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/tests/SoundTerrariumTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "scratch/gensound/sound_terrarium.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeComposition.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeSignal.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c07-acoustic-field",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Implement bounded stereo distance/pan mixing for nearby sound creatures.",
+      "acceptance": [
+        "Use real clips and listener position, deterministic attenuation/pan, voice limit, bounded block, smooth gain/finite output, avoid clipping, no implicit device playback. Test left/right orientation, near/far, silence, multiple overlapping sounds.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c07-sound-terrarium-core"
+      ],
+      "scope": [
+        "java/src/capabilities/TerrariumMix.java",
+        "java/tests/TerrariumMixTest.java",
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/src/capabilities/NativeAudio.java",
+        "java/src/capabilities/NativeTones.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/TerrariumMix.java",
+        "java/tests/TerrariumMixTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/TerrariumMix.java",
+        "java/tests/TerrariumMixTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/TerrariumMix.java",
+        "java/tests/TerrariumMixTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/SoundTerrarium.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeTones.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c07-clip-lineage",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Expose immutable captured sound specimens and actual clip inheritance recipes.",
+      "acceptance": [
+        "Capture and select a creature, preserve parent IDs/generation and PCM, derive bounded reproducible clip breeding recipe, defensive copies and clip hashes; export handled by existing NativeAudio. Regression for lineage, reset, clipping and sample bounds.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c07-sound-terrarium-core"
+      ],
+      "scope": [
+        "java/src/capabilities/SoundLineage.java",
+        "java/tests/SoundLineageTest.java",
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/src/capabilities/NativeAudio.java",
+        "java/src/capabilities/NativeComposition.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/SoundLineage.java",
+        "java/tests/SoundLineageTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundLineage.java",
+        "java/tests/SoundLineageTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SoundLineage.java",
+        "java/tests/SoundLineageTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/SoundTerrarium.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeComposition.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c08-genome-specimen-store",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Save and reopen the actual genome lineage collection via explicit local paths.",
+      "acceptance": [
+        "Versioned bounded format, atomic replacement, strict validation of IDs/parents/byte lengths, preserve hashes and exact recipe; no original sources modified, no default path indexing or network. Temporary-file roundtrip, malformed and interrupted save cases.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c06-specimen-lineage"
+      ],
+      "scope": [
+        "java/src/capabilities/GenomeSpecimenStore.java",
+        "java/tests/GenomeSpecimenStoreTest.java",
+        "java/src/capabilities/GenomeLineage.java",
+        "java/src/capabilities/PassageMaterial.java",
+        "java/src/shared/Json.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/GenomeSpecimenStore.java",
+        "java/tests/GenomeSpecimenStoreTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeSpecimenStore.java",
+        "java/tests/GenomeSpecimenStoreTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeSpecimenStore.java",
+        "java/tests/GenomeSpecimenStoreTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/GenomeLineage.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
           "start": 1,
           "count": 100
         },
         {
           "path": "java/src/shared/Json.java",
           "start": 1,
-          "count": 110
+          "count": 100
         }
       ],
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c08-sound-world-store",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Save/reopen a sound terrarium snapshot with clips and lineage.",
+      "acceptance": [
+        "Versioned bounded local archive, no arbitrary extraction, exact PCM and state/seed/position/parent identity, atomic writes and strict limits. Roundtrip and malformed/truncated tests. No implicit audio playback.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c07-clip-lineage"
+      ],
+      "scope": [
+        "java/src/capabilities/SoundWorldStore.java",
+        "java/tests/SoundWorldStoreTest.java",
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/src/capabilities/SoundLineage.java",
+        "java/src/capabilities/NativeAudio.java",
+        "java/src/shared/Json.java"
+      ],
+      "apply": true,
       "required_files": [
-        "java/src/shared/UsageErrorSummary.java",
-        "java/tests/UsageErrorSummaryTest.java"
+        "java/src/capabilities/SoundWorldStore.java",
+        "java/tests/SoundWorldStoreTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SoundWorldStore.java",
+        "java/tests/SoundWorldStoreTest.java"
       ],
       "write_scope": [
-        "java/src/shared/UsageErrorSummary.java",
-        "java/tests/UsageErrorSummaryTest.java"
-      ]
+        "java/src/capabilities/SoundWorldStore.java",
+        "java/tests/SoundWorldStoreTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/SoundTerrarium.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/SoundLineage.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/Json.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c09-association-collisions",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Recover the association/collision prompt machinery as an inspectable offline request builder and lineage contract.",
+      "acceptance": [
+        "Preserve original prompt intent (not generic philosophy; both associations materially affect third idea), exact source excerpts and distinct source/synthesis labels. Build bounded prompt and parse candidate output locally; no HTTP calls, no false quote. Deterministic fixture for repeated and malformed candidates.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c05-passage-material",
+        "c06-specimen-lineage"
+      ],
+      "scope": [
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/tests/ThoughtCollisionsTest.java",
+        "scratch/thought/novel_thought_pipeline.py",
+        "java/src/capabilities/PassageMaterial.java",
+        "java/src/capabilities/GenomeLineage.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/tests/ThoughtCollisionsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/tests/ThoughtCollisionsTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/tests/ThoughtCollisionsTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "scratch/thought/novel_thought_pipeline.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/GenomeLineage.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c09-novelty-ledger",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Implement local novelty and ancestry tracking for thought breeding.",
+      "acceptance": [
+        "Normalize exact duplicates, ancestry and recently visited IDs with bounded history. Keep lexical near-duplicate heuristic separate from exact duplicates, expose reason, allow explicit revisit, no model claims of semantic novelty. Fixture for branching and repeats.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c09-association-collisions",
+        "build-12-token-spans"
+      ],
+      "scope": [
+        "java/src/capabilities/ThoughtNovelty.java",
+        "java/tests/ThoughtNoveltyTest.java",
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/src/capabilities/GenomeLineage.java",
+        "java/src/capabilities/NativeLanguage.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ThoughtNovelty.java",
+        "java/tests/ThoughtNoveltyTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ThoughtNovelty.java",
+        "java/tests/ThoughtNoveltyTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ThoughtNovelty.java",
+        "java/tests/ThoughtNoveltyTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/ThoughtCollisions.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/GenomeLineage.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeLanguage.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c09-offline-thought-exploration",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Compose document neighborhoods, source-backed association fragments and novelty into an offline exploration operation.",
+      "acceptance": [
+        "Select two actual source-backed fragments from separate parents with deterministic seeds, return candidate prompts and visible ancestry; distinguish juxtaposition from generated third idea. No paid requests or invented semantic output. Tests for replay, source integrity and exhausted search.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c06-genome-neighborhood",
+        "c09-novelty-ledger"
+      ],
+      "scope": [
+        "java/src/capabilities/ThoughtExploration.java",
+        "java/tests/ThoughtExplorationTest.java",
+        "java/src/capabilities/GenomeNeighborhood.java",
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/src/capabilities/ThoughtNovelty.java",
+        "java/src/capabilities/PassageMaterial.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ThoughtExploration.java",
+        "java/tests/ThoughtExplorationTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ThoughtExploration.java",
+        "java/tests/ThoughtExplorationTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ThoughtExploration.java",
+        "java/tests/ThoughtExplorationTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/GenomeNeighborhood.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ThoughtCollisions.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ThoughtNovelty.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c10-episode-population",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Build a pure population/episode ledger for accepted versus candidate body/brain pairs.",
+      "acceptance": [
+        "Track bounded specimen IDs, graph checkpoint references and immutable parent lineage. Pair only same-condition completed episodes, preserve accepted parent on invalid/missing comparison, expose measured deltas, never fabricate fitness. Tests for rejection/acceptance and independent sessions.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c04-body-episode-state"
+      ],
+      "scope": [
+        "java/src/capabilities/GenefallPopulation.java",
+        "java/tests/GenefallPopulationTest.java",
+        "java/src/capabilities/Genefall.java",
+        "java/src/capabilities/GenefallEpisodeComparison.java",
+        "java/src/capabilities/BodyEpisodeState.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/GenefallPopulation.java",
+        "java/tests/GenefallPopulationTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenefallPopulation.java",
+        "java/tests/GenefallPopulationTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenefallPopulation.java",
+        "java/tests/GenefallPopulationTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/Genefall.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/GenefallEpisodeComparison.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/BodyEpisodeState.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c10-body-session-directory",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Implement bounded registry of independent body sessions for future external controller multiplexing.",
+      "acceptance": [
+        "Unique validated session identifiers, isolated queue namespace mapping, explicit close/expiry and bounded active sessions; no arbitrary directory traversal, no overwrite of active descriptors. Test isolation and stale session. Do not modify active v1 endpoint or sibling repo.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c04-body-episode-state"
+      ],
+      "scope": [
+        "java/src/capabilities/BodySessionDirectory.java",
+        "java/tests/BodySessionDirectoryTest.java",
+        "java/src/capabilities/BodyIpc.java",
+        "java/src/capabilities/BodyProtocolV2.java",
+        "java/src/capabilities/BodyEpisodeState.java",
+        "java/src/capabilities/NativeFileChannel.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/BodySessionDirectory.java",
+        "java/tests/BodySessionDirectoryTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/BodySessionDirectory.java",
+        "java/tests/BodySessionDirectoryTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/BodySessionDirectory.java",
+        "java/tests/BodySessionDirectoryTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/BodyIpc.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/BodyProtocolV2.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/BodyEpisodeState.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeFileChannel.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c11-acoustic-observation",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Turn actual audio clips into bounded controller observations and controllable synthesis inputs.",
+      "acceptance": [
+        "Use existing pitch/RMS/spectral or centroid primitives, finite normalized feature vector with documented units and silence handling; bounded output controls frequency/gain/pan via native synthesis. Pure fixtures with synthetic tones/silence; no devices.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c05-signal-value"
+      ],
+      "scope": [
+        "java/src/capabilities/AcousticObservation.java",
+        "java/tests/AcousticObservationTest.java",
+        "java/src/capabilities/SignalValue.java",
+        "java/src/capabilities/NativeSignal.java",
+        "java/src/capabilities/NativeAudio.java",
+        "java/src/capabilities/NativeTones.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/AcousticObservation.java",
+        "java/tests/AcousticObservationTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/AcousticObservation.java",
+        "java/tests/AcousticObservationTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/AcousticObservation.java",
+        "java/tests/AcousticObservationTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/SignalValue.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeSignal.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeTones.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c11-acoustic-controller",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Connect acoustic observations and per-creature controller actions through an explicit testable interface.",
+      "acceptance": [
+        "Bounded controller input/output, pluggable offline deterministic fixture controller, timeout/invalid output relaxes actions, distinguish learned/external/replay/random source. Real sound changes and motion from valid actions, no fake learning or Ganglion integration claims.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c11-acoustic-observation",
+        "c07-sound-terrarium-core",
+        "c04-body-protocol-v2"
+      ],
+      "scope": [
+        "java/src/capabilities/AcousticController.java",
+        "java/tests/AcousticControllerTest.java",
+        "java/src/capabilities/AcousticObservation.java",
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/src/capabilities/BodyProtocolV2.java",
+        "java/src/capabilities/SignalValue.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/AcousticController.java",
+        "java/tests/AcousticControllerTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/AcousticController.java",
+        "java/tests/AcousticControllerTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/AcousticController.java",
+        "java/tests/AcousticControllerTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/AcousticObservation.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/SoundTerrarium.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/BodyProtocolV2.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/SignalValue.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c12-operation-contract",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Define only the typed operation descriptors and value contracts consumed by the upcoming patch graph.",
+      "acceptance": [
+        "Named input/output ports, finite known value kinds (text, passage, genome, audio, signal), bounds, explicit failure, immutable recipe and provenance. Real adapters for passage->genome and genome->tone; no plugin discovery, network, eval, or reflection execution. Fixture runs both adapters.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c05-passage-material",
+        "c05-signal-value",
+        "c05-genome-tone"
+      ],
+      "scope": [
+        "java/src/capabilities/NativeOperation.java",
+        "java/tests/NativeOperationTest.java",
+        "java/src/capabilities/PassageMaterial.java",
+        "java/src/capabilities/SignalValue.java",
+        "java/src/capabilities/GenomeTone.java",
+        "java/src/capabilities/NativeAudio.java",
+        "src/flowtext/dags/interfaces.py"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/NativeOperation.java",
+        "java/tests/NativeOperationTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeOperation.java",
+        "java/tests/NativeOperationTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeOperation.java",
+        "java/tests/NativeOperationTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/SignalValue.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/GenomeTone.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c12-patch-executor",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Implement a small typed patch executor using Flowtext's named port and ordered-contribution semantics.",
+      "acceptance": [
+        "Reject missing nodes, invalid ports/types, cycles and recursion; deterministic topological step/trace, bounded node/edge/value counts and cancellation; no arbitrary executable source. Tests for branched inputs, nested/reused recipe if supported and errors.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c12-operation-contract"
+      ],
+      "scope": [
+        "java/src/capabilities/NativePatchGraph.java",
+        "java/tests/NativePatchGraphTest.java",
+        "java/src/capabilities/NativeOperation.java",
+        "src/flowtext/dags/executor.py",
+        "src/flowtext/dags/interfaces.py"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/NativePatchGraph.java",
+        "java/tests/NativePatchGraphTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativePatchGraph.java",
+        "java/tests/NativePatchGraphTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativePatchGraph.java",
+        "java/tests/NativePatchGraphTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeOperation.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "src/flowtext/dags/executor.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "src/flowtext/dags/interfaces.py",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c12-patch-recipes",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Deliver real built-in recipes and persistence for the patch graph.",
+      "acceptance": [
+        "Three runnable local recipes with actual data: passage->genome->tone, genome->signal, audio->observations (extend known operation descriptors locally only as supported). Versioned local serialization using existing Json, fixed registry and strict bounds; tests replay and reject unknown operations.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c12-patch-executor",
+        "c11-acoustic-observation"
+      ],
+      "scope": [
+        "java/src/capabilities/NativePatchRecipes.java",
+        "java/tests/NativePatchRecipesTest.java",
+        "java/src/capabilities/NativePatchGraph.java",
+        "java/src/capabilities/NativeOperation.java",
+        "java/src/capabilities/AcousticObservation.java",
+        "java/src/capabilities/GenomeTone.java",
+        "java/src/shared/Json.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/NativePatchRecipes.java",
+        "java/tests/NativePatchRecipesTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativePatchRecipes.java",
+        "java/tests/NativePatchRecipesTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativePatchRecipes.java",
+        "java/tests/NativePatchRecipesTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativePatchGraph.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeOperation.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AcousticObservation.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/GenomeTone.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c13-word-learning",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Port the original Word Garden selection mechanic, not a generic random-word generator.",
+      "acceptance": [
+        "Preserve original transition/feedback policy where present; seeded bounded generation, accept/reject affects subsequent candidate distribution, reset and transparent counts. Exact Unicode/token policy documented, no claims of acoustic learning. Fixture checks deterministic seed and feedback.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "build-12-token-spans"
+      ],
+      "scope": [
+        "java/src/capabilities/NativeWordGarden.java",
+        "java/tests/NativeWordGardenTest.java",
+        "src/forbantearny/language/words.py",
+        "scratch/language/word_garden.py",
+        "java/src/capabilities/NativeLanguage.java",
+        "java/src/capabilities/NativeKeflex.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/NativeWordGarden.java",
+        "java/tests/NativeWordGardenTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeWordGarden.java",
+        "java/tests/NativeWordGardenTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeWordGarden.java",
+        "java/tests/NativeWordGardenTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "src/forbantearny/language/words.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "scratch/language/word_garden.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeLanguage.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeKeflex.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c13-language-inspection",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Assemble token and sentence spans into a comparison model for a real language instrument.",
+      "acceptance": [
+        "Compare actual available native tokenizers, exact offsets and sentence spans, bounded text; align overlaps without losing whitespace or Unicode; explicitly distinguish optional unavailable NLP. Tests for CRLF, punctuation, supplementary characters and bounds.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "build-12-token-spans"
+      ],
+      "scope": [
+        "java/src/capabilities/LanguageInspection.java",
+        "java/tests/LanguageInspectionTest.java",
+        "java/src/capabilities/NativeLanguage.java",
+        "src/forbantearny/language/text.py",
+        "src/forbantearny/language/search.py"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/LanguageInspection.java",
+        "java/tests/LanguageInspectionTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/LanguageInspection.java",
+        "java/tests/LanguageInspectionTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/LanguageInspection.java",
+        "java/tests/LanguageInspectionTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeLanguage.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "src/forbantearny/language/text.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "src/forbantearny/language/search.py",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c14-corpus-boolean-adapter",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Bridge the existing Boolean evaluator to explicitly selected actual corpus passages without inventing a second index.",
+      "acceptance": [
+        "Evaluate bounded selected passage sets including NOT; no claim of global corpus completeness. Preserve IDs and provenance, display query parse/reasons, cancellation and explicit scope. Fixtures compare actual Boolean and lexical hits.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "build-14-boolean-search",
+        "c05-passage-material"
+      ],
+      "scope": [
+        "java/src/capabilities/CorpusBooleanAdapter.java",
+        "java/tests/CorpusBooleanAdapterTest.java",
+        "java/src/capabilities/NativeBooleanQuery.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/PassageMaterial.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/CorpusBooleanAdapter.java",
+        "java/tests/CorpusBooleanAdapterTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/CorpusBooleanAdapter.java",
+        "java/tests/CorpusBooleanAdapterTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/CorpusBooleanAdapter.java",
+        "java/tests/CorpusBooleanAdapterTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeBooleanQuery.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c14-anchored-passage",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Compose quote anchoring and shared corpus provenance into a usable exact evidence object.",
+      "acceptance": [
+        "Only exact stored passage text, source ID/digest/locator/offsets; distinguish missing, ambiguous and unique; return context, detect changed content, no fuzzy substitute or arbitrary duplicate selection. Test repeated/multiline source and revision mismatch.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "repair-quote-anchor-contract",
+        "c05-passage-material"
+      ],
+      "scope": [
+        "java/src/capabilities/AnchoredPassage.java",
+        "java/tests/AnchoredPassageTest.java",
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/src/capabilities/PassageMaterial.java",
+        "java/src/capabilities/NativeCorpus.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/AnchoredPassage.java",
+        "java/tests/AnchoredPassageTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/AnchoredPassage.java",
+        "java/tests/AnchoredPassageTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/AnchoredPassage.java",
+        "java/tests/AnchoredPassageTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeQuoteAnchors.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c14-document-neighborhood",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Build graph neighborhoods of actual linked document references and lexical search results.",
+      "acceptance": [
+        "Separate explicit Markdown links from lexical associations; exact provenance per edge, bounded selected passage graph, unresolved links marked, traversal using existing BFS/DFS and deterministic fixture. No indexing whole filesystem.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "build-22-graph-traversal",
+        "c05-passage-material"
+      ],
+      "scope": [
+        "java/src/capabilities/DocumentNeighborhood.java",
+        "java/tests/DocumentNeighborhoodTest.java",
+        "java/src/capabilities/NativeGraphTraversal.java",
+        "java/src/capabilities/PassageMaterial.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/CorpusExploration.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/DocumentNeighborhood.java",
+        "java/tests/DocumentNeighborhoodTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/DocumentNeighborhood.java",
+        "java/tests/DocumentNeighborhoodTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/DocumentNeighborhood.java",
+        "java/tests/DocumentNeighborhoodTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeGraphTraversal.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/CorpusExploration.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c15-sparse-evidence",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Recover Dumb Machine's known/unknown evidence partition and active experiment scoring as a tiny native capability.",
+      "acceptance": [
+        "Use genuine existing expected information/coverage/exploration formula; unknown vs uncertain vs observed distinct, no fake labels; bounded sparse fixture and deterministic experiment ordering. Do not fabricate missing original database schema or require LLM.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/SparseEvidence.java",
+        "java/tests/SparseEvidenceTest.java",
+        "src/dumbmachine_learning/learning/game.py",
+        "src/dumbmachine_learning/learning/information.py",
+        "src/dumbmachine_learning/models.py"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/SparseEvidence.java",
+        "java/tests/SparseEvidenceTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SparseEvidence.java",
+        "java/tests/SparseEvidenceTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SparseEvidence.java",
+        "java/tests/SparseEvidenceTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "src/dumbmachine_learning/learning/game.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "src/dumbmachine_learning/learning/information.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "src/dumbmachine_learning/models.py",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c15-experiment-game",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Implement offline experiment selection and observable learning steps over sparse evidence.",
+      "acceptance": [
+        "Explicit fixture oracle, selection reason, before/after candidate sets and known observations, replayable seed, stop on exhaustion, no paid oracle. Tests that acquisition changes evidence, unknown is not invalid.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c15-sparse-evidence"
+      ],
+      "scope": [
+        "java/src/capabilities/EvidenceExperimentGame.java",
+        "java/tests/EvidenceExperimentGameTest.java",
+        "java/src/capabilities/SparseEvidence.java",
+        "src/dumbmachine_learning/learning/game.py",
+        "src/dumbmachine_learning/queries/selector.py"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/EvidenceExperimentGame.java",
+        "java/tests/EvidenceExperimentGameTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/EvidenceExperimentGame.java",
+        "java/tests/EvidenceExperimentGameTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/EvidenceExperimentGame.java",
+        "java/tests/EvidenceExperimentGameTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/SparseEvidence.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "src/dumbmachine_learning/learning/game.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "src/dumbmachine_learning/queries/selector.py",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c15-assertion-sandbox",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Expose a strictly limited offline propositional assertion experiment inspired by Meaning Interrogator.",
+      "acceptance": [
+        "Inspect existing solver contract; implement clearly labeled bounded finite propositional subset only if faithful, truth-table entail/refute/unknown and contradiction witness, no claim of Z3 equivalence. If unsupported original semantics, explicit blocker. Deterministic fixture for satisfiable, inconsistent and unknown cases.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/AssertionSandbox.java",
+        "java/tests/AssertionSandboxTest.java",
+        "src/meaning_interrogator/solver.py",
+        "src/apexdev/rules/rule_engine.py"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/AssertionSandbox.java",
+        "java/tests/AssertionSandboxTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/AssertionSandbox.java",
+        "java/tests/AssertionSandboxTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/AssertionSandbox.java",
+        "java/tests/AssertionSandboxTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "src/meaning_interrogator/solver.py",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "src/apexdev/rules/rule_engine.py",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c02-corpus-ui-queue",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Integrate latest-work cancellation into existing Corpus Playground.",
+      "acceptance": [
+        "Use real independent scan/query/read queues; stale results never overwrite latest query, stop/close promptly and show exact progress. Regression uses headless queue integration or extracted package-local controller with test; preserve existing actions.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c02-latest-work-queue",
+        "c02-index-session-lifecycle",
+        "revision-attribution"
+      ],
+      "scope": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/tests/CorpusQueueIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/src/capabilities/NativeCorpusSession.java",
+        "java/src/capabilities/NativeCorpus.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/tests/CorpusQueueIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/tests/CorpusQueueIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/tests/CorpusQueueIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/CorpusPlayground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeLatestWork.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpusSession.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c02-germarium-library-queue",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Make Germarium's existing reading room use cancellable latest-work requests.",
+      "acceptance": [
+        "Rapid constellation clicks/searches discard stale results, cancellation reaches native search, independent of genome compute, close releases pending requests. Fixture for stale selection and close; preserve provenance and existing actions.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c02-latest-work-queue",
+        "c02-corpus-ui-queue"
+      ],
+      "scope": [
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumQueueTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/CorpusExploration.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumQueueTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumQueueTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumQueueTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/GermariumLibrary.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeLatestWork.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c02-embedding-query-queue",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Keep Keflex Embedding Lab responsive during corpus word sampling.",
+      "acceptance": [
+        "Move actual corpus words and embedding generation off EDT with independent latest requests, show progress/errors, retain original word source and no stale rendering. Test rapid request/close using actual helper.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c02-latest-work-queue",
+        "c02-germarium-library-queue"
+      ],
+      "scope": [
+        "java/src/toys/KeflexEmbeddingLab.java",
+        "java/tests/EmbeddingQueryQueueTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/NativeEmbeddings.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KeflexEmbeddingLab.java",
+        "java/tests/EmbeddingQueryQueueTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KeflexEmbeddingLab.java",
+        "java/tests/EmbeddingQueryQueueTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/KeflexEmbeddingLab.java",
+        "java/tests/EmbeddingQueryQueueTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/KeflexEmbeddingLab.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeLatestWork.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c06-germarium-lineage-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Extend actual Germarium with seeded passage exploration and reversible specimen lineage.",
+      "acceptance": [
+        "Pin passages, seed/breed/branch/back, show actual retrieval query/parent provenance, save/reopen explicit specimen collection, preserve reading room and existing 64 KiB controls. Fixture proves lineage callbacks/use of actual data; no private input or auto-index.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c06-genome-neighborhood",
+        "c08-genome-specimen-store",
+        "c02-germarium-library-queue",
+        "c02-embedding-query-queue"
+      ],
+      "scope": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumLineageIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/GenomeNeighborhood.java",
+        "java/src/capabilities/GenomeLineage.java",
+        "java/src/capabilities/GenomeSpecimenStore.java",
+        "java/src/capabilities/PassageMaterial.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumLineageIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumLineageIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/GermariumLibrary.java",
+        "java/tests/GermariumLineageIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/GermariumPlayground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/toys/GermariumLibrary.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/GenomeNeighborhood.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c07-resonance-terrarium-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Integrate actual Sound Terrarium into Resonance, preserving analysis and audio controls.",
+      "acceptance": [
+        "Navigable field, inspect/select/capture/breed real clips, save/reopen world, select creature into Resonance analysis, explicit play/stop and microphone reuse, close cleanup. Bounded render and no implicit monitoring. Headless model/controller regression.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c07-acoustic-field",
+        "c08-sound-world-store",
+        "c06-germarium-lineage-ui"
+      ],
+      "scope": [
+        "java/src/toys/ResonancePlayground.java",
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/TerrariumPanelTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/src/capabilities/TerrariumMix.java",
+        "java/src/capabilities/SoundLineage.java",
+        "java/src/capabilities/SoundWorldStore.java",
+        "java/src/capabilities/NativeAudio.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ResonancePlayground.java",
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/TerrariumPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ResonancePlayground.java",
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/TerrariumPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ResonancePlayground.java",
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/TerrariumPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ResonancePlayground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/SoundTerrarium.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/TerrariumMix.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c09-thought-breeder-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Add source-backed offline thought breeding to Germarium, not a separate monolith.",
+      "acceptance": [
+        "Select two actual parent passages, explore associations/prompt, reject/pin/branch/revisit, display exact source and ancestry; offline by default. No live paid calls in this increment. Preserve earlier garden UI. Test panel's data flow and stale results.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c09-offline-thought-exploration",
+        "c06-germarium-lineage-ui",
+        "c07-resonance-terrarium-ui"
+      ],
+      "scope": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/ThoughtBreederPanel.java",
+        "java/tests/ThoughtBreederPanelTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/ThoughtExploration.java",
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/src/capabilities/ThoughtNovelty.java",
+        "java/src/capabilities/GenomeLineage.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/ThoughtBreederPanel.java",
+        "java/tests/ThoughtBreederPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/ThoughtBreederPanel.java",
+        "java/tests/ThoughtBreederPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/GermariumPlayground.java",
+        "java/src/toys/ThoughtBreederPanel.java",
+        "java/tests/ThoughtBreederPanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/GermariumPlayground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ThoughtExploration.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/ThoughtCollisions.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 20,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c11-acoustic-ecology-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Extend Resonance terrarium with visible acoustic observation and controller response.",
+      "acceptance": [
+        "Selectable offline fixture controller and visible real signal vectors, adjustable perception/action mapping, actual sound/creature response, pause/reset, explicit playback. Clearly label nonlearned controller; external Ganglion not claimed. Fixture tests real controller updates.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c11-acoustic-controller",
+        "c07-resonance-terrarium-ui",
+        "c09-thought-breeder-ui"
+      ],
+      "scope": [
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/AcousticEcologyIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/AcousticController.java",
+        "java/src/capabilities/AcousticObservation.java",
+        "java/src/capabilities/SoundTerrarium.java",
+        "java/src/capabilities/TerrariumMix.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/AcousticEcologyIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/AcousticEcologyIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/TerrariumPanel.java",
+        "java/tests/AcousticEcologyIntegrationTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/TerrariumPanel.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AcousticController.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AcousticObservation.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 18,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c12-patch-laboratory-ui",
+      "lane": "cultivation",
+      "kind": "code",
+      "objective": "Deliver standalone native visual patch laboratory using real patch recipes.",
+      "acceptance": [
+        "Existing Theme style, standalone IDEA config + launcher, display named typed ports, connect/disconnect, manual run/step, inspect actual values and trace, save/reopen, three real sample patches; no auto-play or paid calls. Test model actions/invalid cables. Own launcher changes in this job only.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c12-patch-recipes",
+        "c11-acoustic-ecology-ui"
+      ],
+      "scope": [
+        "java/src/toys/PatchLaboratory.java",
+        "java/tests/PatchLaboratoryTest.java",
+        ".run/Patch Laboratory.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/NativePatchGraph.java",
+        "java/src/capabilities/NativePatchRecipes.java",
+        "java/src/capabilities/NativeOperation.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/NativeToy.java",
+        ".run/Germarium.run.xml"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/PatchLaboratory.java",
+        "java/tests/PatchLaboratoryTest.java",
+        ".run/Patch Laboratory.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/PatchLaboratory.java",
+        "java/tests/PatchLaboratoryTest.java",
+        ".run/Patch Laboratory.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/PatchLaboratory.java",
+        "java/tests/PatchLaboratoryTest.java",
+        ".run/Patch Laboratory.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/Playground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativePatchGraph.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativePatchRecipes.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c13-language-garden-ui",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Deliver standalone language garden with real invented-word feedback and span inspection.",
+      "acceptance": [
+        "Offline text default; accept/reject/edit seed and compare exact spans, history/reset, optional installed speech only when API available; no downloads. Existing Theme and launcher/IDEA config, immediate sample. Headless controller tests.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c13-word-learning",
+        "c13-language-inspection",
+        "c12-patch-laboratory-ui"
+      ],
+      "scope": [
+        "java/src/toys/LanguageGarden.java",
+        "java/tests/LanguageGardenTest.java",
+        ".run/Language Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/NativeWordGarden.java",
+        "java/src/capabilities/LanguageInspection.java",
+        "java/src/capabilities/NativeSpeech.java",
+        "java/src/shared/Theme.java",
+        ".run/Germarium.run.xml"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/LanguageGarden.java",
+        "java/tests/LanguageGardenTest.java",
+        ".run/Language Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/LanguageGarden.java",
+        "java/tests/LanguageGardenTest.java",
+        ".run/Language Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/LanguageGarden.java",
+        "java/tests/LanguageGardenTest.java",
+        ".run/Language Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/Playground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/NativeWordGarden.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/LanguageInspection.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 22,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c14-corpus-evidence-ui",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Extend Corpus Playground with Boolean comparison, quote anchors and interactive document neighborhoods.",
+      "acceptance": [
+        "Selected-scope Boolean vs lexical, exact passage quote matches and ambiguity, draggable bounded graph and click to provenance; preserve existing search and cancellation. No semantic claims or global completeness. Test selected-scope integration.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c14-corpus-boolean-adapter",
+        "c14-anchored-passage",
+        "c14-document-neighborhood",
+        "c02-corpus-ui-queue",
+        "c13-language-garden-ui"
+      ],
+      "scope": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/src/toys/CorpusEvidencePanel.java",
+        "java/tests/CorpusEvidencePanelTest.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/CorpusBooleanAdapter.java",
+        "java/src/capabilities/AnchoredPassage.java",
+        "java/src/capabilities/DocumentNeighborhood.java",
+        "java/src/capabilities/NativeCorpus.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/src/toys/CorpusEvidencePanel.java",
+        "java/tests/CorpusEvidencePanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/src/toys/CorpusEvidencePanel.java",
+        "java/tests/CorpusEvidencePanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/CorpusPlayground.java",
+        "java/src/toys/CorpusEvidencePanel.java",
+        "java/tests/CorpusEvidencePanelTest.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/CorpusPlayground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/CorpusBooleanAdapter.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/AnchoredPassage.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c15-experiment-garden-ui",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Make sparse learning and assertion reasoning playable in a standalone instrument.",
+      "acceptance": [
+        "Step/reset an offline oracle experiment, inspect known/unknown evidence, edit assertions and see exact finite-propositional results, clearly label limitations. Existing style and launch config, headless interaction fixture.",
+        "Register every new meaningful button/operation and instrument ID in existing UsageTelemetry in this same delivery; preserve other IDs and structured error reporting; no user content logged. Use existing Theme, NativeToy, bounded workers; no freeze on EDT.",
+        "Java 17, no preview/JUnit/new dependencies. Standalone main fixture with explicit checks where specified. Actual scoped source delivery; compilation is not behavioral acceptance. No paid API calls in fixtures, no personal data, no automatic downloads."
+      ],
+      "depends_on": [
+        "c15-experiment-game",
+        "c15-assertion-sandbox",
+        "c14-corpus-evidence-ui"
+      ],
+      "scope": [
+        "java/src/toys/ExperimentGarden.java",
+        "java/tests/ExperimentGardenTest.java",
+        ".run/Experiment Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java",
+        "java/src/capabilities/EvidenceExperimentGame.java",
+        "java/src/capabilities/SparseEvidence.java",
+        "java/src/capabilities/AssertionSandbox.java",
+        "java/src/shared/Theme.java",
+        ".run/Germarium.run.xml"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ExperimentGarden.java",
+        "java/tests/ExperimentGardenTest.java",
+        ".run/Experiment Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ExperimentGarden.java",
+        "java/tests/ExperimentGardenTest.java",
+        ".run/Experiment Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ExperimentGarden.java",
+        "java/tests/ExperimentGardenTest.java",
+        ".run/Experiment Garden.run.xml",
+        "java/src/Playground.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/Playground.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/shared/UsageTelemetry.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/EvidenceExperimentGame.java",
+          "start": 1,
+          "count": 100
+        },
+        {
+          "path": "java/src/capabilities/SparseEvidence.java",
+          "start": 1,
+          "count": 100
+        }
+      ],
+      "max_calls": 22,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     }
   ]
 }

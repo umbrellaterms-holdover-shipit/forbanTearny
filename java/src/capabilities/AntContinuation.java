@@ -73,5 +73,10 @@ final class AntContinuation {
             if(b==null||b.length==0||p.startsWith("java/tests/")&&!utf8(b).matches("(?s).*\\bstatic\\s+void\\s+main\\s*\\(.*"))missing.add(p);}
         return missing;
     }
+    static List<String> missing(AntWorkspace ws,List<String> required,List<String> mustChange)throws Exception{
+        Set<String> missing=new LinkedHashSet<>(missing(ws,required));
+        for(String p:mustChange)if(!ws.changes.containsKey(p)||Arrays.equals(normalize(ws.original(p)),normalize(ws.current(p))))missing.add(p);
+        return List.copyOf(missing);
+    }
     static boolean present(AntWorkspace ws,List<String> required)throws Exception{return !required.isEmpty()&&missing(ws,required).isEmpty();}
 }
