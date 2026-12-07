@@ -3,7 +3,7 @@ import java.util.*;
 public final class AntNativeSourceTest {
     static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
     static Map<String,Object> reply(String reason,String content){return Map.of("choices",List.of(Map.of("finish_reason",reason,"message",Map.of("content",content))));}
-    public static void main(String[] args){
+    public static void main(String[] args)throws Exception{
         var messages=List.of(Map.of("role","user","content","write Java"));
         var nativeRequest=AntInference.requestBody("fixture/model",messages,16384,true);
         check(!nativeRequest.containsKey("response_format")&&nativeRequest.get("max_tokens").equals(16384),"Native request still constrained to JSON or fixed tokens");
@@ -27,6 +27,33 @@ public final class AntNativeSourceTest {
         check(!empty.containsKey("previous_visible_output")&&empty.get("instruction").toString().contains("no visible source"),"Empty reply not explained");
         check(AntNativeSource.destination(List.of(a,b),List.of(b),Map.of(),0).equals(b),"Missing target");
         check(AntNativeSource.destination(List.of(a,b),List.of(),Map.of("diagnostics","<source>/java/tests/B.java:5: error: missing symbol"),0).equals(b),"Diagnostic repair target");
+        var thought=Map.<String,Object>of("choices",List.of(Map.of("finish_reason","length","message",Map.of("content","","reasoning","Draft implementation: class A {}"))),"usage",Map.of("completion_tokens_details",Map.of("reasoning_tokens",8192)));
+        check(AntNativeHistory.reasoning(thought).contains("class A")&&AntNativeHistory.reasoningTokens(thought)==8192L,"Empty output lost reasoning");
+        var detail=Map.of("choices",List.of(Map.of("message",Map.of("reasoning_details",List.of(Map.of("type","reasoning.encrypted","text","secret-state"),Map.of("type","reasoning.text","text","useful note"))))));
+        check(AntNativeHistory.reasoning(detail).contains("useful note")&&!AntNativeHistory.reasoning(detail).contains("secret-state"),"Reasoning details extraction");
+        check(AntNativeHistory.reasoningTokens(detail)==null,"Invented missing token count");
+        var folder=java.nio.file.Files.createTempDirectory("ant-history-");
+        try{
+            var history=new AntNativeHistory(folder,List.of(a,b));
+            history.response(a,thought,"output_rejection","Output token allowance exhausted",8192);
+            var good=Map.of("choices",List.of(Map.of("finish_reason","stop","message",Map.of("content",source,"reasoning_content","Preserve existing API"))));
+            history.response(b,good,"source_response","Accepted by parser",8192);
+            var next=java.nio.file.Files.createDirectory(folder.resolve("next"));
+            AntNativeHistory.carry(folder,next);
+            var restored=new AntNativeHistory(next,List.of(a,b));
+            String prompt=restored.prompt(a);
+            check(prompt.contains("Draft implementation: class A")&&prompt.contains("Preserve existing API")&&prompt.contains("8192")&&prompt.contains("Output token allowance exhausted"),"Lost prior response reasoning on resume");
+            check(prompt.length()<=AntNativeHistory.PROMPT_CHARS,"Unbounded history");
+            var priorArchive=folder.resolve("prior.jsonl");
+            AntInference.append(priorArchive,Map.of("event","job_start","job",Map.of("id","fixture")));
+            AntInference.append(priorArchive,Map.of("event","native_assignment","destination",a));
+            AntInference.append(priorArchive,Map.of("event","request","body",Map.of("max_tokens",8192)));
+            AntInference.append(priorArchive,Map.of("event","response","raw",shared.Json.write(thought)));
+            AntInference.append(priorArchive,Map.of("event","invalid_native_source","reason","Recovered rejection"));
+            restored.recoverArchive(priorArchive,"fixture");
+            check(restored.prompt(a).contains("Recovered rejection"),"Archived rejected reasoning not recovered");
+            check(AntManagementReport.category("Three unusable native source responses: Output token allowance exhausted before completion").equals("output_token_limit"),"Token limit mislabeled as spending");
+        }finally{AntWorkspace.removeTree(folder);}
         System.out.println("AntNativeSourceTest passed");
     }
 }

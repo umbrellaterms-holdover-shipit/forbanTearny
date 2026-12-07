@@ -23,7 +23,8 @@ final class AntContinuation {
             if(!seen.add(id)||seen.size()>128)throw new IOException("Continuation cycle or depth");
             Path p=prior(attempts,id);
             if(Files.isRegularFile(p.resolve("manifest.json"),LinkOption.NOFOLLOW_LINKS)||
-                Files.isRegularFile(p.resolve("working-memory.json"),LinkOption.NOFOLLOW_LINKS))return p;
+                Files.isRegularFile(p.resolve("working-memory.json"),LinkOption.NOFOLLOW_LINKS)||
+                Files.isRegularFile(p.resolve(AntNativeHistory.FILE),LinkOption.NOFOLLOW_LINKS))return p;
             Path link=p.resolve("continuation.json");
             if(!Files.isRegularFile(link,LinkOption.NOFOLLOW_LINKS))return p;
             id=text(readJson(link),"previous_attempt");
@@ -39,6 +40,7 @@ final class AntContinuation {
         return bytes;
     }
     static int restore(AntWorkspace ws,Path prior)throws Exception{
+        AntNativeHistory.carry(prior,ws.folder);
         Path manifest=prior.resolve("manifest.json");
         if(!Files.isRegularFile(manifest,LinkOption.NOFOLLOW_LINKS)){
             Path memory=prior.resolve("working-memory.json");

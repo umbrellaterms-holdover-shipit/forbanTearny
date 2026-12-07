@@ -563,6 +563,8 @@ public final class AntColony {
                                         Map<String,Object> integrated;
                                         integrated=compileWithSlot(j.id(),"integrate","Verifying combined working tree",()->ws.applyVerified(compiler,checkoutSnapshot));
                                         report.put("integration",integrated);status=text(integrated,"status");
+                                        if(verification.nativeHistory!=null&&integrated.get("verification") instanceof Map<?,?> combined)
+                                            verification.nativeHistory.compiled(ws,combined,"Combined checkout");
                                         if(integrated.containsKey("applied"))report.put("applied",integrated.get("applied"));
                                         if(integrated.containsKey("reason"))report.put("reason",integrated.get("reason"));
                                     }else report.put("reason","Assignment changed; candidate retained");
@@ -617,6 +619,7 @@ public final class AntColony {
         String fingerprint;
         Map<String,Object> result;
         AntWorkingMemory memory;
+        AntNativeHistory nativeHistory;
         int duplicates,newObservations,mutations;
     }
     Map<String,Object> verifyCached(Job job,AntWorkspace ws,Verification cached,Path archive)throws Exception{
@@ -628,6 +631,7 @@ public final class AntColony {
         if("failed".equals(result.get("status")))result=withRepairContext(job,ws,result);
         cached.fingerprint=fingerprint;cached.result=result;lastVerification(job.id(),result);
         AntInference.append(archive,Map.of("event","verification","fingerprint",fingerprint,"result",result));
+        if(cached.nativeHistory!=null)cached.nativeHistory.compiled(ws,result,"Staged");
         operations.accept("ant-verify","passed".equals(result.get("status")));
         if(!"passed".equals(result.get("status")))errors.accept(new IOException("Staged verification did not pass"));
         return result;
@@ -732,6 +736,8 @@ public final class AntColony {
         if(required.isEmpty()||!writable.containsAll(required)||required.stream().anyMatch(p->!AntNativeSource.supported(p)))
             return Map.of("summary","Native writing needs exact supported destinations; select legacy tool mode if necessary","blocked",true);
         for(String path:required)ws.check(path,true);
+        AntNativeHistory history=new AntNativeHistory(ws.folder,required);verification.nativeHistory=history;
+        history.recoverPrior(prior,attempts,archive.getParent(),job.id());
         int max=Math.min(12,integer(job.raw(),"max_calls",16)),invalid=0,repairTurn=0,unchanged=0;
         String start=ws.changeFingerprint();
         Map<String,Object> feedback=Map.of(),rejection=Map.of();String retryTarget=null;
@@ -751,7 +757,7 @@ public final class AntColony {
             byte[] current=ws.current(target);
             String hash=sha(current);
             List<Map<String,String>> messages;
-            try{messages=AntNativeSource.messages(job,ws,target,integrating,feedback,rejection);}
+            try{messages=AntNativeSource.messages(job,ws,target,integrating,feedback,rejection,history.prompt(target));}
             catch(IllegalArgumentException tooLarge){return Map.of("summary",tooLarge.getMessage(),"blocked",true);}
             AntInference.append(archive,Map.of("event","native_assignment","role",integrating?"integrator":"writer","destination",target,"turn",i+1));
             event(job.id(),"waiting-slot",(integrating?"Integration":"Writing")+" "+target+"; turn "+(i+1)+" of "+max);
@@ -763,6 +769,7 @@ public final class AntColony {
             try{source=AntNativeSource.source(target,response);}
             catch(IllegalArgumentException rejected){
                 String message=String.valueOf(rejected.getMessage());
+                history.response(target,response,"output_rejection",message,outputTokens);
                 rejection=AntNativeSource.retryFeedback(target,response,message,outputTokens);retryTarget=target;
                 AntInference.append(archive,Map.of("event","invalid_native_source","destination",target,"reason",message,"feedback",rejection));
                 event(job.id(),"tool","Output rejected: "+message);
@@ -775,6 +782,9 @@ public final class AntColony {
             invalid=0;rejection=Map.of();retryTarget=null;
             if(repairing)repairTurn++;
             event(job.id(),"tool","Staging native source: "+target);
+            // Capture every provider response, even unchanged or successful
+            // output, before trying to stage it. Full raw reply is archived.
+            history.response(target,response,"source_response","Native source accepted by parser; not yet verified",outputTokens);
             if(ws.stageNativeSource(target,source,hash)){
                 verification.mutations++;metric(job.id(),"mutation_batches");unchanged=0;
                 AntInference.append(archive,Map.of("event","native_source_staged","destination",target,"sha256",sha(ws.current(target))));

@@ -45,6 +45,8 @@ final class AntManagementReport {
         // Only a fixed category leaves the process, never the original text.
         String x=s.toLowerCase(Locale.ROOT);
         if(x.contains("run request limit"))return "request_limit";
+        if(x.contains("output token allowance exhausted"))return "output_token_limit";
+        if(x.contains("three unusable native source responses"))return "invalid_native_source";
         if(x.contains("allowance exhausted"))return "budget_limit";
         if(x.contains("set your openrouter key"))return "credential_unavailable";
         if(x.contains("provider rejected request"))return "provider_rejected";
