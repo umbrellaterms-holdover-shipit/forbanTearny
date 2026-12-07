@@ -65,6 +65,17 @@ public final class GenefallBrain {
         }
         return new Body(List.copyOf(bones),List.copyOf(muscles),radius);
     }
+    /** Keflex mutation, deterministic by parent and attempt number. Try several
+     * distinct loci rather than repeatedly mutating an unchanged expressed body. */
+    public static byte[] bodyMutation(byte[] parent,long attempt){
+        Body before=grow(parent);var bits=new FileCreature.Bits(Genefall.expression(parent,73),Math.floorMod(attempt,64));
+        for(int i=0;i<32;i++){
+            byte[] child=parent.clone();int pos=(int)Math.floorMod(attempt*37+i*19+bits.next(16),child.length);
+            child[pos]^=(byte)(1<<((bits.next(3)+i)%8));
+            if(!grow(child).equals(before))return child;
+        }
+        return null;
+    }
     public record Spec(int parent,int extra,int width,String activation,int taps){public Spec(int parent,int extra,int width,String activation){this(parent,extra,width,activation,1);}}
     public record Region(int parent,int extra,int width,int inputs,int start,String activation,int taps){public int parameters(){return (inputs*taps+1)*width;}}
     public static final class Policy {

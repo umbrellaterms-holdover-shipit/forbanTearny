@@ -304,6 +304,10 @@ public final class Genefall {
             int n=seedAmount(g.id);if(n==Integer.MAX_VALUE)return false;
             seedStock.put(g.id,n+1);selected=seeds.indexOf(g);return true;
         }
+        public Gene registerEvolved(byte[] bytes,byte[] parent){
+            int id=-1;for(Gene g:pool.genes)if(Arrays.equals(g.data,parent)){id=g.id;break;}
+            Gene g=pool.register(bytes,id,-1);if(g!=null&&!seeds.contains(g))seeds.add(g);return g;
+        }
         public int seedCraftMaximum(int a,int b){
             if(a<0||b<0||a>=pool.genes.size()||b>=pool.genes.size())return 0;
             return a==b?seedAmount(a)/2:Math.min(seedAmount(a),seedAmount(b));

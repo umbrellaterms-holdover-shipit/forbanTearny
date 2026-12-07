@@ -54,6 +54,9 @@ public final class GenefallBrainTest{
         conv.act(new float[]{.75f});check(conv.activity[0][0]==0,"causal history initially zero");
         conv.act(new float[]{.25f});check(conv.activity[0][0]==.75f,"Conv1D previous sample");
         conv.reset();conv.act(new float[]{.25f});check(conv.activity[0][0]==0,"convolution reset");
+        byte[] mutant=GenefallBrain.bodyMutation(bytes,1);
+        check(mutant!=null&&!Arrays.equals(bytes,mutant)&&!GenefallBrain.grow(mutant).equals(body),"anatomy mutation");
+        check(Arrays.equals(mutant,GenefallBrain.bodyMutation(bytes,1)),"repeatable anatomy mutation");
         System.out.println("GenefallBrainTest passed");
     }
 }

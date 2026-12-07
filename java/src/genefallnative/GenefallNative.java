@@ -379,8 +379,8 @@ public final class GenefallNative {
         }
         if(inhabitant!=null){inhabitant.close();inhabitant=null;}
         try{
-            inhabitant=new GenefallTrial(world,trial.genome,px,pz,List.of(),physics,trial.policy.specs());
-            System.arraycopy(trial.search.champion,0,inhabitant.policy.weights,0,inhabitant.policy.weights.length);
+            var champion=trial.champion();inhabitant=new GenefallTrial(world,champion.genome(),px,pz,List.of(),physics,champion.policy().specs());
+            System.arraycopy(champion.search().champion,0,inhabitant.policy.weights,0,inhabitant.policy.weights.length);
             inhabitant.training=false;inhabitant.goal=inhabitant.spawn.add(flat.mul(20));
             trial.paused=true;headless=false;follow=false;nextCreature=0;
             report("release-creature",false,true,0);openInventory(false);
@@ -400,7 +400,7 @@ public final class GenefallNative {
         if(trial==null){say("Grow a creature first.");report("train-here",false,false,0);return;}
         V d=aim(),flat=new V(d.x(),0,d.z()).unit();double px=x+flat.x()*10,pz=z+flat.z()*10;
         if(Math.abs(px-world.river(pz))<10){say("Aim at dry terrain for the trial.");report("train-here",false,false,0);return;}
-        requestedSpawn=new Spawn(trial.genome.clone(),px,pz,flat,trial.search.champion.clone(),false,"train-here",trial.policy.specs());
+        var champion=trial.champion();requestedSpawn=new Spawn(champion.genome().clone(),px,pz,flat,champion.search().champion.clone(),false,"train-here",champion.policy().specs());
         say("Preparing a fresh trial ten metres ahead, including your terrain edits. Press Train when ready.");
     }
     void train(double dt){
@@ -410,7 +410,7 @@ public final class GenefallNative {
         long start=System.nanoTime();
         for(int i=0;i<steps;i++){
             if(!singleStep)trialClock=Math.max(0,trialClock-GenefallPhysics.DT);
-            if(trial.step()){boolean training=trial.training,valid=Double.isFinite(trial.score);trial.end();if(training)report("episode",true,valid,0);else break;}
+            if(trial.step()){boolean training=trial.training,valid=Double.isFinite(trial.score);trial.end();if(trial.evolvedParent!=null){world.registerEvolved(trial.genome,trial.evolvedParent);trial.evolvedParent=null;report("body-evolved",true,true,0);say("A new body and brain surpassed the parent.");}if(training)report("episode",true,valid,0);else break;}
             if(System.nanoTime()-start>9_000_000)break;
         }
         singleStep=false;
@@ -442,7 +442,7 @@ public final class GenefallNative {
     Path championPath(){return Path.of(System.getProperty("user.home"),".genefall","champion.gfl");}
     void saveChampion(){
         if(trial==null)return;
-        try{GenefallBrain.save(championPath(),trial.genome,trial.search.champion,trial.policy.specs());report("save",false,true,0);say("Champion saved locally.");}
+        try{var champion=trial.champion();GenefallBrain.save(championPath(),champion.genome(),champion.search().champion,champion.policy().specs());report("save",false,true,0);say("Champion saved locally.");}
         catch(java.io.IOException ex){report("save",false,false,0);say("Champion save failed: "+ex.getMessage());}
     }
     void loadChampion(){

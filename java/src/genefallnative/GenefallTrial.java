@@ -11,8 +11,13 @@ import java.util.*;
  * Player physics and the evolving world are never reset by training. */
 final class GenefallTrial implements AutoCloseable {
     final boolean ownsPhysics;
-    final GenefallPhysics physics;final byte[] genome;final Body body;Policy policy;Search search;
-    final V spawn,restCenter;V goal;final int[] ids;final HingeConstraint[] joints;
+    final GenefallPhysics physics;byte[] genome;Body body;Policy policy;Search search;
+    V spawn,restCenter;V goal;int[] ids;HingeConstraint[] joints;
+    final double ground;
+    boolean evolveBody;long morphAttempts,morphAccepted;int brainEpisodes,morphEpisodes;
+    byte[] evolvedParent;
+    record Morph(byte[] genome,Body body,Policy policy,Search search){}
+    Morph parent;
     float[] outputs,sensors;int ticks;double effort,progress,score;boolean training=true,paused;
     GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain){this(world,bytes,x,z,terrain,null);}
     GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain,GenefallPhysics shared){this(world,bytes,x,z,terrain,shared,null);}
@@ -20,16 +25,45 @@ final class GenefallTrial implements AutoCloseable {
         genome=bytes.clone();body=GenefallBrain.grow(bytes);
         int n=body.bones().size(),m=body.muscles().size();
         policy=new Policy(bytes,9+(n-1)*2+m,m,graph==null?Policy.genetic(bytes):graph);search=new Search(bytes,policy);
-        ids=new int[n];joints=new HingeConstraint[n];outputs=new float[m];sensors=new float[policy.sensors];
-        double lowest=0;V rest=new V(0,0,0);for(Bone b:body.bones()){lowest=Math.min(lowest,b.center().y()-b.half().y());rest=rest.add(b.center());}restCenter=rest.mul(1.0/n);
-        spawn=new V(x,world.surface(x,z)-lowest+1.2,z);goal=spawn.add(new V(0,0,20));
+        ground=world.surface(x,z);spawn=new V(x,ground,z);goal=spawn.add(new V(0,0,20));configureBody();
         ownsPhysics=shared==null;physics=ownsPhysics?new GenefallPhysics(spawn,false):shared;
         try{if(ownsPhysics)for(Chunk chunk:terrain)physics.terrain(chunk);reset();}
         catch(RuntimeException|Error e){if(ownsPhysics)physics.close();else physics.clearBones();throw e;}
     }
     void editBrain(List<Spec> graph,boolean preserve){
+        cancelMorph();
         Policy next=preserve?policy.edited(genome,graph,search.champion):new Policy(genome,policy.sensors,policy.muscles,graph);
         policy=next;search=new Search(genome,policy);training=true;paused=true;reset();
+    }
+    void configureBody(){
+        int n=body.bones().size(),m=body.muscles().size();
+        ids=new int[n];joints=new HingeConstraint[n];outputs=new float[m];sensors=new float[policy.sensors];
+        double lowest=0;V rest=new V(0,0,0);for(Bone b:body.bones()){lowest=Math.min(lowest,b.center().y()-b.half().y());rest=rest.add(b.center());}
+        restCenter=rest.mul(1.0/n);spawn=new V(spawn.x(),ground-lowest+1.2,spawn.z());
+    }
+    void restoreParent(){
+        if(parent==null)return;Morph old=parent;parent=null;
+        genome=old.genome;body=old.body;policy=old.policy;search=old.search;search.replay();configureBody();reset();morphEpisodes=0;
+    }
+    void cancelMorph(){if(parent!=null)restoreParent();}
+    void setEvolveBody(boolean enabled){if(!enabled)cancelMorph();evolveBody=enabled;brainEpisodes=0;}
+    Morph champion(){
+        return parent==null?new Morph(genome,body,policy,search):parent;
+    }
+    void startMorph(){
+        if(parent!=null||!Double.isFinite(search.best))return;
+        byte[] child=GenefallBrain.bodyMutation(genome,++morphAttempts);if(child==null)return;
+        Body nextBody=GenefallBrain.grow(child);int n=nextBody.bones().size(),m=nextBody.muscles().size();Policy next;
+        try{
+            // Same graph, resized physical interfaces. Only inherit trained
+            // weights if the sensor and actuator dimensions match.
+            next=policy.sensors==9+2*(n-1)+m&&policy.muscles==m
+                ?policy.edited(child,policy.specs(),search.champion)
+                :new Policy(child,9+2*(n-1)+m,m,policy.specs());
+        }catch(IllegalArgumentException ex){return;}
+        parent=new Morph(genome,body,policy,search);
+        genome=child;body=nextBody;policy=next;search=new Search(child,next);morphEpisodes=0;
+        try{configureBody();reset();}catch(RuntimeException ex){restoreParent();}
     }
     V direction(){V d=goal.sub(ownsPhysics?spawn:center());V h=new V(d.x(),0,d.z());return h.length()<.01?new V(0,0,1):h.unit();}
     void reset(){
@@ -39,7 +73,7 @@ final class GenefallTrial implements AutoCloseable {
             joints[i]=physics.hinge(ids[b.parent()],ids[i],d.mul(.5),d.mul(-.5),b.axis(),d.unit(),1.1);}
         ticks=0;effort=progress=score=0;Arrays.fill(outputs,0);Arrays.fill(sensors,0);policy.reset();
     }
-    void setGoal(V p){goal=p;search.best=Double.NEGATIVE_INFINITY;search.replay();reset();}
+    void setGoal(V p){cancelMorph();brainEpisodes=0;goal=p;search.best=Double.NEGATIVE_INFINITY;search.replay();reset();}
     V center(){V sum=new V(0,0,0);for(int id:ids)sum=sum.add(physics.pos(id));return sum.mul(1.0/ids.length);}
     static float norm(double x){return (float)Math.max(-1,Math.min(1,x));}
     void read(){
@@ -63,15 +97,30 @@ final class GenefallTrial implements AutoCloseable {
     boolean step(){actuate();physics.tick();ticks++;V c=center(),delta=c.sub(spawn),d=direction();
         // Initial center differs from the root; subtract its rest offset.
         delta=delta.sub(restCenter);
-        progress=delta.dot(d);score=progress/body.radius()-.025*effort-.015*Math.abs(delta.dot(new V(d.z(),0,-d.x())));
+        progress=delta.dot(d);score=progress-.025*effort-.015*Math.abs(delta.dot(new V(d.z(),0,-d.x())));
         if(!Double.isFinite(score)||c.y()<Genefall.LOW-8||delta.length()>70){score=Double.NaN;return true;}
         return ticks>=480;
     }
     void end(){
-        if(training){search.finish(score);search.next();reset();}else paused=true;
+        if(!training){paused=true;return;}
+        search.finish(score);
+        if(parent!=null){
+            if(++morphEpisodes>=4){
+                if(Double.isFinite(search.best)&&search.best>parent.search.best+1e-6){
+                    evolvedParent=parent.genome.clone();parent=null;morphAccepted++;morphEpisodes=0;brainEpisodes=0;
+                    search.next();reset();
+                }else{restoreParent();brainEpisodes=0;search.next();}
+                return;
+            }
+            search.next();reset();return;
+        }
+        if(evolveBody&&ownsPhysics&&++brainEpisodes>=6){
+            brainEpisodes=0;startMorph();if(parent!=null)return;
+        }
+        search.next();reset();
     }
-    void replay(){training=false;paused=false;search.replay();reset();}
-    void train(){training=true;paused=false;search.replay();reset();}
+    void replay(){cancelMorph();training=false;paused=false;search.replay();reset();}
+    void train(){cancelMorph();training=true;paused=false;search.replay();reset();}
     void faces(List<Face> out){bodyFaces(out);V g=goal;GenefallNative.gem(out,new V(g.x(),spawn.y()+.5,g.z()),.4,0xeccf69);}
     void bodyFaces(List<Face> out){
         for(int i=0;i<ids.length;i++){Bone b=body.bones().get(i);V p=physics.pos(ids[i]),axis=b.half().x()>=b.half().y()&&b.half().x()>=b.half().z()?new V(1,0,0):b.half().y()>=b.half().z()?new V(0,1,0):new V(0,0,1);

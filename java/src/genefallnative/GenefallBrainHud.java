@@ -20,9 +20,9 @@ final class GenefallBrainHud {
     void sync(){
         GenefallTrial t=game.trial;
         if(t==null){owner=null;policy=null;positions.clear();selected=-1;return;}
-        if(owner!=t){positions.clear();selected=-1;owner=t;policy=null;}
+        if(owner!=t){positions.clear();selected=-1;owner=t;policy=null;zoom=1;ox=oy=0;}
         if(policy==t.policy)return;
-        policy=t.policy;int size=policy.regions.size()+1;
+        cancel();policy=t.policy;int size=policy.regions.size()+1;
         while(positions.size()>size)positions.remove(positions.size()-1);
         while(positions.size()<size){int i=positions.size();positions.add(new Point2D.Double(i==0?0:220+((i-1)/4)*210,i==0?220:((i-1)%4)*140));}
         if(selected>=size)selected=-1;
@@ -107,10 +107,11 @@ final class GenefallBrainHud {
             else label(g,"No signal yet. Run learning.",1004,475,14,MUTED);
         }
         label(g,(owner.paused?"PAUSED":owner.training?"LEARNING":"REPLAY")+"   ·   trials "+owner.search.trials+"   ·   improvements "+owner.search.accepted+"   ·   "+policy.weights.length+" weights",20,765,15,INK);
-        label(g,"Edits pause learning and reset the score.",929,765,13,MUTED);
+        label(g,owner.parent!=null?"Testing mutated body · edits locked":"Edits pause learning and reset the score.",929,765,13,MUTED);
     }
     boolean editable(){return policy!=null&&selected>0&&selected<positions.size()-1;}
     void edit(List<Spec> specs,boolean preserve){
+        if(owner.parent!=null){game.say("Pause body evolution before editing the champion brain.");return;}
         try{owner.editBrain(specs,preserve);game.trialClock=0;sync();game.report("brain-edit",false,true,0);game.say("Brain changed. Run learning to evaluate it.");}
         catch(RuntimeException ex){game.report("brain-edit",false,false,0);game.say("Brain edit rejected: "+ex.getMessage());}
     }

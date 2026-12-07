@@ -228,7 +228,10 @@ final class GenefallHud implements AutoCloseable {
             if(training)text(g,"Trials "+game.trial.search.trials+"   Improvements "+game.trial.search.accepted,615,368,18,MUTED);
         }else text(g,"Grow a creature to develop its brain.",615,246,18,MUTED);
         button(g,"Brain Management",615,420,550,65,training);
-        text(g,"Open the neural graph, inspect signals, and edit the brain.",615,525,16,MUTED);
+        text(g,"Open the neural graph, inspect signals, and edit the brain.",615,510,16,MUTED);
+        if(training){button(g,game.trial.evolveBody?"Body evolution: ON":"Body evolution: OFF",615,528,260,45,true);
+            text(g,"Accepted bodies: "+game.trial.morphAccepted+" / "+game.trial.morphAttempts,890,546,15,MINT);
+            text(g,game.trial.parent==null?"Brain training phase":"Testing mutated anatomy "+game.trial.morphEpisodes+" / 4",890,570,13,MUTED);}
         button(g,"Back to inventory",95,620,200,42,true);button(g,"Watch in world",310,620,220,42,exists);
         button(g,training&&game.trial.training&&!game.trial.paused?"Pause learning":"Train creature",545,620,200,42,training);
         button(g,game.inhabitant==null?"Release into world":"Recall inhabitant",760,620,205,42,training);
@@ -351,6 +354,7 @@ final class GenefallHud implements AutoCloseable {
             else if(in(365,162,46,44)){game.world.selected++;game.report("select",false,true,0);}
             else if(in(95,215,316,44)){game.grow(game.world.selected().bytes(),null,false);}
             else if(in(615,420,550,65)&&game.trial!=null)game.openScreen(7);
+            else if(in(615,528,260,45)&&game.trial!=null){game.trial.setEvolveBody(!game.trial.evolveBody);game.report("body-evolution",false,true,0);}
             else if(in(95,620,200,42)){game.report("inventory-back",false,true,0);game.openScreen(2);}
             else if(in(310,620,220,42)&&game.displayCreature()!=null){game.follow=true;game.report("follow",false,true,0);game.openScreen(0);}
             else if(in(545,620,200,42)&&game.trial!=null){if(game.trial.training&&!game.trial.paused){game.trial.paused=true;game.report("trial-pause",false,true,0);}else{game.trial.train();game.trialClock=0;game.report("train",false,true,0);}}
