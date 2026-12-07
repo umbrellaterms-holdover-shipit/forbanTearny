@@ -94,6 +94,17 @@ public final class NativeAntTest {
             require(num(AntDelivery.inspect(root,delivery,deliveryReceipt).get("matching_checkout"))==0);
             deliveryWs.apply();
             require(num(AntDelivery.inspect(root,delivery,deliveryReceipt).get("matching_checkout"))==1);
+            Path resumeRoot=root.resolve("resume");Files.createDirectories(resumeRoot);
+            Path attempts=resumeRoot.resolve("attempts"), prior=attempts.resolve("00000000-0000-0000-0000-000000000002");
+            AntWorkspace original=new AntWorkspace(resumeRoot,"fixture",List.of("docs"),prior,Map.of());
+            original.actions(List.of(Map.of("op","create","path","docs/recovered.md","text","paid source")),true);original.save();
+            AntWorkspace resumed=new AntWorkspace(resumeRoot,"fixture",List.of("docs"),resumeRoot.resolve("current"),Map.of());
+            resumed.restrictWrites(List.of("docs/recovered.md"));
+            AntResume.restore(resumed,attempts,prior.getFileName().toString(),Map.of("docs/recovered.md",digestText("paid source")));
+            require(AntResume.missing(resumed,List.of("docs/recovered.md")).isEmpty());
+            require(AntResume.missing(resumed,List.of("docs/missing.md")).size()==1);
+            require(resumed.read("docs/recovered.md",1,500).get("text").equals("paid source"));
+            require(resumed.apply()==1);
             require(AntInference.cost(Map.of("usage",Map.of("cost",.001)))==1000L);
             require(AntInference.cost(Map.of("usage",Map.of()))==null);
             Path log=root.resolve("telemetry/conversations/test.jsonl");

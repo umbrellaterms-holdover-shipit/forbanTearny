@@ -28,6 +28,9 @@ public final class GenefallTest {
         var t=w.forests.get(k).get(w.forests.get(k).size()-1);t.age=40;t.nextFruit=0;
         w.tick(1,List.of(k));check(!w.fruits.get(k).isEmpty()&&w.seedCount>0,"fruit and genetic activity");
         check(Arrays.stream(Genefall.SEED_COUNTS).average().orElseThrow()>4,"mean target");
+        var fruit=w.fruits.get(k).get(0);fruit.y=fruit.floor;int old=w.seedInventory().stream().mapToInt(Genefall.Stock::count).sum();
+        int picked=w.harvest(fruit.x,fruit.z,false,List.of(k));check(picked==fruit.seeds.size(),"all fruit seeds collected");
+        check(w.seedInventory().stream().mapToInt(Genefall.Stock::count).sum()==old+picked,"seed counts");
         var cell=Genefall.Cell.near(new Genefall.V(100,w.surface(100,10)-8,10));
         while(!w.solid(cell)&&cell.y()>-5)cell=new Genefall.Cell(cell.x(),cell.y()-1,cell.z());
         var ready=Set.of(Genefall.World.key(cell.point().x(),cell.point().z()));
