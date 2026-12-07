@@ -41,34 +41,27 @@ public final class IntegratedApplications {
         if(app!=App.CHATTERBOX)return app.sourceRoots;
         if(Files.isDirectory(source.resolve("oxygen/src"))&&Files.isDirectory(source.resolve("oxygen/jvm-src"))&&Files.isDirectory(source.resolve("desktop/src")))return app.sourceRoots;
         if(!oxygen&&Files.isDirectory(source.resolve("src")))return List.of("src");
-        throw new IOException("Chatterbox Oxygen sources not present; use the local oxygen-refactor checkout or select legacy mode.");
+        throw new IOException("Consolidated Chatterbox source is incomplete.");
     }
     static String resources(App app,Path source,boolean oxygen)throws IOException{
         if(app!=App.CHATTERBOX)return null;
         return roots(app,source,oxygen).equals(app.sourceRoots)?"desktop/resources":"resources";
     }
     public static synchronized Layout prepare(Path playground,App app,Path jdk)throws Exception{
-        Path base=localDir(playground);
-        Path adopted=base.resolve("applications").resolve(app.folder);
-        Path original=localDir(base.getParent().resolve(app.folder));
-        boolean exists=Files.isRegularFile(adopted.resolve("PLAYGROUND-SOURCE.txt"));
-        Path candidate=exists?adopted:original;
-        boolean oxygen=app==App.CHATTERBOX&&Files.isDirectory(candidate.resolve("oxygen/src"))
-                &&Files.isDirectory(candidate.resolve("oxygen/jvm-src"))&&Files.isDirectory(candidate.resolve("desktop/src"));
-        if(!exists)adopt(base,app,oxygen);
-        return resolve(base,app,jdk,oxygen);
+        return resolve(playground,app,jdk,app==App.CHATTERBOX);
     }
     public static Layout resolve(Path playground,App app,Path jdk,boolean oxygen)throws IOException{
         Path base=localDir(playground);
-        Path original=localDir(base.getParent().resolve(app.folder));
-        Path adopted=base.resolve("applications").resolve(app.folder);
-        boolean use=Files.isRegularFile(adopted.resolve("PLAYGROUND-SOURCE.txt"));
-        Path source=use?localDir(adopted):original;
+        Path source=localDir(base.resolve("applications").resolve(app.folder));
+        if(!Files.isRegularFile(source.resolve("PLAYGROUND-SOURCE.txt")))throw new IOException("Consolidated application source missing from checkout");
+        Path sibling=base.getParent().resolve(app.folder);
+        // Preserve existing data/configuration without requiring the old source checkout.
+        Path original=Files.isDirectory(sibling)?localDir(sibling):source;
         roots(app,source,oxygen);
         Path cache=base.resolve("java/out/integrated-apps").resolve(app.folder);
         Path selected=localDir(jdk);
         executable(selected,"java");executable(selected,"javac");
-        return new Layout(app,original,source,cache,selected,use,oxygen,base.resolve("lib"));
+        return new Layout(app,original,source,cache,selected,true,oxygen,base.resolve("lib"));
     }
     static Path executable(Path jdk,String name)throws IOException{
         Path path=jdk.resolve("bin").resolve(name+(windows()?".exe":""));
@@ -160,6 +153,7 @@ public final class IntegratedApplications {
             List<Path> fx=jars.stream().filter(IntegratedApplications::javafx).toList();
             if(fx.stream().noneMatch(p->p.getFileName().toString().equalsIgnoreCase("javafx.controls.jar")))
                 throw new IOException("Missing javafx.controls.jar in merged lib");
+            args.add("-Dchatterbox.assets="+l.sources);
             args.addAll(List.of("--module-path",classpath(fx),"--add-modules","javafx.controls",
                     "--enable-native-access=javafx.graphics,ALL-UNNAMED",
                     "-Djava.library.path="+classpath(nativeDirectories(l.libraries))));
@@ -226,26 +220,5 @@ public final class IntegratedApplications {
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         process.getOutputStream().close();
         return new Launch(process,log,rebuilt,l.adopted);
-    }
-    /** Explicit local source adoption. No data, libraries, config, Git history or credentials copied.
-     * The user may review the new source directory before committing it; no automatic updates. */
-    public static synchronized Path adopt(Path playground,App app,boolean oxygen)throws Exception{
-        Path base=localDir(playground),original=localDir(base.getParent().resolve(app.folder));
-        List<String> sourceRoots=roots(app,original,oxygen);
-        List<Path> paths=new ArrayList<>(files(original,sourceRoots,".java"));
-        String resources=resources(app,original,oxygen);
-        if(resources!=null)paths.addAll(files(original,List.of(resources),".css"));
-        if(paths.isEmpty())throw new IOException("No source to adopt");
-        Path parent=base.resolve("applications");Files.createDirectories(parent);
-        Path target=parent.resolve(app.folder);
-        if(Files.exists(target,LinkOption.NOFOLLOW_LINKS))throw new IOException("Existing adopted source will not be overwritten: "+target);
-        Path staging=Files.createTempDirectory(parent,".adopt-");
-        try{
-            for(Path file:paths){
-                Path to=staging.resolve(original.relativize(file));Files.createDirectories(to.getParent());Files.copy(file,to);
-            }
-            Files.writeString(staging.resolve("PLAYGROUND-SOURCE.txt"),"Local source snapshot from "+app.folder+"\nLibraries are read from Playground lib; original application data and non-source assets stay in sibling folder.\nNo Git revision asserted: includes working-tree source. Review before publishing.\n",StandardCharsets.UTF_8);
-            move(staging,target);return target;
-        }finally{remove(staging);}
     }
 }
