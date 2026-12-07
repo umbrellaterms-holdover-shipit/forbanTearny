@@ -43,6 +43,8 @@ public final class KeflexAtlas extends JPanel {
     private int nextId=1;
     private byte[] bankB="The moon is a borrowed lantern.".getBytes(java.nio.charset.StandardCharsets.UTF_8),bankC=new byte[]{0,1,3,7,15,31,63,127,(byte)255};
     private long generation;
+    private final PondAudio creatureAudio=new PondAudio(this::audioStatus);
+    private final Timer creatureClock=new Timer(33,e->{for(Pane p:panes)if(p.creature!=null)p.creature.tick();});
     private final Timer clock=new Timer(250,e->tickFeedback());
     private final Timer sweep=new Timer(200,e->moveOffset(1));
     private enum Side { TAB, LEFT, RIGHT, ABOVE, BELOW }
@@ -51,8 +53,8 @@ public final class KeflexAtlas extends JPanel {
         Theme.install();JFrame f=new JFrame("Keflex Atlas");f.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         KeflexAtlas atlas=new KeflexAtlas(f);f.setContentPane(atlas);
         UsageTelemetry.register(f);
-        f.addWindowListener(new WindowAdapter(){@Override public void windowClosing(WindowEvent e){atlas.sweep.stop();atlas.clock.stop();atlas.saveLayout();}@Override public void windowClosed(WindowEvent e){atlas.sweep.stop();atlas.clock.stop();}});
-        f.setSize(1240,820);f.setMinimumSize(new Dimension(650,480));f.setLocationByPlatform(true);f.setVisible(true);
+        f.addWindowListener(new WindowAdapter(){@Override public void windowClosing(WindowEvent e){atlas.sweep.stop();atlas.clock.stop();atlas.creatureClock.stop();atlas.saveLayout();}@Override public void windowClosed(WindowEvent e){atlas.sweep.stop();atlas.clock.stop();atlas.creatureClock.stop();atlas.creatureAudio.close();}});
+        f.setSize(1240,820);f.setMinimumSize(new Dimension(650,480));f.setLocationByPlatform(true);f.setVisible(true);atlas.creatureClock.start();
     }
     private KeflexAtlas(JFrame f){
         super(new BorderLayout(0,8));frame=f;setBackground(AtlasChrome.BG);setBorder(BorderFactory.createEmptyBorder(10,12,10,12));workspace.setBackground(AtlasChrome.BG);
@@ -92,6 +94,7 @@ public final class KeflexAtlas extends JPanel {
         offset.addChangeListener(e->{if(!changing&&!offset.getValueIsAdjusting())refresh();});
         count.addChangeListener(e->refresh());text.addActionListener(e->refresh());refresh();
     }
+    private void audioStatus(boolean ok){SwingUtilities.invokeLater(()->{if(frame.isDisplayable()){UsageTelemetry.nativeOperation(frame,"atlas-creature-audio",true,ok,0);if(!ok)status.setText("Audio device unavailable.");}});}
     private void act(String op,Runnable r){
         long start=System.nanoTime();boolean ok=false;
         try{r.run();ok=true;}catch(RuntimeException e){UsageTelemetry.reportFailure(frame,op,e);status.setText("Operation failed: "+e.getClass().getSimpleName());}
@@ -322,18 +325,26 @@ public final class KeflexAtlas extends JPanel {
     }
     private final class Pane extends JPanel{
         final int id;final KeflexLenses.Lens lens;final Plot plot=new Plot();final JLabel caption=new JLabel();
+        final AtlasCreatureCanvas creature;
         final JButton sourceButton=new JButton("Source");final JToggleButton pin=new JToggleButton("Pin"),draw=new JToggleButton("Draw");
         boolean editing;double brushLow,brushHigh,previousValue;int previousIndex=-1;
         Group group;Pane source;AtlasMaterial.Encoding encoding=AtlasMaterial.Encoding.FLOAT64_LE;
         int bank,localOffset=-1,localCount;String localText;boolean delayed;byte[] memory;
         boolean pinned;byte[] pinnedBytes;int pinnedOffset,pinnedCount;String pinnedText;
         Pane(KeflexLenses.Lens lens,int id){
-            super(new BorderLayout(4,4));this.lens=lens;this.id=id;setMinimumSize(new Dimension(90,60));setBackground(AtlasChrome.PANEL);
-            JPanel bar=AtlasChrome.row();AtlasChrome.style(sourceButton);AtlasChrome.style(pin);AtlasChrome.style(draw);bar.add(sourceButton);bar.add(pin);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");AtlasChrome.style(out);AtlasChrome.style(params);bar.add(params);bar.add(draw);
+            super(new BorderLayout(4,4));this.lens=lens;this.id=id;creature=lens==KeflexLenses.Lens.ANATOMY?new AtlasCreatureCanvas(index->{if(group!=null)select(group);UsageTelemetry.nativeInput(frame);act("atlas-creature-poke",()->status.setText("Organ "+index+" pulsed"));}):null;setMinimumSize(new Dimension(90,60));setBackground(AtlasChrome.PANEL);
+            JPanel bar=AtlasChrome.row();AtlasChrome.style(sourceButton);AtlasChrome.style(pin);AtlasChrome.style(draw);bar.add(sourceButton);bar.add(pin);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");AtlasChrome.style(out);AtlasChrome.style(params);bar.add(params);if(creature==null)bar.add(draw);
+            if(creature!=null){
+                JToggleButton living=new JToggleButton("Alive",true);AtlasChrome.style(living);living.addActionListener(e->act("atlas-creature-alive",()->creature.animate(living.isSelected())));bar.add(living);
+                bar.add(AtlasChrome.button("Fit",()->act("atlas-fit",creature::fit)));
+                bar.add(AtlasChrome.button("Genome",this::inspectOrgan));bar.add(AtlasChrome.button("Sound",()->act("atlas-creature-sound",()->{if(creature.motion()==null||!creatureAudio.emit(creature.motion(),creature.selected(),500,500))throw new IllegalStateException("Sound unavailable");})));
+                bar.add(AtlasChrome.button("Pose → output",()->act("atlas-creature-pose",this::publishPose)));bar.add(AtlasChrome.button("Live input",()->act("atlas-creature-resume",()->{endEdit();refresh();KeflexAtlas.this.refresh();})));
+                creature.addMouseWheelListener(e->UsageTelemetry.nativeInput(frame));
+            }
             draw.setToolTipText("Freeze and draw on a line or grid; right button erases grid cells. Turn off to restore live interpretation.");
             draw.addActionListener(e->act("atlas-draw-mode",()->{if(draw.isSelected())beginEdit();else{endEdit();KeflexAtlas.this.refresh();}}));
             params.addActionListener(e->editParameters());
-            add(AtlasChrome.strip(bar),BorderLayout.NORTH);add(plot,BorderLayout.CENTER);caption.setBorder(Theme.inset(5));caption.setForeground(Theme.MUTED);add(caption,BorderLayout.SOUTH);
+            add(AtlasChrome.strip(bar),BorderLayout.NORTH);add(creature==null?plot:creature,BorderLayout.CENTER);caption.setBorder(Theme.inset(5));caption.setForeground(Theme.MUTED);add(caption,BorderLayout.SOUTH);
             sourceButton.addActionListener(e->{
                 JPopupMenu m=new JPopupMenu();
                 for(int k=0;k<3;k++){final int b=k;JMenuItem item=new JMenuItem("Specimen "+(char)('A'+k));item.addActionListener(a->act("atlas-route",()->route(this,null,false,b)));m.add(item);}
@@ -373,6 +384,36 @@ public final class KeflexAtlas extends JPanel {
                 @Override public void mouseDragged(MouseEvent e){if(stroke&&editing)paintValue(e.getPoint(),erase);}
                 @Override public void mouseReleased(MouseEvent e){if(stroke){stroke=false;previousIndex=-1;act("atlas-draw-stroke",KeflexAtlas.this::refresh);}}
             };plot.addMouseListener(painter);plot.addMouseMotionListener(painter);
+        }
+        void publishPose(){
+            if(creature==null||creature.motion()==null)return;
+            var m=creature.motion();int[] parents=new int[m.body.organs().size()];
+            for(int i=0;i<parents.length;i++)parents[i]=m.body.organs().get(i).parent();
+            plot.view=new KeflexLenses.View(KeflexLenses.Kind.TREE,m.y.clone(),m.x.clone(),0,parents,"Captured living pose");
+            // Freeze the output only; the anatomy canvas continues its local motion.
+            editing=true;caption.setText("Captured pose · downstream output frozen");
+            KeflexAtlas.this.refresh();
+        }
+        void inspectOrgan(){
+            if(creature==null||creature.organ()==null)return;
+            var o=creature.organ();byte[] bytes=creature.genome();
+            JPanel panel=new JPanel(new BorderLayout(6,6));
+            JTextArea info=new JTextArea("Organ "+creature.selected()+"  ·  depth "+o.depth()+"\nChildren "+o.children()+"   Angle "+o.angle()+"\nLength "+o.length()+"   Thickness "+o.thickness()+"\nContraction "+o.contraction()+"   Frequency "+o.frequency()+"\nConductivity "+o.conductivity()+"   Decay "+o.decay());
+            info.setEditable(false);panel.add(info,BorderLayout.NORTH);
+            JComboBox<String> field=new JComboBox<>(new String[]{"Children / angle","Length / thickness","Contraction / frequency","Conductivity / decay"});
+            JPanel bits=new JPanel(new GridLayout(1,8,3,0));JButton[] buttons=new JButton[8];
+            JDialog dialog=new JDialog(frame,"Selected organ / hatch variant",false);
+            Runnable labels=()->{int address=FileCreature.address(o,field.getSelectedIndex(),bytes.length);int v=bytes[address]&255;for(int i=0;i<8;i++)buttons[i].setText(Integer.toString((v>>>(7-i))&1));field.setToolTipText("Genome byte "+address);};
+            for(int i=0;i<8;i++){int bit=7-i;buttons[i]=AtlasChrome.button("0",()->act("atlas-creature-bit",()->{
+                if(panes.size()>=MAX_PANES){status.setText("Workspace lens limit reached");return;}
+                byte[] mutant=bytes.clone();FileCreature.flip(mutant,FileCreature.address(o,field.getSelectedIndex(),bytes.length),bit);
+                Pane child=newPane(KeflexLenses.Lens.ANATOMY);child.pinned=true;child.pin.setSelected(true);child.pinnedBytes=mutant;child.pinnedOffset=creature.offset();child.pinnedCount=drawCount(this);child.pinnedText=drawText(this);
+                place(child,group,Side.RIGHT);dialog.dispose();
+            }));bits.add(buttons[i]);}
+            field.addActionListener(e->labels.run());labels.run();
+            JPanel edit=new JPanel(new BorderLayout(4,4));edit.add(field,BorderLayout.NORTH);edit.add(bits,BorderLayout.CENTER);edit.add(Theme.caption("Click a bit to hatch a pinned sibling. Parent unchanged."),BorderLayout.SOUTH);
+            panel.add(edit,BorderLayout.CENTER);panel.setBorder(Theme.inset(12));dialog.setContentPane(panel);dialog.pack();dialog.setLocationRelativeTo(frame);dialog.setVisible(true);
+            act("atlas-creature-inspect",()->{});
         }
         void beginEdit(){
             var v=plot.view;
@@ -418,10 +459,11 @@ public final class KeflexAtlas extends JPanel {
             try{
                 byte[] bytes=pinned?pinnedBytes:input(this);int at=pinned?pinnedOffset:drawOffset(this,bytes);
                 plot.view=KeflexLenses.evaluate(lens,bytes,at,pinned?pinnedCount:drawCount(this),pinned?pinnedText:drawText(this));
+                if(creature!=null)creature.install(bytes,at);
                 caption.setText((pinned?"Pinned · ":"")+plot.view.note());caption.setToolTipText(caption.getText());
                 sourceButton.setText(pinned?"Pinned":source==null?"Specimen "+(char)('A'+bank)+" ▾":(delayed?"◷ ":"")+ "Lens "+source.id+" ▾");
                 sourceButton.setForeground(delayed&&!pinned?new Color(244,186,116):Theme.TEXT);
-            }catch(RuntimeException e){plot.view=null;caption.setText("Input unavailable or invalid");UsageTelemetry.reportFailure(frame,"render",e);}
+            }catch(RuntimeException e){plot.view=null;if(creature!=null)creature.clear();caption.setText("Input unavailable or invalid");UsageTelemetry.reportFailure(frame,"render",e);}
             plot.repaint();
         }
     }

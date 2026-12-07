@@ -377,3 +377,8 @@ User reported show-method bug. JPanel inherits instance Component.show(), so sta
 ## Keflex Atlas — Overtone workspace polish
 
 Compared actual Overtone Chrome/Overtone source and FileCreaturePlayground. Replaced generic header and wrapping rows with local midnight chrome, serif heading and mark, compact grouped scrollable command dock, searchable lens chooser, drag-to-create palette, tab insertion/reordering and edge dock previews, flat tabs and subtle split dividers. Narrow windows keep commands reachable. Retain Settings and explicit telemetry registration; use existing atlas-add/dock/close and command operation IDs. Source authored and inspected; full compilation/interactive Windows appearance not verified. No new dependencies or shared UI defaults changed.
+
+
+## Keflex Atlas — living anatomy
+
+Replaced static tree chart for anatomy with dedicated native FileCreature.Motion canvas, textured water, gradient tissue, energy pulses, selected-organ arcs, pan/zoom/fit and pause. Inspect selected organ and hatch one-bit pinned sibling without modifying original bytes. Explicit sound shares PondAudio and closes with window; capture current pose to route/export as an XY/scalar output, reconnect via Live input. Visual motion is separate from feedback clock; standard output is rest pose, captured output freezes. Fixed telemetry IDs and canvas actions, no content logging, no new dependencies. Source authored; full app compile, interactive visuals and real audio device remain unverified.

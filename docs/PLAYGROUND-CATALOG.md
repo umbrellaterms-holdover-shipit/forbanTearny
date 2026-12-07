@@ -281,3 +281,5 @@ Atlas clock revision: three independent source banks A/B/C; per-lens offset, dra
 Atlas drawing revision: Draw freezes a line or scalar grid as an editable output; mouse strokes interpolate series or raster cells, release propagates downstream, turning Draw off resumes interpretation. New AtlasDrawing and AtlasFeedback helpers. Fixed atlas-draw-mode/stroke telemetry; no drawing payloads or persisted edits.
 
 Atlas chrome revision: local custom tabs/dividers/buttons, compact scrollable grouped command dock, searchable lens catalogue, draggable lens tiles, tab insertion/reordering and edge docking. Existing atlas-add/dock/close telemetry and fixed command IDs; no global look-and-feel changes.
+
+Atlas anatomy revision: native FileCreature.Motion canvas with gradient tissue, responsive energy pulses, animated limbs, zoom/pan/fit, selected organ inspector and one-bit pinned sibling, explicit sound via shared PondAudio, capture pose to downstream output and reconnect. Ordinary anatomy output remains the rest pose until capture; no implicit downstream clock changes. Fixed creature operation IDs; audio closes on window disposal.
