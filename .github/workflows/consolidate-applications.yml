@@ -1,0 +1,83 @@
+name: Consolidate original Playground applications
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/consolidate-applications.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: consolidate-original-applications
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: false
+          fetch-depth: 1
+      - name: Import exact upstream source trees
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          import_app() {
+            local name="$1" revision="$2"
+            shift 2
+            local source="$scratch/$name" target="applications/$name"
+            if [ -e "$target" ]; then
+              echo "Refusing to overwrite existing $target"
+              return 1
+            fi
+            git init -q "$source"
+            git -C "$source" remote add origin "https://github.com/umbrellaterms-holdover-shipit/$name.git"
+            git -C "$source" config remote.origin.promisor true
+            git -C "$source" config remote.origin.partialclonefilter blob:none
+            git -C "$source" fetch --no-tags --depth=1 --filter=blob:none origin "$revision"
+            test "$(git -C "$source" rev-parse FETCH_HEAD)" = "$revision"
+            mkdir -p "$target"
+            git -C "$source" archive "$revision" -- "$@" | tar -x -C "$target"
+            # Verify every selected Git blob, not just a count. Refuse symlinks,
+            # omitted entries, and accidental LFS pointer files.
+            git -C "$source" ls-tree -r -z "$revision" -- "$@" > "$scratch/$name.tree"
+            python3 - "$target" "$scratch/$name.tree" <<'PY'
+          import hashlib, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          manifest = pathlib.Path(sys.argv[2]).read_bytes()
+          expected = set()
+          for entry in manifest.split(b"\0"):
+              if not entry:
+                  continue
+              meta, name = entry.split(b"\t", 1)
+              mode, kind, oid = meta.split()
+              rel = name.decode("utf-8")
+              assert mode in (b"100644", b"100755") and kind == b"blob", rel
+              path = root / rel
+              assert path.is_file() and not path.is_symlink(), rel
+              body = path.read_bytes()
+              assert not body.startswith(b"version https://git-lfs.github.com/spec/v1"), rel
+              assert hashlib.sha1(b"blob " + str(len(body)).encode() + b"\0" + body).hexdigest() == oid.decode(), rel
+              expected.add(rel)
+          actual = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+          assert expected == actual, (expected - actual, actual - expected)
+          print(f"Verified {len(expected)} exact source and resource blobs in {root}")
+          PY
+            printf 'Imported from https://github.com/umbrellaterms-holdover-shipit/%s\nCommit %s\nExact selected source and app resources, no dependency bundles or user data.\n' "$name" "$revision" > "$target/PLAYGROUND-SOURCE.txt"
+          }
+          import_app Ganglion f51664962ddd97de6c6596cec89b4eea5e033030 src tests
+          import_app MaritimeAge f851862d3737f5d535aac5132a50254369164ea1 src tests
+          import_app Chatterbox 5808ecf948683b6f65b8dc8b4074eb99fd03c4ea oxygen/src oxygen/jvm-src desktop/src desktop/resources Prompts web tests
+          git add -f applications/Ganglion applications/MaritimeAge applications/Chatterbox
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Consolidate pinned Ganglion Maritime Age and Chatterbox application source"
+          # Never overwrite a concurrent developer commit.
+          git push origin HEAD:main
