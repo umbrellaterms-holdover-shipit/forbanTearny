@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Ordinary IDEA application using the copied renderer and the project's local lib directory. */
 public final class GenefallPlayground{
     final JFrame frame=new JFrame("Genefall");
+    final JTextArea inspector=new JTextArea();
     final JLabel status=Theme.caption(""),help=Theme.caption("WASD walk · Shift sprint · Space jump · Tab flight · F plant · H harvest · G scatter · Q/E select seed · Esc close");
     final AtomicBoolean stop=new AtomicBoolean();
     static final AtomicBoolean runtimeBusy=new AtomicBoolean();
@@ -28,10 +29,11 @@ public final class GenefallPlayground{
         tools.add(Theme.action("Explore Genefall",this::launch));tools.add(Theme.action("World seed…",this::chooseSeed));
         tools.add(Theme.action("Close world",()->stop.set(true)));
         content.add(tools,BorderLayout.NORTH);JPanel panel=Theme.card();panel.add(help,BorderLayout.NORTH);
-        JTextArea info=new JTextArea("A living world, beginning with one Keflex.\n\nHarvest fallen fruit to collect new genetic material. Plant it anywhere dry. New regions inherit from the growing gene pool.\n\nUses the LWJGL/JOML runtime in forbanTearny/lib. No external checkout or downloads. This first world is session-only.");
-        info.setEditable(false);info.setLineWrap(true);info.setWrapStyleWord(true);panel.add(info,BorderLayout.CENTER);content.add(panel,BorderLayout.CENTER);content.add(status,BorderLayout.SOUTH);
+        JTextArea info=new JTextArea("A living world, beginning with one Keflex.\n\nB grow creature · V follow · T train · Y replay · U pause · I step · O reset\nJ set goal · 1 normal · 2 accelerated · 3 rendering off · K save · L load\n\nHarvest fallen fruit to collect new genetic material. Plant it anywhere dry. New regions inherit from the growing gene pool.\n\nUses the LWJGL/JOML runtime in forbanTearny/lib. No external checkout or downloads. This first world is session-only.");
+        info.setEditable(false);info.setLineWrap(true);info.setWrapStyleWord(true);panel.add(info,BorderLayout.CENTER);
+        inspector.setEditable(false);inspector.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));inspector.setRows(12);JPanel center=new JPanel(new BorderLayout(6,6));center.add(panel,BorderLayout.NORTH);center.add(new JScrollPane(inspector),BorderLayout.CENTER);content.add(center,BorderLayout.CENTER);content.add(status,BorderLayout.SOUTH);
         frame.setContentPane(content);Theme.frame(frame,"Genefall","First playable · Maritime Age engine extraction");
-        frame.setSize(790,350);frame.setLocationByPlatform(true);
+        frame.setSize(860,650);frame.setLocationByPlatform(true);
         frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){closed=true;stop.set(true);}});
         frame.setVisible(true);
         SwingUtilities.invokeLater(this::launch);
@@ -55,7 +57,7 @@ public final class GenefallPlayground{
             try{
                 if(stop.get())return;
                 GenefallNative.run(data,stop::get,message->SwingUtilities.invokeLater(()->{
-                    if(!closed)status.setText(message);
+                    if(!closed){if(message.startsWith("INSPECTOR\n")){int pos=inspector.getCaretPosition();inspector.setText(message.substring(10));inspector.setCaretPosition(Math.min(pos,inspector.getDocument().getLength()));}else status.setText(message);}
                 }),this::event);
                 event("genefall-launch",false,true,(System.nanoTime()-start)/1_000_000);
             }catch(RuntimeException|LinkageError e){
