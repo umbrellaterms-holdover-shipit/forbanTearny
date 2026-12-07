@@ -8,6 +8,8 @@ import java.awt.event.*;
 import java.util.*;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.*;
 
 /**
@@ -17,11 +19,22 @@ import java.util.stream.*;
  * Timeline is deduplicated and bounded; auto-follow toggle available.
  * Clicking an ant or timeline entry invokes the select-job callback.
  * Stalled ants are shown with explicit uncertainty.
+ *
+ * <p>New in stabilization: clarifies inference slot waiting vs work-slice turn
+ * counters. Event detail strings matching the pattern
+ * {@code Waiting for inference slot X/Y} are transformed to
+ * {@code Waiting for inference slot · Work slice turn X of Y}.
+ * Configured slot capacity and observed thinking slices are displayed in the
+ * attention widget, with tooltips explaining the distinction.</p>
  */
 public class ColonyDashboardActivity extends JPanel {
 
     private static final int MAX_EVENTS = 100;
     private static final int STALL_THRESHOLD = 10; // sequence gap to consider stalled
+
+    // Pattern for inference slot waiting details: exact anchored match
+    private static final Pattern INFERENCE_SLOT_PATTERN =
+        Pattern.compile("^Waiting for inference slot (\\d+)/(\\d+)$");
 
     private final Consumer<String> selectJob;
     private final boolean[] autoFollow = {true};
@@ -225,21 +238,51 @@ public class ColonyDashboardActivity extends JPanel {
         String type = strOf(evt.get("type"), "");
         String job = strOf(evt.get("job"), "");
         String time = strOf(evt.get("time"), "");
-        if (type.isEmpty() && job.isEmpty()) return null;
-        return type + "|" + job + "|" + time;
+        String detail = strOf(evt.get("detail"), "");
+        if (type.isEmpty() && job.isEmpty() && detail.isEmpty()) return null;
+        return type + "|" + job + "|" + time + "|" + detail;
     }
 
+    /**
+     * Formats a timeline event for display. If the event has a "detail" field
+     * matching the inference slot waiting pattern, it is transformed to
+     * "Waiting for inference slot · Work slice turn X of Y".
+     * Otherwise the type is used.
+     */
     private String formatEvent(Map<String, Object> evt) {
         String seq = strOf(evt.get("sequence"), "");
         String type = strOf(evt.get("type"), "?");
+        String detail = strOf(evt.get("detail"), null); // optional
         String job = strOf(evt.get("job"), "");
         String time = strOf(evt.get("time"), "");
         StringBuilder sb = new StringBuilder();
         if (!seq.isEmpty()) sb.append(seq).append(" ");
-        sb.append(type);
+        if (detail != null) {
+            // Transform known inference slot pattern
+            sb.append(transformInferenceSlot(detail));
+        } else {
+            sb.append(type);
+        }
         if (!job.isEmpty()) sb.append(" ").append(job);
         if (!time.isEmpty()) sb.append(" @").append(time);
         return sb.toString();
+    }
+
+    /**
+     * Transforms a known inference slot waiting detail string.
+     * Returns the transformed string if the pattern matches and
+     * turn is a positive integer ≤ total; otherwise returns the original detail.
+     */
+    private static String transformInferenceSlot(String detail) {
+        Matcher m = INFERENCE_SLOT_PATTERN.matcher(detail);
+        if (m.matches()) {
+            int turn = Integer.parseInt(m.group(1));
+            int total = Integer.parseInt(m.group(2));
+            if (turn > 0 && total > 0 && turn <= total) {
+                return "Waiting for inference slot · Work slice turn " + turn + " of " + total;
+            }
+        }
+        return detail; // fallback: keep raw detail
     }
 
     // ── Attention widget ──
@@ -275,9 +318,25 @@ public class ColonyDashboardActivity extends JPanel {
         addAttentionItem("Candidate", candidate, "Job is ready but not yet applied");
         addAttentionItem("Blockers", blockers, "Waiting jobs with unmet dependencies");
 
+        // Inference slot capacity and thinking slices
+        int limit = intOf(currentSnapshot.get("limit"), 1);
+        List<Map<String, Object>> activeList = listOfMaps(currentSnapshot.get("active"));
+        int activeSlices = activeList.size();
+        addAttentionItem("Inference slots", limit,
+            "Configured concurrency limit (maximum number of simultaneous inference slots)");
+        addAttentionItem("Thinking", activeSlices,
+            "Actual observed thinking work slices (not exact inference slot occupancy)");
+
+        // Occupied slots if snapshot provides a measured counter
+        Object occupiedObj = currentSnapshot.get("occupied_slots");
+        if (occupiedObj instanceof Number) {
+            int occupied = ((Number) occupiedObj).intValue();
+            addAttentionItem("Occupied", occupied, "Measured occupied inference slots");
+        }
+
         // Stalled indicator (from active ants)
         long currentSeq = lastSequence;
-        int stalledCount = (int) listOfMaps(currentSnapshot.get("active")).stream()
+        int stalledCount = (int) activeList.stream()
             .filter(a -> (currentSeq - longOf(a.get("last_event_sequence"), 0L)) > STALL_THRESHOLD
                          && longOf(a.get("last_event_sequence"), 0L) > 0)
             .count();
@@ -355,7 +414,7 @@ public class ColonyDashboardActivity extends JPanel {
     public static void main(String[] args) {
         Theme.install();
 
-        // Build a realistic sample snapshot
+        // Build a realistic sample snapshot with inference slot detail
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("limit", 4);
         snapshot.put("active", List.of(
@@ -367,7 +426,8 @@ public class ColonyDashboardActivity extends JPanel {
             Map.of("sequence", "2", "type", "tool", "job", "job-1", "time", "12:01"),
             Map.of("sequence", "3", "type", "finish", "job", "job-2", "time", "12:02"),
             Map.of("sequence", "4", "type", "tool", "job", "job-1", "time", "12:03"),
-            Map.of("sequence", "5", "type", "tool", "job", "job-1", "time", "12:04")
+            // Example with detail field
+            Map.of("sequence", "5", "detail", "Waiting for inference slot 2/4", "job", "job-1", "time", "12:05")
         ));
         snapshot.put("jobs", List.of(
             Map.of("id", "job-1", "status", "applied", "kind", "code"),
@@ -379,6 +439,8 @@ public class ColonyDashboardActivity extends JPanel {
         ));
         snapshot.put("budget", Map.of("confirmed", 1000, "estimated", 2000, "reserved", 500, "allowance", 3000));
         snapshot.put("admission", Map.of());
+        // Optional occupied_slots for testing
+        snapshot.put("occupied_slots", 3);
 
         ColonyDashboardActivity panel = new ColonyDashboardActivity(
             snapshot,

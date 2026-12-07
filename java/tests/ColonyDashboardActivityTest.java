@@ -12,6 +12,8 @@ import java.util.function.Consumer;
  * Regression tests for ColonyDashboardActivity.
  * Verifies active-ant panel, timeline deduplication/bounding, attention widget,
  * stalled detection, and select-job callback on clicks.
+ * Also tests inference slot waiting vs work-slice turn transformation and
+ * attention widget display of configured slot capacity and thinking slices.
  */
 public class ColonyDashboardActivityTest {
 
@@ -29,6 +31,16 @@ public class ColonyDashboardActivityTest {
                 testTimelineClick();
                 testAutoFollowToggle();
                 testNoStalledWhenActive();
+                // New inference slot and attention widget tests
+                testInferenceSlotEventTransformation();
+                testInferenceSlotEventTurnExceedsTotal();
+                testInferenceSlotEventNonInteger();
+                testInferenceSlotEventNoDetail();
+                testInferenceSlotEventPreservesSequenceAndJob();
+                testAttentionWidgetInferenceSlots();
+                testAttentionWidgetOccupiedSlotsPresent();
+                testAttentionWidgetOccupiedSlotsAbsent();
+                testAttentionWidgetInferenceSlotsWithDifferentLimit();
                 System.out.println("All tests passed.");
             });
         } catch (Exception e) {
@@ -77,6 +89,15 @@ public class ColonyDashboardActivityTest {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("sequence", seq);
         m.put("type", type);
+        m.put("job", job);
+        m.put("time", time);
+        return m;
+    }
+
+    static Map<String, Object> eventWithDetail(String seq, String detail, String job, String time) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("sequence", seq);
+        m.put("detail", detail);
         m.put("job", job);
         m.put("time", time);
         return m;
@@ -435,6 +456,268 @@ public class ColonyDashboardActivityTest {
                     throw new AssertionError("Ant card should not contain 'stalled?' for active ant");
             }
         }
+        System.out.println("PASS");
+    }
+
+    // ── New tests for inference slot transformation and attention widget ──
+
+    static void testInferenceSlotEventTransformation() {
+        System.out.print("testInferenceSlotEventTransformation... ");
+        List<Map<String, Object>> active = List.of();
+        List<Map<String, Object>> events = List.of(
+                eventWithDetail("1", "Waiting for inference slot 2/4", "job-1", "12:00")
+        );
+        List<Map<String, Object>> jobs = List.of();
+        Map<String, Object> snap = makeSnapshot(active, events, jobs);
+        List<String> selected = new ArrayList<>();
+        ColonyDashboardActivity panel = new ColonyDashboardActivity(snap, selected::add);
+
+        if (panel.timelineModel.size() != 1)
+            throw new AssertionError("Expected 1 timeline entry, got " + panel.timelineModel.size());
+        String entry = panel.timelineModel.get(0);
+        if (!entry.contains("Waiting for inference slot · Work slice turn 2 of 4"))
+            throw new AssertionError("Timeline entry should contain transformed text, got: " + entry);
+        // Also check that sequence and job are preserved
+        if (!entry.startsWith("1 "))
+            throw new AssertionError("Entry should start with sequence 1, got: " + entry);
+        if (!entry.contains("job-1"))
+            throw new AssertionError("Entry should contain job-1, got: " + entry);
+        if (!entry.contains("@12:00"))
+            throw new AssertionError("Entry should contain @12:00, got: " + entry);
+        System.out.println("PASS");
+    }
+
+    static void testInferenceSlotEventTurnExceedsTotal() {
+        System.out.print("testInferenceSlotEventTurnExceedsTotal... ");
+        List<Map<String, Object>> active = List.of();
+        List<Map<String, Object>> events = List.of(
+                eventWithDetail("1", "Waiting for inference slot 5/4", "job-1", "12:00")
+        );
+        List<Map<String, Object>> jobs = List.of();
+        Map<String, Object> snap = makeSnapshot(active, events, jobs);
+        List<String> selected = new ArrayList<>();
+        ColonyDashboardActivity panel = new ColonyDashboardActivity(snap, selected::add);
+
+        if (panel.timelineModel.size() != 1)
+            throw new AssertionError("Expected 1 timeline entry, got " + panel.timelineModel.size());
+        String entry = panel.timelineModel.get(0);
+        // Should fallback to raw detail because turn > total
+        if (!entry.contains("Waiting for inference slot 5/4"))
+            throw new AssertionError("Entry should contain raw detail, got: " + entry);
+        if (entry.contains("Work slice turn"))
+            throw new AssertionError("Entry should not contain transformed text, got: " + entry);
+        System.out.println("PASS");
+    }
+
+    static void testInferenceSlotEventNonInteger() {
+        System.out.print("testInferenceSlotEventNonInteger... ");
+        List<Map<String, Object>> active = List.of();
+        List<Map<String, Object>> events = List.of(
+                eventWithDetail("1", "Waiting for inference slot a/b", "job-1", "12:00")
+        );
+        List<Map<String, Object>> jobs = List.of();
+        Map<String, Object> snap = makeSnapshot(active, events, jobs);
+        List<String> selected = new ArrayList<>();
+        ColonyDashboardActivity panel = new ColonyDashboardActivity(snap, selected::add);
+
+        if (panel.timelineModel.size() != 1)
+            throw new AssertionError("Expected 1 timeline entry, got " + panel.timelineModel.size());
+        String entry = panel.timelineModel.get(0);
+        // Should fallback to raw detail because non-integer
+        if (!entry.contains("Waiting for inference slot a/b"))
+            throw new AssertionError("Entry should contain raw detail, got: " + entry);
+        if (entry.contains("Work slice turn"))
+            throw new AssertionError("Entry should not contain transformed text, got: " + entry);
+        System.out.println("PASS");
+    }
+
+    static void testInferenceSlotEventNoDetail() {
+        System.out.print("testInferenceSlotEventNoDetail... ");
+        List<Map<String, Object>> active = List.of();
+        List<Map<String, Object>> events = List.of(
+                event("1", "start", "job-1", "12:00")
+        );
+        List<Map<String, Object>> jobs = List.of();
+        Map<String, Object> snap = makeSnapshot(active, events, jobs);
+        List<String> selected = new ArrayList<>();
+        ColonyDashboardActivity panel = new ColonyDashboardActivity(snap, selected::add);
+
+        if (panel.timelineModel.size() != 1)
+            throw new AssertionError("Expected 1 timeline entry, got " + panel.timelineModel.size());
+        String entry = panel.timelineModel.get(0);
+        if (!entry.contains("start"))
+            throw new AssertionError("Entry should contain type 'start', got: " + entry);
+        System.out.println("PASS");
+    }
+
+    static void testInferenceSlotEventPreservesSequenceAndJob() {
+        System.out.print("testInferenceSlotEventPreservesSequenceAndJob... ");
+        // Multiple events to ensure ordering and content
+        List<Map<String, Object>> active = List.of();
+        List<Map<String, Object>> events = List.of(
+                eventWithDetail("1", "Waiting for inference slot 2/4", "job-A", "12:00"),
+                eventWithDetail("2", "Waiting for inference slot 1/4", "job-B", "12:01"),
+                event("3", "tool", "job-A", "12:02")
+        );
+        List<Map<String, Object>> jobs = List.of();
+        Map<String, Object> snap = makeSnapshot(active, events, jobs);
+        List<String> selected = new ArrayList<>();
+        ColonyDashboardActivity panel = new ColonyDashboardActivity(snap, selected::add);
+
+        if (panel.timelineModel.size() != 3)
+            throw new AssertionError("Expected 3 timeline entries, got " + panel.timelineModel.size());
+        // Check first entry
+        String e1 = panel.timelineModel.get(0);
+        if (!e1.startsWith("1 ") || !e1.contains("job-A") || !e1.contains("Work slice turn 2 of 4"))
+            throw new AssertionError("First entry malformed: " + e1);
+        // Check second entry
+        String e2 = panel.timelineModel.get(1);
+        if (!e2.startsWith("2 ") || !e2.contains("job-B") || !e2.contains("Work slice turn 1 of 4"))
+            throw new AssertionError("Second entry malformed: " + e2);
+        // Check third entry (no detail)
+        String e3 = panel.timelineModel.get(2);
+        if (!e3.startsWith("3 ") || !e3.contains("tool") || !e3.contains("job-A"))
+            throw new AssertionError("Third entry malformed: " + e3);
+        System.out.println("PASS");
+    }
+
+    static void testAttentionWidgetInferenceSlots() {
+        System.out.print("testAttentionWidgetInferenceSlots... ");
+        List<Map<String, Object>> active = List.of(
+                ant("job-1", "applying", 3, 5L),
+                ant("job-2", "reviewing", 1, 2L)
+        );
+        List<Map<String, Object>> events = List.of();
+        List<Map<String, Object>> jobs = List.of();
+        Map<String, Object> snap = makeSnapshot(active, events, jobs);
+        // Override limit to 4 (default from makeSnapshot)
+        List<String> selected = new ArrayList<>();
+        ColonyDashboardActivity panel = new ColonyDashboardActivity(snap, selected::add);
+
+        Map<String, Integer> counts = new HashMap<>();
+        for (int i = 0; i < panel.attentionPanel.getComponentCount(); i++) {
+            Component comp = panel.attentionPanel.getComponent(i);
+            if (comp instanceof JPanel) {
+                JPanel item = (JPanel) comp;
+                for (Component c : item.getComponents()) {
+                    if (c instanceof JLabel) {
+                        String text = ((JLabel) c).getText();
+                        String[] parts = text.split(": ");
+                        if (parts.length == 2) {
+                            counts.put(parts[0], Integer.parseInt(parts[1]));
+                        }
+                    }
+                }
+            }
+        }
+        if (counts.getOrDefault("Inference slots", 0) != 4)
+            throw new AssertionError("Expected Inference slots:4, got " + counts.get("Inference slots"));
+        if (counts.getOrDefault("Thinking", 0) != 2)
+            throw new AssertionError("Expected Thinking:2, got " + counts.get("Thinking"));
+        // Should not have Occupied because snapshot lacks occupied_slots
+        if (counts.containsKey("Occupied"))
+            throw new AssertionError("Did not expect Occupied without occupied_slots");
+        System.out.println("PASS");
+    }
+
+    static void testAttentionWidgetOccupiedSlotsPresent() {
+        System.out.print("testAttentionWidgetOccupiedSlotsPresent... ");
+        List<Map<String, Object>> active = List.of(
+                ant("job-1", "applying", 3, 5L)
+        );
+        List<Map<String, Object>> events = List.of();
+        List<Map<String, Object>> jobs = List.of();
+        Map<String, Object> snap = makeSnapshot(active, events, jobs);
+        snap.put("occupied_slots", 3);
+        List<String> selected = new ArrayList<>();
+        ColonyDashboardActivity panel = new ColonyDashboardActivity(snap, selected::add);
+
+        Map<String, Integer> counts = new HashMap<>();
+        for (int i = 0; i < panel.attentionPanel.getComponentCount(); i++) {
+            Component comp = panel.attentionPanel.getComponent(i);
+            if (comp instanceof JPanel) {
+                JPanel item = (JPanel) comp;
+                for (Component c : item.getComponents()) {
+                    if (c instanceof JLabel) {
+                        String text = ((JLabel) c).getText();
+                        String[] parts = text.split(": ");
+                        if (parts.length == 2) {
+                            counts.put(parts[0], Integer.parseInt(parts[1]));
+                        }
+                    }
+                }
+            }
+        }
+        if (counts.getOrDefault("Occupied", 0) != 3)
+            throw new AssertionError("Expected Occupied:3, got " + counts.get("Occupied"));
+        System.out.println("PASS");
+    }
+
+    static void testAttentionWidgetOccupiedSlotsAbsent() {
+        System.out.print("testAttentionWidgetOccupiedSlotsAbsent... ");
+        List<Map<String, Object>> active = List.of(
+                ant("job-1", "applying", 3, 5L)
+        );
+        List<Map<String, Object>> events = List.of();
+        List<Map<String, Object>> jobs = List.of();
+        Map<String, Object> snap = makeSnapshot(active, events, jobs);
+        // No occupied_slots key
+        List<String> selected = new ArrayList<>();
+        ColonyDashboardActivity panel = new ColonyDashboardActivity(snap, selected::add);
+
+        Map<String, Integer> counts = new HashMap<>();
+        for (int i = 0; i < panel.attentionPanel.getComponentCount(); i++) {
+            Component comp = panel.attentionPanel.getComponent(i);
+            if (comp instanceof JPanel) {
+                JPanel item = (JPanel) comp;
+                for (Component c : item.getComponents()) {
+                    if (c instanceof JLabel) {
+                        String text = ((JLabel) c).getText();
+                        String[] parts = text.split(": ");
+                        if (parts.length == 2) {
+                            counts.put(parts[0], Integer.parseInt(parts[1]));
+                        }
+                    }
+                }
+            }
+        }
+        if (counts.containsKey("Occupied"))
+            throw new AssertionError("Did not expect Occupied when occupied_slots is absent");
+        System.out.println("PASS");
+    }
+
+    static void testAttentionWidgetInferenceSlotsWithDifferentLimit() {
+        System.out.print("testAttentionWidgetInferenceSlotsWithDifferentLimit... ");
+        List<Map<String, Object>> active = List.of(
+                ant("job-1", "applying", 3, 5L)
+        );
+        List<Map<String, Object>> events = List.of();
+        List<Map<String, Object>> jobs = List.of();
+        Map<String, Object> snap = makeSnapshot(active, events, jobs);
+        snap.put("limit", 16); // override limit
+        List<String> selected = new ArrayList<>();
+        ColonyDashboardActivity panel = new ColonyDashboardActivity(snap, selected::add);
+
+        Map<String, Integer> counts = new HashMap<>();
+        for (int i = 0; i < panel.attentionPanel.getComponentCount(); i++) {
+            Component comp = panel.attentionPanel.getComponent(i);
+            if (comp instanceof JPanel) {
+                JPanel item = (JPanel) comp;
+                for (Component c : item.getComponents()) {
+                    if (c instanceof JLabel) {
+                        String text = ((JLabel) c).getText();
+                        String[] parts = text.split(": ");
+                        if (parts.length == 2) {
+                            counts.put(parts[0], Integer.parseInt(parts[1]));
+                        }
+                    }
+                }
+            }
+        }
+        if (counts.getOrDefault("Inference slots", 0) != 16)
+            throw new AssertionError("Expected Inference slots:16, got " + counts.get("Inference slots"));
+        if (counts.getOrDefault("Thinking", 0) != 1)
+            throw new AssertionError("Expected Thinking:1, got " + counts.get("Thinking"));
         System.out.println("PASS");
     }
 }

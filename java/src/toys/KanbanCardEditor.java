@@ -9,6 +9,10 @@ import java.util.List;
 
 public class KanbanCardEditor {
 
+    /**
+     * CardUpdate record holds the edited fields after a successful save.
+     * Immutable snapshot of the draft state.
+     */
     public record CardUpdate(
         String title,
         String description,
@@ -20,6 +24,9 @@ public class KanbanCardEditor {
 
     private final Card original;
     private final List<Card> allCards;
+    // Map of existing dependencies from the board: cardId -> list of dependency cardIds
+    // Used for cycle detection. Cannot read from Card objects because Card does not expose getDependencies().
+    private final Map<String, List<String>> existingDependencies;
 
     private String title;
     private String description;
@@ -33,10 +40,23 @@ public class KanbanCardEditor {
 
     private JDialog dialog;
 
-    public KanbanCardEditor(Card card, List<Card> allCards) {
+    /**
+     * Constructor with existing dependency map for cycle detection.
+     * The two-argument constructor delegates to this with an empty map.
+     */
+    public KanbanCardEditor(Card card, List<Card> allCards, Map<String, List<String>> existingDependencies) {
         this.original = Objects.requireNonNull(card);
         this.allCards = Objects.requireNonNullElseGet(allCards, ArrayList::new);
+        this.existingDependencies = Objects.requireNonNullElseGet(existingDependencies, HashMap::new);
         copyFromOriginal();
+    }
+
+    /**
+     * Convenience constructor that assumes no existing dependencies (cycle detection limited to self-loops).
+     * Provided for backward compatibility and simple usage.
+     */
+    public KanbanCardEditor(Card card, List<Card> allCards) {
+        this(card, allCards, new HashMap<>());
     }
 
     private void copyFromOriginal() {
@@ -48,10 +68,12 @@ public class KanbanCardEditor {
         this.checklist.addAll(original.getChecklist() != null ? original.getChecklist() : List.of());
         this.comments.clear();
         this.comments.addAll(original.getComments() != null ? original.getComments() : List.of());
+        // Cannot read dependencies from Card because getDependencies() is not exposed.
+        // Start with empty; original dependencies are unknown and will be ignored on cancel.
         this.dependencies.clear();
     }
 
-    // programmatic setters
+    // ---------- programmatic setters ----------
     public void setTitle(String title) { this.title = title; }
     public void setDescription(String description) { this.description = description; }
     public void addLabel(String label) { if (label != null && !label.isEmpty()) labels.add(label); }
@@ -92,7 +114,13 @@ public class KanbanCardEditor {
         if (index >= 0 && index < dependencies.size()) dependencies.remove(index);
     }
 
-    // validation
+    // ---------- validation ----------
+    /**
+     * Validate current draft. Checks:
+     * - Title non-empty and ≤120 chars
+     * - All dependency card IDs exist in allCards
+     * - No dependency cycles (including existing dependencies from the board)
+     */
     public boolean validate() {
         if (title == null || title.trim().isEmpty()) {
             validationError = "Title is required.";
@@ -108,27 +136,73 @@ public class KanbanCardEditor {
                 return false;
             }
         }
+        // Build directed graph for cycle detection: all cards (nodes) with their dependencies.
+        // Use existingDependencies map for other cards (since Card.getDependencies() not available).
+        Map<String, List<String>> graph = new HashMap<>();
+        for (Card c : allCards) {
+            String cid = c.getId();
+            graph.putIfAbsent(cid, new ArrayList<>());
+            // Add existing dependencies from the provided map (if any)
+            List<String> existingDeps = existingDependencies.get(cid);
+            if (existingDeps != null) {
+                for (String d : existingDeps) {
+                    if (allCards.stream().anyMatch(c2 -> c2.getId().equals(d))) {
+                        graph.get(cid).add(d);
+                    }
+                }
+            }
+        }
+        // Add this card's proposed dependencies (override any existing ones for this card)
+        graph.put(original.getId(), new ArrayList<>(dependencies));
+
+        // DFS cycle detection
+        Set<String> visited = new HashSet<>();
+        Set<String> inStack = new HashSet<>();
+        for (String node : graph.keySet()) {
+            if (hasCycle(node, graph, visited, inStack)) {
+                validationError = "Dependency cycle detected involving card: " + node;
+                return false;
+            }
+        }
         validationError = null;
         return true;
     }
 
+    private boolean hasCycle(String node, Map<String, List<String>> graph, Set<String> visited, Set<String> inStack) {
+        if (inStack.contains(node)) return true;
+        if (visited.contains(node)) return false;
+        visited.add(node);
+        inStack.add(node);
+        List<String> neighbors = graph.get(node);
+        if (neighbors != null) {
+            for (String neighbor : neighbors) {
+                if (hasCycle(neighbor, graph, visited, inStack)) return true;
+            }
+        }
+        inStack.remove(node);
+        return false;
+    }
+
     public String getValidationError() { return validationError; }
 
-    // save returns CardUpdate if valid, null if invalid
+    // ---------- save / cancel / delete ----------
+    /**
+     * Returns a CardUpdate snapshot of the current draft if valid, else null.
+     * The returned record is a snapshot; further edits to the editor do not affect it.
+     */
     public CardUpdate save() {
         if (!validate()) return null;
         return new CardUpdate(title, description, new ArrayList<>(labels),
             new ArrayList<>(checklist), new ArrayList<>(comments), new ArrayList<>(dependencies));
     }
 
-    // cancel resets to original values
+    /** Reset all fields to original card values (ignoring original dependencies). */
     public void cancel() { copyFromOriginal(); deleted = false; }
 
-    // delete marks as deleted
     public void delete() { deleted = true; }
     public boolean isDeleted() { return deleted; }
 
-    // UI dialog
+    // ---------- UI dialog ----------
     public void open(JFrame parent) {
         if (dialog != null) { dialog.toFront(); return; }
         dialog = new JDialog(parent, "Edit Card", true);
