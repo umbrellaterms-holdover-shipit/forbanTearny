@@ -102,6 +102,7 @@ public final class Genefall {
         public double time;
         private boolean frozen;
         private final Map<Cell,Edit> edits=new HashMap<>();
+        private final Map<Key,Map<Cell,Edit>> editBuckets=new HashMap<>();
         private final Map<Key,Long> revisions=new HashMap<>();
         private final Map<Integer,Integer> stock=new TreeMap<>();
         public World(byte[] data){pool=new Pool(data);seeds.add(pool.root());seedStock.put(0,8);}
@@ -163,8 +164,9 @@ public final class Genefall {
             }
         }
         double sample(Column col,double y){if(edits.isEmpty())return col.density(y);Edit e=edits.get(Cell.near(new V(col.x,y,col.z)));return e==null?col.density(y):e.solid?STEP:-STEP;}
-        public double density(double x,double y,double z){
-            Column col=new Column(x,z);double d=col.density(y);if(edits.isEmpty())return d;
+        public double density(double x,double y,double z){return density(new Column(x,z),y);}
+        double density(Column col,double y){
+            double x=col.x,z=col.z,d=col.density(y);if(edits.isEmpty())return d;
             long ix=(long)Math.floor(x/STEP),iz=(long)Math.floor(z/STEP);int iy=(int)Math.floor(y/STEP);
             double fx=x/STEP-ix,fy=y/STEP-iy,fz=z/STEP-iz;
             for(int dz=0;dz<=1;dz++)for(int dx=0;dx<=1;dx++)for(int dy=0;dy<=1;dy++){
@@ -219,7 +221,7 @@ public final class Genefall {
                 if(!editReady(cell,ready)||solid(cell)==place)return false;V p=cell.point();
                 if(place){if(p.sub(seed.point()).dot(normal)<-.1||p.sub(eye).length()<STEP*1.25)return false;}
                 else if(material(cell)!=gene)return false;
-                edits.put(cell,new Edit(place,pool.genes.get(gene)));changed(cell);return true;
+                Edit edit=new Edit(place,pool.genes.get(gene));edits.put(cell,edit);Key bucket=key(p.x,p.z);editBuckets.computeIfAbsent(bucket,k->new HashMap<>()).put(cell,edit);changed(cell);return true;
             });
             int count=modified.size(),remaining=amount(gene)+(place?-count:count);
             if(remaining==0)stock.remove(gene);else stock.put(gene,remaining);
@@ -227,8 +229,8 @@ public final class Genefall {
         }
         public double surface(double x,double z){
             Column c=new Column(x,z);
-            for(double y=HIGH;y>=LOW;y-=STEP)if((edits.isEmpty()?c.density(y):density(x,y,z))>=0){
-                double lo=y,hi=y+STEP;for(int i=0;i<6;i++){double m=(lo+hi)/2;if((edits.isEmpty()?c.density(m):density(x,m,z))>=0)lo=m;else hi=m;}return (lo+hi)/2;
+            for(double y=HIGH;y>=LOW;y-=STEP)if(density(c,y)>=0){
+                double lo=y,hi=y+STEP;for(int i=0;i<6;i++){double m=(lo+hi)/2;if(density(c,m)>=0)lo=m;else hi=m;}return (lo+hi)/2;
             }return LOW;
         }
         Gene soil(double x,double z){return province((long)Math.floor(x/192),(long)Math.floor(z/192)).gene;}
@@ -249,7 +251,10 @@ public final class Genefall {
             long minX=(long)Math.floor((ox-STEP)/192)-1,maxX=(long)Math.floor((ox+CHUNK+STEP)/192)+1;
             long minZ=(long)Math.floor((oz-STEP)/192)-1,maxZ=(long)Math.floor((oz+CHUNK+STEP)/192)+1;
             for(long z=minZ;z<=maxZ;z++)for(long x=minX;x<=maxX;x++)copy.provinces.put(new Key(x,z),province(x,z));
-            for(var e:edits.entrySet()){V p=e.getKey().point();if(p.x>=ox-STEP&&p.x<=ox+CHUNK+STEP&&p.z>=oz-STEP&&p.z<=oz+CHUNK+STEP)copy.edits.put(e.getKey(),e.getValue());}
+            for(long dz=-1;dz<=1;dz++)for(long dx=-1;dx<=1;dx++){
+                var bucket=editBuckets.get(new Key(k.x+dx,k.z+dz));if(bucket==null)continue;
+                for(var e:bucket.entrySet()){V p=e.getKey().point();if(p.x>=ox-STEP&&p.x<=ox+CHUNK+STEP&&p.z>=oz-STEP&&p.z<=oz+CHUNK+STEP)copy.edits.put(e.getKey(),e.getValue());}
+            }
             copy.frozen=true;return new TerrainSnapshot(copy,k);
         }
         public Chunk cached(Key k){return meshes.get(k);}
@@ -306,7 +311,7 @@ public final class Genefall {
                         fruitCount++;seedCount+=offspring.size();births++;
                     }
                 }
-                for(Fruit f:list){f.v-=9.81*dt;f.y=Math.max(f.floor,f.y+f.v*dt);if(f.y==f.floor)f.v=0;}
+                for(Fruit f:list){if(f.y==f.floor&&f.v==0)continue;f.v-=9.81*dt;f.y=Math.max(f.floor,f.y+f.v*dt);if(f.y==f.floor)f.v=0;}
             }return births;
         }
         public int harvest(double x,double z,boolean scatter,Collection<Key> active){
@@ -326,8 +331,9 @@ public final class Genefall {
             double ox=k.x*CHUNK,oz=k.z*CHUNK;
             for(int x=0;x<size;x++)for(int z=0;z<size;z++){if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();Column col=new Column(ox+(x-1)*STEP,oz+(z-1)*STEP);
                 for(int y=0;y<sy;y++)d[x][y][z]=sample(col,LOW+(y-1)*STEP);}
+            double[] a=new double[8];
             for(int x=0;x<size-1;x++)for(int z=0;z<size-1;z++)for(int y=0;y<sy-1;y++){
-                double[] a=new double[8];int bits=0;
+                int bits=0;
                 for(int i=0;i<8;i++){int[] c=CORNERS[i];a[i]=d[x+c[0]][y+c[1]][z+c[2]];if(a[i]>=0)bits|=1<<i;}
                 if(bits==0||bits==255)continue;double sx=0,yy=0,zz=0;int n=0;
                 for(int i=0;i<8;i++)for(int axis=0;axis<3;axis++)if((i&(1<<axis))==0){

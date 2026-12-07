@@ -4,6 +4,21 @@ import java.util.*;
 import java.nio.file.*;
 public final class GenefallBrainTest{
     static void check(boolean v,String s){if(!v)throw new AssertionError(s);}
+    static float[] concat(float[] a,float[] b){float[] out=Arrays.copyOf(a,a.length+b.length);System.arraycopy(b,0,out,a.length,b.length);return out;}
+    static float[] reference(GenefallBrain.Policy p,float[] input,float[] memory){
+        float[] root=concat(input,memory),all=root;float[][] layers=new float[p.regions.size()][];
+        for(int i=0;i<layers.length;i++){
+            var n=p.regions.get(i);float[] in=n.parent()==-2?all:n.parent()<0?root:layers[n.parent()];
+            if(n.extra()>=0)in=concat(in,layers[n.extra()]);
+            float[] value=new float[n.width()];
+            for(int k=0;k<value.length;k++){
+                float v=0;for(int ch=0;ch<in.length;ch++)v+=in[ch]*p.weights[n.start()+ch*n.width()+k];
+                v+=p.weights[n.start()+in.length*n.width()+k];
+                value[k]=(float)switch(n.activation()){case "sin"->Math.sin(v);case "relu"->Math.max(0,Math.min(4,v));case "sigmoid"->1/(1+Math.exp(-Math.max(-20,Math.min(20,v))));default->Math.tanh(v);};
+            }
+            layers[i]=value;if(i<layers.length-1)all=concat(all,value);
+        }return layers[layers.length-1];
+    }
     public static void main(String[] args)throws Exception{
         byte[] bytes=Genefall.starter();var body=GenefallBrain.grow(bytes);
         check(body.equals(GenefallBrain.grow(bytes)),"deterministic body");
@@ -11,8 +26,18 @@ public final class GenefallBrainTest{
         check(body.bones().stream().map(GenefallBrain.Bone::center).distinct().count()==body.bones().size(),"distinct bones");
         var p=new GenefallBrain.Policy(bytes,24,body.muscles().size());float[] in=new float[24];
         var first=p.act(in);p.reset();check(Arrays.equals(first,p.act(in)),"state reset");
+        // Compare the allocation-free path with an independent reference evaluator,
+        // across recurrent steps and deliberately different input vectors.
+        p.reset();float[] memory=new float[p.muscles],output=new float[p.muscles];
+        for(int tick=0;tick<20;tick++){
+            for(int k=0;k<in.length;k++)in[k]=(float)Math.sin(tick*.19+k*.71);
+            float[] expected=reference(p,in,memory);p.actInto(in,output);
+            check(Arrays.equals(expected,output),"dense/recurrent parity step "+tick);memory=expected;
+        }
+        float[] saved=output.clone();float[] copy=p.act(in);check(copy!=output&&Arrays.equals(output,saved),"caller output independent");
         var search=new GenefallBrain.Search(bytes,p);search.finish(1);float[] best=search.champion.clone();search.next();
         check(!Arrays.equals(best,p.weights),"mutation");search.finish(0);check(Arrays.equals(best,p.weights),"rollback");
+        search.next();search.finish(Double.NaN);check(Arrays.equals(best,p.weights)&&search.accepted==0,"invalid trial rollback");
         search.next();search.finish(2);check(search.best==2&&search.accepted==1,"acceptance");
         Path tmp=Files.createTempFile("genefall-test-",".bin");try{GenefallBrain.save(tmp,bytes,search.champion);var read=GenefallBrain.load(tmp);check(Arrays.equals(bytes,read.genome())&&Arrays.equals(search.champion,read.weights()),"save reload");}finally{Files.deleteIfExists(tmp);}
         System.out.println("GenefallBrainTest passed");

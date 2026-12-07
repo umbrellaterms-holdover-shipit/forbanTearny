@@ -35,8 +35,11 @@ public final class GenefallTest {
         while(!w.solid(cell)&&cell.y()>-5)cell=new Genefall.Cell(cell.x(),cell.y()-1,cell.z());
         var ready=Set.of(Genefall.World.key(cell.point().x(),cell.point().z()));
         var eye=cell.point().add(new Genefall.V(0,20,0));var normal=new Genefall.V(0,1,0);
+        var editedKey=Genefall.World.key(cell.point().x(),cell.point().z());var oldSnapshot=w.prepare(editedKey);var oldMesh=oldSnapshot.mesh();
         var dig=w.editBrush(cell,eye,normal,false,-1,0,ready);
         check(dig.count()==1&&!w.solid(cell)&&w.amount(dig.gene())==1,"shovel collects exactly one unit");
+        check(oldMesh.equals(oldSnapshot.mesh()),"old snapshot unaffected by edit");
+        check(w.cached(editedKey)==null,"stale mesh removed");
         var put=w.editBrush(cell,eye,normal,true,dig.gene(),0,ready);
         check(put.count()==1&&w.solid(cell)&&w.amount(dig.gene())==0,"deposit conserves material");
         check(w.revision(k)>0,"edit invalidates terrain");

@@ -134,6 +134,7 @@ public final class GenefallNative {
     final ExecutorService terrainWorkers=Executors.newFixedThreadPool(2,r->{Thread t=new Thread(r,"genefall-terrain");t.setDaemon(true);return t;});
     final Map<Key,Future<Prepared>> pending=new LinkedHashMap<>();
     final Map<Key,Long> installedRevision=new HashMap<>();
+    final Map<Key,Long> pendingRevision=new HashMap<>();
     Spawn requestedSpawn;final Render06.Frustum frustum=new Render06.Frustum();
     double sensitivity=.0025;boolean cursorFree;double frameMs;
     final Set<Integer> down=new HashSet<>();
@@ -290,20 +291,24 @@ public final class GenefallNative {
             var it=meshes.entrySet().iterator();while(it.hasNext()){var e=it.next();if(!active.contains(e.getKey())){physics.removeTerrain(e.getKey());installedRevision.remove(e.getKey());e.getValue().close();it.remove();}}dirtyPlants=true;
         }
         Set<Key> wanted=new LinkedHashSet<>(active);wanted.addAll(spawnKeys());
+        // Keep obsolete running jobs in the bounded set until cancellation completes;
+        // interrupted mesh workers check their flag between columns.
+        for(var e:pending.entrySet())if(!wanted.contains(e.getKey())||!Objects.equals(pendingRevision.get(e.getKey()),world.revision(e.getKey())))e.getValue().cancel(true);
         // Two bounded CPU-only jobs; no GL or Jolt calls on worker threads.
         // Obsolete jobs may complete, but are discarded rather than installed.
         var it=pending.entrySet().iterator();boolean installed=false;
         while(it.hasNext()&&!installed){
             var e=it.next();if(!e.getValue().isDone())continue;Key q=e.getKey();
             try{
-                Prepared p=e.getValue().get();it.remove();
+                Prepared p=e.getValue().get();it.remove();pendingRevision.remove(q);
                 if(!wanted.contains(q)||p.revision()!=world.revision(q))continue;
                 world.accept(p.chunk());
                 if(active.contains(q)&&!Objects.equals(installedRevision.get(q),p.revision())){
                     GpuMesh mesh=new GpuMesh();mesh.upload(p.packed(),GL_STATIC_DRAW);physics.removeTerrain(q);physics.terrain(p.chunk());GpuMesh old=meshes.put(q,mesh);if(old!=null)old.close();installedRevision.put(q,p.revision());dirtyPlants=true;installed=true;
                 }
                 report("chunk",true,true,p.ms());
-            }catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException("Terrain interrupted",ex);}
+            }catch(CancellationException ex){it.remove();pendingRevision.remove(q);}
+            catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException("Terrain interrupted",ex);}
             catch(ExecutionException ex){report("chunk",true,false,0);throw new IllegalStateException("Terrain preparation failed",ex.getCause());}
         }
         // Prioritize the immediate collision neighborhood, then the pending specimen,
@@ -316,6 +321,7 @@ public final class GenefallNative {
             if(pending.containsKey(q)||Objects.equals(installedRevision.get(q),world.revision(q)))continue;
             Chunk cached=world.cached(q);if(cached!=null&&!active.contains(q))continue;
             World.TerrainSnapshot snapshot=cached==null?world.prepare(q):null;long revision=world.revision(q);
+            pendingRevision.put(q,revision);
             pending.put(q,terrainWorkers.submit(()->{
                 long start=System.nanoTime();Chunk chunk=cached!=null?cached:snapshot.mesh();
                 var packed=Render06.pack(pack(chunk.faces(),q.x()*Genefall.CHUNK,q.z()*Genefall.CHUNK));
@@ -399,13 +405,13 @@ public final class GenefallNative {
         status.accept("Preparing a fresh trial ten metres ahead, including your terrain edits. Press Train when ready.");
     }
     void train(double dt){
-        if(trial==null)return;if(trial.paused&&!singleStep){trialClock=0;return;}
+        if(trial==null){singleStep=false;return;}if(trial.paused&&!singleStep){trialClock=0;return;}
         trialClock=Math.min(.25,trialClock+dt*speed);
         int steps=singleStep?1:Math.min(headless?16:8,(int)(trialClock/GenefallPhysics.DT));
         long start=System.nanoTime();
         for(int i=0;i<steps;i++){
             if(!singleStep)trialClock=Math.max(0,trialClock-GenefallPhysics.DT);
-            if(trial.step()){boolean training=trial.training;trial.end();if(training)report("episode",true,true,0);else break;}
+            if(trial.step()){boolean training=trial.training,valid=Double.isFinite(trial.score);trial.end();if(training)report("episode",true,valid,0);else break;}
             if(System.nanoTime()-start>9_000_000)break;
         }
         singleStep=false;
@@ -483,7 +489,7 @@ public final class GenefallNative {
     void shovel(boolean place){
         Set<Key> ready=new HashSet<>();for(Key k:active)if(Objects.equals(installedRevision.get(k),world.revision(k)))ready.add(k);
         ShovelResult result=world.shovel(new V(x,y,z),aim(),place,selectedMaterial,brushMode,ready);
-        if(result.count()>0&&!place)selectedMaterial=result.gene();
+        if(result.count()>0&&!place)selectedMaterial=result.gene();else if(place&&world.amount(selectedMaterial)==0)cycleMaterial(1);
         report(place?"deposit":"dig",false,result.count()>0,0);
         status.accept(result.count()>0?(place?"Deposited ":"Dug ")+result.count()+" terrain units of Keflex "+result.gene():place?"Select material and aim at clear ground within 12 m.":"Aim at solid ground within 12 m.");
     }

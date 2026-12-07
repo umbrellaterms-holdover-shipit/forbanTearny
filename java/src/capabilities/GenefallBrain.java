@@ -53,7 +53,9 @@ public final class GenefallBrain {
     public record Region(int parent,int extra,int width,int inputs,int start,String activation){}
     public static final class Policy {
         public final int sensors,muscles;public final List<Region> regions;public final float[] weights;
-        public final float[][] activity;public float[] previous;
+        public final float[][] activity;public final float[] previous;
+        private final float[][] values;
+        private final float[] root,all,scratch;
         public Policy(byte[] bytes,int sensors,int muscles){
             if(sensors<1||muscles<1||sensors>256||muscles>64)throw new IllegalArgumentException("channel count");
             this.sensors=sensors;this.muscles=muscles;
@@ -71,42 +73,37 @@ public final class GenefallBrain {
             int total=sensors+muscles;for(Region node:out)total+=node.width;
             out.add(new Region(-2,-1,muscles,total,start,"sigmoid"));start+=(total+1)*muscles;
             regions=List.copyOf(out);weights=new float[start];activity=new float[out.size()][];previous=new float[muscles];
+            values=new float[out.size()][];int largest=0;for(int i=0;i<out.size();i++){Region node=out.get(i);values[i]=new float[node.width];largest=Math.max(largest,node.inputs);}
+            root=new float[sensors+muscles];all=new float[total];scratch=new float[largest];
             Draw w=new Draw(bytes,53);
             for(Region node:regions){double limit=Math.sqrt(6.0/(node.inputs+node.width));
                 for(int i=0;i<node.inputs*node.width;i++)weights[node.start+i]=(float)((2*w.unit()-1)*limit);}
         }
-        static float[] join(float[] a,float[] b){float[] out=Arrays.copyOf(a,a.length+b.length);System.arraycopy(b,0,out,a.length,b.length);return out;}
-        static float[] dense(float[] input,int channels,int units,float[] weights){
-        int rows=1,taps=1,kernelSize=channels*units,width=units,features=channels;float[] out=new float[rows*width],w=weights;
-        for(int row=0;row<rows;row++){
-            int dest=row*width;
-            for(int tap=0;tap<taps;tap++){
-                int source=taps==1?row:row+tap-1;if(source<0||source>=rows)continue;
-                int src=source*features,base=tap*features*width;
-                for(int channel=0;channel<features;channel++){
-                    float value=input[src+channel];int kernel=base+channel*width;
-                    for(int j=0;j<width;j++)out[dest+j]+=value*w[kernel+j];
-                }
+        // Same Ganglion accumulation order; read the original weight array by offset.
+        // Reuse fixed-size input/output buffers rather than allocating per region per tick.
+        static void dense(float[] input,int channels,int units,float[] weights,int start,float[] out){
+            Arrays.fill(out,0);
+            for(int channel=0;channel<channels;channel++){
+                float value=input[channel];int kernel=start+channel*units;
+                for(int k=0;k<units;k++)out[k]+=value*weights[kernel+k];
             }
-            for(int j=0;j<width;j++)out[dest+j]+=w[kernelSize+j];
+            int bias=start+channels*units;for(int k=0;k<units;k++)out[k]+=weights[bias+k];
         }
-
-            return out;
-        }
-        public float[] act(float[] input){
-            if(input.length!=sensors)throw new IllegalArgumentException("sensor width");
-            float[] root=join(input,previous),all=root;
+        public float[] act(float[] input){float[] result=new float[muscles];actInto(input,result);return result;}
+        public void actInto(float[] input,float[] output){
+            if(input.length!=sensors||output.length!=muscles)throw new IllegalArgumentException("channel width");
+            System.arraycopy(input,0,root,0,sensors);System.arraycopy(previous,0,root,sensors,muscles);
+            System.arraycopy(root,0,all,0,root.length);int used=root.length;
             for(int i=0;i<regions.size();i++){
-                Region n=regions.get(i);float[] in=n.parent==-2?all:n.parent<0?root:activity[n.parent];
-                if(n.extra>=0)in=join(in,activity[n.extra]);
-                float[] w=Arrays.copyOfRange(weights,n.start,n.start+(n.inputs+1)*n.width);
-                float[] value=dense(in,n.inputs,n.width,w);
-                for(int j=0;j<value.length;j++){double v=value[j];value[j]=(float)switch(n.activation){case "sin"->Math.sin(v);case "relu"->Math.max(0,Math.min(4,v));case "sigmoid"->1/(1+Math.exp(-Math.max(-20,Math.min(20,v))));default->Math.tanh(v);};if(!Float.isFinite(value[j]))throw new IllegalStateException("Nonfinite brain");}
-                activity[i]=value;if(i<regions.size()-1)all=join(all,value);
+                Region n=regions.get(i);float[] in=n.parent==-2?all:n.parent<0?root:values[n.parent];
+                if(n.extra>=0){float[] extra=values[n.extra];System.arraycopy(in,0,scratch,0,in.length);System.arraycopy(extra,0,scratch,in.length,extra.length);in=scratch;}
+                float[] value=values[i];dense(in,n.inputs,n.width,weights,n.start,value);
+                for(int k=0;k<value.length;k++){double v=value[k];value[k]=(float)switch(n.activation){case "sin"->Math.sin(v);case "relu"->Math.max(0,Math.min(4,v));case "sigmoid"->1/(1+Math.exp(-Math.max(-20,Math.min(20,v))));default->Math.tanh(v);};if(!Float.isFinite(value[k]))throw new IllegalStateException("Nonfinite brain");}
+                activity[i]=value;if(i<regions.size()-1){System.arraycopy(value,0,all,used,value.length);used+=value.length;}
             }
-            previous=activity[regions.size()-1].clone();return previous.clone();
+            System.arraycopy(values[values.length-1],0,previous,0,muscles);System.arraycopy(previous,0,output,0,muscles);
         }
-        public void reset(){Arrays.fill(previous,0);Arrays.fill(activity,null);}
+        public void reset(){Arrays.fill(previous,0);for(float[] v:values)Arrays.fill(v,0);Arrays.fill(activity,null);}
     }
     public static final class Search {
         public final Policy policy;public float[] champion;public double best=Double.NEGATIVE_INFINITY,last=Double.NaN;

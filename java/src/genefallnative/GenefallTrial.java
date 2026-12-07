@@ -12,7 +12,7 @@ import java.util.*;
 final class GenefallTrial implements AutoCloseable {
     final boolean ownsPhysics;
     final GenefallPhysics physics;final byte[] genome;final Body body;final Policy policy;final Search search;
-    final V spawn;V goal;final int[] ids;final HingeConstraint[] joints;
+    final V spawn,restCenter;V goal;final int[] ids;final HingeConstraint[] joints;
     float[] outputs,sensors;int ticks;double effort,progress,score;boolean training=true,paused;
     GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain){this(world,bytes,x,z,terrain,null);}
     GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain,GenefallPhysics shared){
@@ -20,7 +20,7 @@ final class GenefallTrial implements AutoCloseable {
         int n=body.bones().size(),m=body.muscles().size();
         policy=new Policy(bytes,9+(n-1)*2+m,m);search=new Search(bytes,policy);
         ids=new int[n];joints=new HingeConstraint[n];outputs=new float[m];sensors=new float[policy.sensors];
-        double lowest=0;for(Bone b:body.bones())lowest=Math.min(lowest,b.center().y()-b.half().y());
+        double lowest=0;V rest=new V(0,0,0);for(Bone b:body.bones()){lowest=Math.min(lowest,b.center().y()-b.half().y());rest=rest.add(b.center());}restCenter=rest.mul(1.0/n);
         spawn=new V(x,world.surface(x,z)-lowest+1.2,z);goal=spawn.add(new V(0,0,20));
         ownsPhysics=shared==null;physics=ownsPhysics?new GenefallPhysics(spawn,false):shared;
         try{if(ownsPhysics)for(Chunk chunk:terrain)physics.terrain(chunk);reset();}
@@ -37,16 +37,15 @@ final class GenefallTrial implements AutoCloseable {
     void setGoal(V p){goal=p;search.best=Double.NEGATIVE_INFINITY;search.replay();reset();}
     V center(){V sum=new V(0,0,0);for(int id:ids)sum=sum.add(physics.pos(id));return sum.mul(1.0/ids.length);}
     static float norm(double x){return (float)Math.max(-1,Math.min(1,x));}
-    float[] read(){
-        float[] a=new float[policy.sensors];int i=0;V v=physics.velocity(ids[0]),up=physics.rotate(ids[0],new V(0,1,0)),d=direction(),w=physics.angular(ids[0]);
+    void read(){
+        float[] a=sensors;int i=0;V v=physics.velocity(ids[0]),up=physics.rotate(ids[0],new V(0,1,0)),d=direction(),w=physics.angular(ids[0]);
         a[i++]=norm(v.dot(d)/5);a[i++]=norm(v.y()/5);a[i++]=norm(v.dot(new V(d.z(),0,-d.x()))/5);
         a[i++]=norm(up.x());a[i++]=norm(up.y());a[i++]=norm(up.z());a[i++]=norm(w.x()/5);a[i++]=norm(w.y()/5);a[i++]=norm(w.z()/5);
         for(int j=1;j<ids.length;j++){double angle=joints[j].getCurrentAngle();a[i++]=norm(angle/1.1);a[i++]=norm(physics.angular(ids[j]).sub(physics.angular(ids[body.bones().get(j).parent()])).length()/10);}
         for(Muscle m:body.muscles())a[i++]=norm(physics.anchor(ids[m.a()],m.anchorA()).sub(physics.anchor(ids[m.b()],m.anchorB())).length()/m.rest()-1);
-        return a;
     }
     void actuate(){
-        if(ticks%3==0){sensors=read();outputs=policy.act(sensors);}
+        if(ticks%3==0){read();policy.actInto(sensors,outputs);}
         for(int i=0;i<outputs.length;i++){
             Muscle m=body.muscles().get(i);int a=ids[m.a()],b=ids[m.b()];
             V aa=physics.anchor(a,m.anchorA()),bb=physics.anchor(b,m.anchorB()),delta=bb.sub(aa);double len=delta.length();
@@ -58,9 +57,9 @@ final class GenefallTrial implements AutoCloseable {
     }
     boolean step(){actuate();physics.tick();ticks++;V c=center(),delta=c.sub(spawn),d=direction();
         // Initial center differs from the root; subtract its rest offset.
-        V rest=new V(0,0,0);for(Bone b:body.bones())rest=rest.add(b.center());delta=delta.sub(rest.mul(1.0/ids.length));
+        delta=delta.sub(restCenter);
         progress=delta.dot(d);score=progress/body.radius()-.025*effort-.015*Math.abs(delta.dot(new V(d.z(),0,-d.x())));
-        if(!Double.isFinite(score)||c.y()<Genefall.LOW-8||delta.length()>70){score=-1e6;return true;}
+        if(!Double.isFinite(score)||c.y()<Genefall.LOW-8||delta.length()>70){score=Double.NaN;return true;}
         return ticks>=480;
     }
     void end(){
