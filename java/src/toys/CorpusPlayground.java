@@ -37,11 +37,12 @@ public final class CorpusPlayground {
     private final JButton add = action("Add folder / file", true, this::choose);
     private final JButton rescan = action("Rescan", false, this::rescan);
     private final JButton forget = action("Forget", false, this::forget);
+    private final JButton optimize = action("Optimize index", false, this::optimize);
     private final JButton stop = action("Stop scan", false, this::stopScan);
     private final JButton copy = action("Copy text", false, () -> reader.copy());
     private final JButton source = action("Open source", false, this::openSource);
     private final Timer poll = new Timer(800,e->poll());
-    private boolean scanning;
+    private boolean scanning,refreshPending;
     private String selectedPath;
     private Map<?,?> displayed;
     private long readVersion;
@@ -105,7 +106,7 @@ public final class CorpusPlayground {
     private static JPanel metric(String name,JLabel value){
         JPanel p=surface(13);p.add(label(name,11,MUTED,true),BorderLayout.NORTH);p.add(value,BorderLayout.CENTER);return p;
     }
-    private void stats(){toy.use("Inspecting repository…",corpus.repository::stats,r->showStats((Map<?,?>)r));}
+    private void stats(){if(!toy.ready()){refreshPending=true;poll.start();return;}refreshPending=false;toy.use("Inspecting repository…",corpus.repository::stats,r->showStats((Map<?,?>)r));}
     private void showStats(Map<?,?> m){
         files.setText(String.format("%,d",((Number)m.get("files")).longValue()));
         passages.setText(String.format("%,d",((Number)m.get("passages")).longValue()));
@@ -120,14 +121,17 @@ public final class CorpusPlayground {
     }
     private void updateActions(){
         boolean chosen=roots.getSelectedIndex()>=0;
-        add.setEnabled(!scanning);rescan.setEnabled(chosen&&!scanning);forget.setEnabled(chosen&&!scanning);
+        add.setEnabled(!scanning);rescan.setEnabled(chosen&&!scanning);forget.setEnabled(chosen&&!scanning);optimize.setEnabled(!scanning);
         stop.setEnabled(scanning);activity.setIndeterminate(scanning);
         source.setEnabled(selectedPath!=null);copy.setEnabled(displayed!=null);
     }
     private void scan(String path){
-        toy.use("Starting scan…",()->corpus.start(path),r->{
-            showProgress((Map<?,?>)r);if(scanning)poll.start();
-        });
+        try{showProgress(corpus.start(path));poll.start();}
+        catch(RuntimeException e){toy.status.setText("Cannot start scan: "+e.getMessage());}
+    }
+    private void optimize(){
+        try{showProgress(corpus.optimize());poll.start();}
+        catch(RuntimeException e){toy.status.setText("Cannot optimize: "+e.getMessage());}
     }
     private void choose(){
         if(!toy.ready())return;
@@ -138,21 +142,22 @@ public final class CorpusPlayground {
     private void rescan(){String root=roots.getSelectedValue();if(root!=null)scan(root);}
     private void stopScan(){corpus.stop();scanState.setText("Stopping safely…");}
     private void poll(){
-        if(!scanning){poll.stop();return;}
-        if(!toy.ready())return;
-        toy.use("Reading scan progress…",corpus::progress,r->showProgress((Map<?,?>)r));
+        // Progress is a volatile immutable map; no worker or disk operation.
+        if(scanning)showProgress(corpus.progress());
+        else if(refreshPending&&toy.ready())stats();
+        if(!scanning&&!refreshPending)poll.stop();
     }
     private void showProgress(Map<?,?> m){
         scanning=Boolean.TRUE.equals(m.get("running"));
         String outcome=str(m,"outcome");
-        scanState.setText(scanning?"Collecting text…":switch(outcome){case "complete"->"Scan complete";case "failed"->"Scan failed";case "cancelled"->"Scan stopped";default->"Ready";});
+        scanState.setText(scanning?("optimize".equals(str(m,"mode"))?"Optimizing existing index…":"Collecting text…"):switch(outcome){case "complete"->"Scan complete";case "failed"->"Scan failed";case "cancelled"->"Scan stopped";default->"Ready";});
         scanState.setForeground(outcome.equals("failed")?GOLD:MINT);
         scanDetail.setText(str(m,"indexed")+" indexed  ·  "+str(m,"unchanged")+" unchanged  ·  "+str(m,"errors")+" errors  ·  "+str(m,"skipped")+" skipped");
         String current=str(m,"current"), error=str(m,"last_error");
         scanPath.setText(shorten(!current.isEmpty()?current:!error.isEmpty()?error:" ",42));
         scanPath.setToolTipText("<html>"+escaped(current)+"<br>"+escaped(error)+"</html>");
         updateActions();
-        if(!scanning){poll.stop();stats();}
+        if(!scanning){stats();if(!refreshPending)poll.stop();}
     }
     private void search(){
         String q=query.getText().trim();
@@ -222,6 +227,7 @@ public final class CorpusPlayground {
         catch(Exception e){toy.status.setText("Cannot open source: "+e.getMessage());}
     }
     private void build(){
+        optimize.setToolTipText("Add fast term routing to older segments without re-indexing original files.");
         selectionTimer.setRepeats(true);
         JPanel content=new JPanel(new BorderLayout(12,12));content.setBackground(BG);content.setBorder(new EmptyBorder(18,18,12,18));
         JPanel header=new JPanel(new BorderLayout(10,10));header.setOpaque(false);
@@ -248,7 +254,7 @@ public final class CorpusPlayground {
         foot.add(scanState);foot.add(Box.createVerticalStrut(5));foot.add(scanDetail);foot.add(scanPath);
         activity.setForeground(MINT);activity.setBackground(INSET);activity.setPreferredSize(new Dimension(220,5));activity.setMaximumSize(new Dimension(Integer.MAX_VALUE,5));
         foot.add(Box.createVerticalStrut(9));foot.add(activity);foot.add(Box.createVerticalStrut(8));
-        JPanel scanningActions=row();scanningActions.add(stop);scanningActions.add(action("Refresh",false,this::stats));foot.add(scanningActions);sidebar.add(foot,BorderLayout.SOUTH);
+        JPanel scanningActions=row();scanningActions.add(stop);scanningActions.add(action("Refresh",false,this::stats));foot.add(scanningActions);foot.add(optimize);sidebar.add(foot,BorderLayout.SOUTH);
         content.add(sidebar,BorderLayout.WEST);
 
         JPanel main=new JPanel(new BorderLayout(12,12));main.setOpaque(false);

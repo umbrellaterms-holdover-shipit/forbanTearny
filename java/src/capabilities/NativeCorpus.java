@@ -3,6 +3,9 @@ package capabilities;
 import shared.Json;
 import java.io.*;
 import java.nio.channels.FileChannel;
+import java.nio.ByteBuffer;
+import java.nio.file.attribute.FileTime;
+import java.util.concurrent.ConcurrentHashMap;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -15,13 +18,22 @@ import java.util.function.Consumer;
 import java.util.regex.*;
 
 public final class NativeCorpus {
-    private static final int BATCH=256,BUCKETS=256;
+    private static final int BATCH=512,BUCKETS=256, BUFFER=64*1024;
+    private static final long POSTING_BUDGET=24L*1024*1024;
+    private static final Pattern MARKS=Pattern.compile("\\p{M}+");
+    private static final Pattern SPACE=Pattern.compile("\\s+");
     private static final Pattern TOKEN=Pattern.compile("[\\p{L}\\p{N}\\p{M}]+");
     private static final Pattern QUERY=Pattern.compile("\"([^\"]+)\"|([^\\s\"]+)");
-    private static final Object LOCK=new Object();
+    private static final class Store {
+        Map<String,Source> catalog;
+        FileTime stamp;
+        long loaded;
+    }
+    private static final Map<Path,Store> STORES=new ConcurrentHashMap<>();
     private final Path dir;
+    private final Store store;
     public NativeCorpus(){this(defaultPath());}
-    public NativeCorpus(Path path){dir=path.toAbsolutePath().normalize();}
+    public NativeCorpus(Path path){dir=path.toAbsolutePath().normalize();store=STORES.computeIfAbsent(dir,k->new Store());}
     public static Path defaultPath(){
         String env=System.getenv("FORBANTEARNY_NATIVE_TEXT_REPOSITORY");if(env!=null&&!env.isBlank())return Path.of(env);
         String local=System.getenv("LOCALAPPDATA");if(local==null||local.isBlank())local=System.getenv("XDG_DATA_HOME");
@@ -30,27 +42,29 @@ public final class NativeCorpus {
     }
     private static String digest(String s){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException e){throw new AssertionError(e);}}
     private static List<String> tokens(String s){
-        String normalized=Normalizer.normalize(s.toLowerCase(Locale.ROOT),Normalizer.Form.NFD).replaceAll("\\p{M}+","");
+        String normalized=MARKS.matcher(Normalizer.normalize(s.toLowerCase(Locale.ROOT),Normalizer.Form.NFD)).replaceAll("");
         List<String> out=new ArrayList<>();Matcher m=TOKEN.matcher(normalized);
         while(m.find()){String token=m.group();if(token.length()<=128)out.add(token);}
         return out;
     }
     private record Doc(String locator,String body){}
-    private record Segment(String id,int count,long words){}
+    private record Segment(String id,int count,long words,byte[] route){
+        boolean mightContain(String term){return route==null||CorpusRouting.mightContain(route,term);}
+    }
     private record Source(String path,String root,long modified,long size,String generation,List<Segment> segments){
         long passages(){return segments.stream().mapToLong(Segment::count).sum();}
         long words(){return segments.stream().mapToLong(Segment::words).sum();}
         Map<String,Object> json(){return Map.of("path",path,"root",root,"modified",modified,"size",size,"generation",generation,
-            "segments",segments.stream().map(s->Map.of("id",s.id,"count",s.count,"words",s.words)).toList());}
+            "segments",segments.stream().map(s->Map.of("id",s.id,"count",s.count,"words",s.words,"route",s.route==null?"":Base64.getEncoder().encodeToString(s.route))).toList());}
         static Source parse(Map<?,?> m){
             List<Segment> segments=new ArrayList<>();
-            for(Object v:(List<?>)m.get("segments")){Map<?,?> s=(Map<?,?>)v;segments.add(new Segment((String)s.get("id"),((Number)s.get("count")).intValue(),((Number)s.get("words")).longValue()));}
+            for(Object v:(List<?>)m.get("segments")){Map<?,?> s=(Map<?,?>)v;String encoded=s.get("route") instanceof String v2?v2:"";byte[] route=encoded.isEmpty()?null:Base64.getDecoder().decode(encoded);segments.add(new Segment((String)s.get("id"),((Number)s.get("count")).intValue(),((Number)s.get("words")).longValue(),route));}
             return new Source((String)m.get("path"),(String)m.get("root"),((Number)m.get("modified")).longValue(),((Number)m.get("size")).longValue(),(String)m.get("generation"),segments);
         }
     }
     private interface Work<T>{T run()throws IOException;}
     private <T>T locked(Work<T> work)throws IOException{
-        synchronized(LOCK){
+        synchronized(store){
             Files.createDirectories(dir.resolve("sources"));Files.createDirectories(dir.resolve("segments"));
             try(FileChannel channel=FileChannel.open(dir.resolve("lock"),StandardOpenOption.CREATE,StandardOpenOption.WRITE);
                 var ignored=channel.lock()){return work.run();}
@@ -62,11 +76,33 @@ public final class NativeCorpus {
         try{return Source.parse((Map<?,?>)Json.read(Files.readString(p)));}
         catch(RuntimeException e){throw new IOException("Invalid corpus manifest: "+p,e);}
     }
+    // Access under the repository lock. A warm search does not reread every manifest.
     private List<Source> sources()throws IOException{
-        List<Source> out=new ArrayList<>();
-        try(var list=Files.list(dir.resolve("sources"))){
-            for(Path p:list.filter(x->x.getFileName().toString().endsWith(".json")).sorted().toList()){Source s=readSource(p);if(s!=null)out.add(s);}
-        }return out;
+        FileTime stamp=Files.getLastModifiedTime(dir.resolve("sources"));
+        if(store.catalog==null||!stamp.equals(store.stamp)||System.nanoTime()-store.loaded>5_000_000_000L){
+            Map<String,Source> fresh=new LinkedHashMap<>();
+            try(var list=Files.list(dir.resolve("sources"))){
+                for(Path p:list.filter(x->x.getFileName().toString().endsWith(".json")).sorted().toList()){
+                    Source s=readSource(p);if(s!=null)fresh.put(s.path,s);
+                }
+            }
+            store.catalog=fresh;store.stamp=stamp;store.loaded=System.nanoTime();
+        }
+        return new ArrayList<>(store.catalog.values());
+    }
+    private void updateCatalog(Source next,FileTime before)throws IOException{
+        if(store.catalog!=null&&before.equals(store.stamp)){
+            store.catalog.put(next.path,next);store.stamp=Files.getLastModifiedTime(dir.resolve("sources"));
+        }else store.catalog=null;
+    }
+    private void publish(Source next)throws IOException{
+        Path target=manifest(next.path);FileTime before=Files.getLastModifiedTime(target.getParent());
+        Path tmp=Files.createTempFile(target.getParent(),"manifest-",".tmp");
+        try{
+            Files.writeString(tmp,Json.write(next.json()));
+            Files.move(tmp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            try{updateCatalog(next,before);}catch(IOException e){store.catalog=null;}
+        }finally{Files.deleteIfExists(tmp);}
     }
     private Path generation(Source s){return dir.resolve("segments").resolve(s.generation);}
     private static void deleteTree(Path p)throws IOException{
@@ -81,66 +117,117 @@ public final class NativeCorpus {
         byte[] b=new byte[n];in.readFully(b);return new String(b,StandardCharsets.UTF_8);
     }
     private static int bucket(String term){return term.hashCode()&(BUCKETS-1);}
-    // Each small immutable segment has random-access passages and bucketed term postings.
+    // Same on-disk format as v1. Build metadata and postings in memory, then
+    // stream bulk writes instead of issuing OS calls for every short/int/byte.
+    private static final class Pairs{
+        int[] values=new int[8];int used;
+        void add(int doc,int tf){
+            if(used==values.length)values=Arrays.copyOf(values,used*2);
+            values[used++]=doc;values[used++]=tf;
+        }
+        void write(DataOutputStream out)throws IOException{
+            out.writeInt(used/2);
+            for(int i=0;i<used;i+=2){out.writeShort(values[i]);out.writeInt(values[i+1]);}
+        }
+    }
+    private static DataOutputStream output(Path path)throws IOException{
+        return new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(path,StandardOpenOption.CREATE_NEW),BUFFER));
+    }
     private static Segment writeSegment(Path folder,String id,List<Doc> docs)throws IOException{
-        List<Map<String,Map<Integer,Integer>>> index=new ArrayList<>();for(int i=0;i<BUCKETS;i++)index.add(new TreeMap<>());
-        long total=0;
-        try(RandomAccessFile data=new RandomAccessFile(folder.resolve(id+".doc").toFile(),"rw")){
-            int n=docs.size();data.writeInt(n);data.setLength(4L+12L*n);long offset=data.length();
-            for(int i=0;i<n;i++){
-                Doc d=docs.get(i);List<String> words=tokens(d.body);int count=words.size();total+=count;
-                data.seek(4L+12L*i);data.writeLong(offset);data.writeInt(count);data.seek(offset);writeText(data,d.locator);writeText(data,d.body);offset=data.getFilePointer();
-                Map<String,Integer> counts=new HashMap<>();for(String word:words)counts.merge(word,1,Integer::sum);
-                for(var entry:counts.entrySet())index.get(bucket(entry.getKey())).computeIfAbsent(entry.getKey(),k->new TreeMap<>()).put(i,entry.getValue());
+        Map<String,Pairs> terms=new HashMap<>();
+        int n=docs.size();long total=0,offset=4L+12L*n;
+        byte[][] loc=new byte[n][],body=new byte[n][];
+        int[] lengths=new int[n];long[] offsets=new long[n];
+        for(int i=0;i<n;i++){
+            Doc d=docs.get(i);List<String> words=tokens(d.body);lengths[i]=words.size();total+=lengths[i];
+            loc[i]=d.locator.getBytes(StandardCharsets.UTF_8);body[i]=d.body.getBytes(StandardCharsets.UTF_8);
+            offsets[i]=offset;offset+=8L+loc[i].length+body[i].length;
+            Map<String,Integer> counts=new HashMap<>();for(String word:words)counts.merge(word,1,Integer::sum);
+            for(var entry:counts.entrySet())terms.computeIfAbsent(entry.getKey(),k->new Pairs()).add(i,entry.getValue());
+        }
+        try(DataOutputStream out=output(folder.resolve(id+".doc"))){
+            out.writeInt(n);
+            for(int i=0;i<n;i++){out.writeLong(offsets[i]);out.writeInt(lengths[i]);}
+            for(int i=0;i<n;i++){out.writeInt(loc[i].length);out.write(loc[i]);out.writeInt(body[i].length);out.write(body[i]);}
+        }
+        List<List<Map.Entry<String,Pairs>>> buckets=new ArrayList<>();
+        for(int i=0;i<BUCKETS;i++)buckets.add(new ArrayList<>());
+        for(var entry:terms.entrySet())buckets.get(bucket(entry.getKey())).add(entry);
+        long[] starts=new long[BUCKETS];offset=8L*BUCKETS;
+        Path index=folder.resolve(id+".idx");
+        try(DataOutputStream out=output(index)){
+            out.write(new byte[8*BUCKETS]);
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            DataOutputStream encoded=new DataOutputStream(bytes);
+            for(int i=0;i<BUCKETS;i++){
+                starts[i]=offset;bytes.reset();
+                var entries=buckets.get(i);entries.sort(Map.Entry.comparingByKey());encoded.writeInt(entries.size());
+                for(var entry:entries){encoded.writeUTF(entry.getKey());entry.getValue().write(encoded);}
+                bytes.writeTo(out);offset+=bytes.size();
             }
         }
-        try(RandomAccessFile out=new RandomAccessFile(folder.resolve(id+".idx").toFile(),"rw")){
-            out.setLength(8L*BUCKETS);long offset=out.length();
-            for(int i=0;i<BUCKETS;i++){
-                out.seek(8L*i);out.writeLong(offset);out.seek(offset);
-                var terms=index.get(i);out.writeInt(terms.size());
-                for(var e:terms.entrySet()){
-                    out.writeUTF(e.getKey());out.writeInt(e.getValue().size());
-                    for(var p:e.getValue().entrySet()){out.writeShort(p.getKey());out.writeInt(p.getValue());}
-                }offset=out.getFilePointer();
-            }
-        }return new Segment(id,docs.size(),total);
+        ByteBuffer header=ByteBuffer.allocate(8*BUCKETS);for(long start:starts)header.putLong(start);
+        try(RandomAccessFile out=new RandomAccessFile(index.toFile(),"rw")){out.write(header.array());}
+        return new Segment(id,n,total,CorpusRouting.build(terms.keySet()));
     }
     private record Ref(Source source,Segment segment){}
     private static final class SegmentReader implements AutoCloseable{
-        final RandomAccessFile index,docs;final int count;
-        SegmentReader(Path path,String id)throws IOException{
+        final Path path;final String id;final int count;
+        RandomAccessFile index,docs;
+        long[] starts,offsets;int[] lengths;
+        SegmentReader(Path path,String id,int count){this.path=path;this.id=id;this.count=count;}
+        private void openIndex()throws IOException{
+            if(index!=null)return;
             index=new RandomAccessFile(path.resolve(id+".idx").toFile(),"r");
-            try{docs=new RandomAccessFile(path.resolve(id+".doc").toFile(),"r");}
-            catch(IOException e){index.close();throw e;}count=docs.readInt();
+            byte[] header=new byte[8*BUCKETS];index.readFully(header);ByteBuffer b=ByteBuffer.wrap(header);
+            starts=new long[BUCKETS+1];for(int i=0;i<BUCKETS;i++)starts[i]=b.getLong();starts[BUCKETS]=index.length();
+        }
+        private DataInputStream readBucket(int b)throws IOException{
+            openIndex();long size=starts[b+1]-starts[b];
+            if(starts[b]<8L*BUCKETS||size<4||size>64L*1024*1024)throw new IOException("Invalid index bucket");
+            byte[] bytes=new byte[(int)size];index.seek(starts[b]);index.readFully(bytes);
+            return new DataInputStream(new ByteArrayInputStream(bytes));
         }
         Map<String,int[]> postings(Set<String> terms)throws IOException{
             Map<String,int[]> out=new HashMap<>();Set<Integer> buckets=new HashSet<>();for(String term:terms)buckets.add(bucket(term));
-            for(int bucket:buckets){
-                index.seek(bucket*8L);index.seek(index.readLong());int n=index.readInt();
+            for(int b:buckets)try(DataInputStream input=readBucket(b)){
+                int n=input.readInt();
                 for(int i=0;i<n;i++){
-                    String term=index.readUTF();int df=index.readInt();
+                    String term=input.readUTF();int df=input.readInt();
+                    if(df<0||df>count)throw new IOException("Invalid posting count");
                     if(terms.contains(term)){
-                        int[] freq=new int[count];for(int j=0;j<df;j++)freq[index.readUnsignedShort()]=index.readInt();out.put(term,freq);
-                    }else index.seek(index.getFilePointer()+6L*df);
+                        int[] freq=new int[count];for(int j=0;j<df;j++){int doc=input.readUnsignedShort();if(doc>=count)throw new IOException("Invalid posting");freq[doc]=input.readInt();}out.put(term,freq);
+                    }else input.skipNBytes(6L*df);
                 }
             }return out;
         }
         List<String> vocabulary(int b)throws IOException{
-            index.seek(b*8L);index.seek(index.readLong());int n=index.readInt();List<String> words=new ArrayList<>();
-            for(int i=0;i<n;i++){words.add(index.readUTF());int df=index.readInt();index.seek(index.getFilePointer()+6L*df);}return words;
+            try(DataInputStream input=readBucket(b)){
+                int n=input.readInt();List<String> words=new ArrayList<>();
+                for(int i=0;i<n;i++){words.add(input.readUTF());int df=input.readInt();if(df<0||df>count)throw new IOException("Invalid posting count");input.skipNBytes(6L*df);}return words;
+            }
         }
-        int length(int i)throws IOException{docs.seek(4L+12L*i+8);return docs.readInt();}
+        byte[] route()throws IOException{
+            List<String> all=new ArrayList<>();for(int b=0;b<BUCKETS;b++)all.addAll(vocabulary(b));return CorpusRouting.build(all);
+        }
+        private void openDocs()throws IOException{
+            if(docs!=null)return;
+            docs=new RandomAccessFile(path.resolve(id+".doc").toFile(),"r");
+            if(docs.readInt()!=count)throw new IOException("Invalid document count");
+            byte[] table=new byte[12*count];docs.readFully(table);ByteBuffer b=ByteBuffer.wrap(table);
+            lengths=new int[count];offsets=new long[count];for(int i=0;i<count;i++){offsets[i]=b.getLong();lengths[i]=b.getInt();}
+        }
+        int length(int i)throws IOException{openDocs();return lengths[i];}
         Doc doc(int i)throws IOException{
             if(i<0||i>=count)throw new IOException("Passage no longer exists");
-            docs.seek(4L+12L*i);docs.seek(docs.readLong());return new Doc(readText(docs),readText(docs));
+            openDocs();docs.seek(offsets[i]);return new Doc(readText(docs),readText(docs));
         }
-        public void close()throws IOException{try{index.close();}finally{docs.close();}}
+        public void close()throws IOException{try{if(index!=null)index.close();}finally{if(docs!=null)docs.close();}}
     }
     private List<Ref> refs(List<Source> sources){
         List<Ref> out=new ArrayList<>();for(Source s:sources)for(Segment segment:s.segments)out.add(new Ref(s,segment));return out;
     }
-    private SegmentReader open(Ref r)throws IOException{return new SegmentReader(generation(r.source),r.segment.id);}
+    private SegmentReader open(Ref r)throws IOException{return new SegmentReader(generation(r.source),r.segment.id,r.segment.count);}
     public Map<String,Object> stats()throws IOException{return locked(this::statsUnlocked);}
     private Map<String,Object> statsUnlocked()throws IOException{
         List<Source> list=sources();Map<String,Long> roots=new TreeMap<>();
@@ -149,10 +236,14 @@ public final class NativeCorpus {
             "roots",roots.entrySet().stream().map(e->Map.of("root",e.getKey(),"files",e.getValue())).toList(),"database",dir.toString());
     }
     public Map<String,Object> forget(String root)throws IOException{
-        return locked(()->{
-            for(Source s:sources())if(s.root.equals(root)){Files.deleteIfExists(manifest(s.path));deleteTree(generation(s));}
-            return statsUnlocked();
+        List<Path> obsolete=new ArrayList<>();
+        Map<String,Object> result=locked(()->{
+            store.catalog=null;
+            for(Source s:sources())if(s.root.equals(root)){Files.deleteIfExists(manifest(s.path));obsolete.add(generation(s));}
+            store.catalog=null;return statsUnlocked();
         });
+        for(Path path:obsolete)deleteTree(path);
+        return result;
     }
     private void scanOne(Path file,Path root,Map<String,Object> counts,BooleanSupplier cancelled)throws IOException{
         BasicFileAttributes attrs=Files.readAttributes(file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
@@ -174,21 +265,47 @@ public final class NativeCorpus {
             var latest=Files.readAttributes(file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
             if(latest.size()!=size||latest.lastModifiedTime().toMillis()!=mtime)throw new IOException("File changed during indexing");
             Source next=new Source(path,root.toString(),mtime,size,id,segments);
-            locked(()->{
-                Path target=manifest(path);Source previous=readSource(target);
-                Path tmp=Files.createTempFile(target.getParent(),"manifest-",".tmp");
-                try{
-                    Files.writeString(tmp,Json.write(next.json()));
-                    Files.move(tmp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);published[0]=true;
-                }finally{Files.deleteIfExists(tmp);}
-                if(previous!=null)deleteTree(generation(previous));return null;
+            Source previous=locked(()->{
+                Source prior=readSource(manifest(path));
+                publish(next);published[0]=true;return prior;
             });
+            if(previous!=null)deleteTree(generation(previous));
             increment(counts,"indexed");
         }catch(CancellationException e){throw e;}
         catch(Exception e){throw e instanceof IOException io?io:new IOException(e.getMessage(),e);}
         finally{if(!published[0])deleteTree(stage);}
     }
     private static void increment(Map<String,Object> counts,String key){counts.put(key,((Number)counts.get(key)).longValue()+1);}
+    /** Add routing metadata to v1 segments without opening the original source files. */
+    public void optimize(Consumer<Map<String,Object>> progress,BooleanSupplier cancelled)throws IOException{
+        List<Source> snapshot=locked(this::sources);
+        Map<String,Object> counts=new HashMap<>();for(String key:List.of("found","indexed","unchanged","skipped","errors"))counts.put(key,0L);
+        counts.put("running",true);counts.put("mode","optimize");counts.put("outcome","");counts.put("current","");counts.put("last_error","");
+        for(Source source:snapshot){
+            if(cancelled.getAsBoolean())break;
+            increment(counts,"found");counts.put("current",source.path);progress.accept(Map.copyOf(counts));
+            try{
+                if(source.segments.stream().allMatch(seg->seg.route!=null)){increment(counts,"unchanged");continue;}
+                List<Segment> improved=new ArrayList<>();
+                for(Segment seg:source.segments){
+                    if(cancelled.getAsBoolean())break;
+                    if(seg.route!=null){improved.add(seg);continue;}
+                    try(SegmentReader reader=open(new Ref(source,seg))){
+                        improved.add(new Segment(seg.id,seg.count,seg.words,reader.route()));
+                    }
+                }
+                if(cancelled.getAsBoolean())break;
+                boolean updated=locked(()->{
+                    Source current=readSource(manifest(source.path));
+                    if(current==null||!current.generation.equals(source.generation))return false;
+                    publish(new Source(current.path,current.root,current.modified,current.size,current.generation,improved));return true;
+                });
+                increment(counts,updated?"indexed":"skipped");
+            }catch(Exception e){increment(counts,"errors");counts.put("last_error",source.path+": "+e.getMessage());}
+            progress.accept(Map.copyOf(counts));
+        }
+        counts.put("running",false);counts.put("current","");counts.put("outcome",cancelled.getAsBoolean()?"cancelled":"complete");progress.accept(Map.copyOf(counts));
+    }
     public void scan(Path selected,Consumer<Map<String,Object>> progress,BooleanSupplier cancelled)throws IOException{
         Path root=selected.toAbsolutePath().normalize();if(Files.isSymbolicLink(root))throw new IOException("Choose a real source");
         final Path actual=root.toRealPath();
@@ -237,7 +354,7 @@ public final class NativeCorpus {
     private record Hit(Ref ref,int ordinal,double score){}
     private static String id(Hit h){return h.ref.source.generation+":"+h.ref.segment.id+":"+h.ordinal;}
     private static String snippet(String text,Set<String> terms){
-        String flat=text.replaceAll("\\s+"," ");int at=0;
+        String flat=SPACE.matcher(text).replaceAll(" ");int at=0;
         Matcher m=TOKEN.matcher(flat);
         while(m.find()){List<String> t=tokens(m.group());if(!t.isEmpty()&&terms.contains(t.get(0))){at=Math.max(0,m.start()-70);break;}}
         int end=Math.min(flat.length(),at+350);return (at>0?"… ":"")+flat.substring(at,end)+(end<flat.length()?" …":"");
@@ -254,23 +371,49 @@ public final class NativeCorpus {
             refs.sort(Comparator.comparingLong((Ref r)->r.source.modified).reversed());
             outer:for(Ref r:refs)for(int i=r.segment.count-1;i>=0;i--){hits.add(new Hit(r,i,0));if(hits.size()>=cap)break outer;}
         }else{
-            for(Ref r:refs)try(SegmentReader reader=open(r)){
-                for(var e:reader.postings(q.terms).entrySet()){
-                    long count=0;for(int tf:e.getValue())if(tf>0)count++;df.merge(e.getKey(),count,Long::sum);
+            // Exact DF across the corpus, but skip segments that cannot contain
+            // any requested term. Keep matching postings within a bounded budget.
+            record Candidate(Ref ref,Map<String,int[]> cached){}
+            List<Candidate> candidates=new ArrayList<>();long cachedBytes=0;
+            for(Ref r:refs){
+                Set<String> possible=new HashSet<>();
+                for(String term:q.terms)if(r.segment.mightContain(term))possible.add(term);
+                if(possible.isEmpty())continue;
+                try(SegmentReader reader=open(r)){
+                    Map<String,int[]> postings=reader.postings(possible);
+                    for(var e:postings.entrySet()){
+                        long count=0;for(int tf:e.getValue())if(tf>0)count++;df.merge(e.getKey(),count,Long::sum);
+                    }
+                    if(postings.keySet().containsAll(q.terms)){
+                        long bytes=(long)r.segment.count*q.terms.size()*4+128L*q.terms.size()+128;
+                        boolean cache=cachedBytes+bytes<=POSTING_BUDGET;
+                        if(cache)cachedBytes+=bytes;
+                        candidates.add(new Candidate(r,cache?postings:null));
+                    }
                 }
             }
             if(!df.keySet().containsAll(q.terms))return List.of();
+            Map<String,Double> weights=new HashMap<>();
+            for(String term:q.terms){long d=df.get(term);weights.put(term,Math.log1p((total-d+.5)/(d+.5)));}
             PriorityQueue<Hit> best=new PriorityQueue<>(Comparator.comparingDouble(Hit::score));
-            for(Ref r:refs)try(SegmentReader reader=open(r)){
-                Map<String,int[]> postings=reader.postings(q.terms);if(!postings.keySet().containsAll(q.terms))continue;
-                for(int i=0;i<reader.count;i++){
-                    boolean match=true;for(String term:q.terms)if(postings.get(term)[i]==0){match=false;break;}
-                    if(!match)continue;
-                    double score=0,norm=1.2*(.25+.75*reader.length(i)/avg);
-                    for(String term:q.terms){double tf=postings.get(term)[i],d=df.get(term);score+=Math.log1p((total-d+.5)/(d+.5))*tf*2.2/(tf+norm);}
-                    if(best.size()==cap&&score<=best.peek().score)continue;
-                    if(!q.phrases.isEmpty()&&!phrases(reader.doc(i),q))continue;
-                    best.add(new Hit(r,i,score));if(best.size()>cap)best.poll();
+            for(Candidate candidate:candidates){
+                Ref r=candidate.ref();
+                try(SegmentReader reader=open(r)){
+                    Map<String,int[]> postings=candidate.cached()!=null?candidate.cached():reader.postings(q.terms);
+                    // Iterate the rarest posting list, not every document.
+                    int[] rare=null;int smallest=Integer.MAX_VALUE;
+                    for(int[] freq:postings.values()){int n=0;for(int tf:freq)if(tf>0)n++;if(n<smallest){smallest=n;rare=freq;}}
+                    if(rare==null)continue;
+                    for(int i=0;i<reader.count;i++){
+                        if(rare[i]==0)continue;
+                        boolean match=true;for(String term:q.terms)if(postings.get(term)[i]==0){match=false;break;}
+                        if(!match)continue;
+                        double score=0,norm=1.2*(.25+.75*reader.length(i)/avg);
+                        for(String term:q.terms){double tf=postings.get(term)[i];score+=weights.get(term)*tf*2.2/(tf+norm);}
+                        if(best.size()==cap&&score<=best.peek().score)continue;
+                        if(!q.phrases.isEmpty()&&!phrases(reader.doc(i),q))continue;
+                        best.add(new Hit(r,i,score));if(best.size()>cap)best.poll();
+                    }
                 }
             }
             hits.addAll(best);hits.sort(Comparator.comparingDouble(Hit::score).reversed());
