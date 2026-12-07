@@ -131,6 +131,7 @@ public class EvidenceExperimentGame {
         return stepCount;
     }
 
+    /** Returns an immutable point-in-time snapshot of observations. */
     public Map<String, Judgment> getObservations() {
         return Collections.unmodifiableMap(new HashMap<>(observations));
     }
