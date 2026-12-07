@@ -25,7 +25,8 @@ public final class GermariumPlayground {
     private final JSpinner seed=new JSpinner(new SpinnerNumberModel(42,0,Integer.MAX_VALUE,1));
     private final JLabel parentA=Theme.caption("A / Water"),parentB=Theme.caption("B / Roots"),summary=Theme.caption(" ");
     private final Canvas canvas=new Canvas();
-    private final JLabel selected=Theme.caption("Click a byte or word in the field.");
+    private GermariumLibrary library;
+    private final JLabel selected=Theme.caption("Click a byte to mutate it; click a word to search your library.");
     private final JLabel mixture=Theme.caption("50% A");
     private final Timer debounce=new Timer(150,e->breed());
     private record View(byte[] a,byte[] b,byte[] child,Map<String,Object> geometry,List<Double> draws,List<Double> baseline,String hash){}
@@ -81,20 +82,38 @@ public final class GermariumPlayground {
         if(!toy.ready()||byteIndex<0||byteIndex>=child.length)return;byte[] next=child.clone();next[byteIndex]^=1;child=next;selected.setText("Flipped bit 0 of byte "+byteIndex);recompute();
     }
     private void ingest(){
-        if(!toy.ready())return;String text=JOptionPane.showInputDialog(toy.frame,"Feed the expressed genome some text.","water");if(text==null)return;
+        if(!toy.ready())return;String text=JOptionPane.showInputDialog(toy.frame,"Feed the expressed genome some text.","water");if(text!=null)feed(text);
+    }
+    private boolean gardenReady(){
+        if(toy.ready())return true;
+        toy.status.setText("Garden is growing; try that action again when ready.");return false;
+    }
+    private void feed(String text){
+        if(!gardenReady())return;debounce.stop();
+        String input=CorpusExploration.feedText(text);
         byte[] before=child,aa=a,bb=b;String lines=wordLines();int s=(Integer)seed.getValue();
         toy.use("Feeding the genome…",()->{
-            byte[] strand=NativeKeflex.strand(text),next=new byte[Math.max(before.length,strand.length)];
+            byte[] strand=NativeKeflex.strand(input),next=new byte[Math.max(before.length,strand.length)];
             for(int i=0;i<next.length;i++)next[i]=(byte)(NativeKeflex.at(before,i)^NativeKeflex.at(strand,i));
             return calculate(aa,bb,next,lines,s);
         },v->{child=v.child;display(v);});
     }
-    private void corpus(){
-        String q=JOptionPane.showInputDialog(toy.frame,"Sample words from your library (blank = any words).","");if(q==null)return;
-        toy.use("Gathering words…",()->new NativeCorpus().words(q,24),v->{
-            if(v.isEmpty()){toy.status.setText("No indexed words yet. Add sources in Text Repository.");return;}
-            words.setText(String.join(" ",v));recompute();
-        });
+    private void growPassage(GermariumLibrary.Passage passage){
+        if(!gardenReady())return;
+        List<String> terms=CorpusExploration.passageWords(passage.body(),24);
+        if(terms.isEmpty()){toy.status.setText("No usable words in this passage.");return;}
+        debounce.stop();words.setText(String.join(" ",terms));recompute();
+    }
+    private void passageParent(boolean first,GermariumLibrary.Passage passage){
+        if(!gardenReady())return;
+        byte[] bytes=passage.body().getBytes(StandardCharsets.UTF_8);
+        if(bytes.length==0){toy.status.setText("Empty passage.");return;}
+        bytes=Arrays.copyOf(bytes,Math.min(WINDOW,bytes.length));
+        String name=passage.title();if(name.length()>36)name=name.substring(0,35)+"…";
+        debounce.stop();
+        if(first){a=bytes;an=name;parentA.setText("A / "+an);parentA.setToolTipText(passage.source()+" | "+passage.locator());}
+        else{b=bytes;bn=name;parentB.setText("B / "+bn);parentB.setToolTipText(passage.source()+" | "+passage.locator());}
+        breed();
     }
     private void save(){
         if(!toy.ready())return;JFileChooser c=new JFileChooser();c.setSelectedFile(new File("germarium-offspring.bin"));
@@ -108,12 +127,16 @@ public final class GermariumPlayground {
         blend.setPreferredSize(new Dimension(160,26));parents.add(mixture);parents.add(blend);
         blend.addChangeListener(e->{mixture.setText(blend.getValue()+"% A");debounce.restart();});seed.addChangeListener(e->debounce.restart());top.add(parents);
         JPanel actions=Theme.row();actions.add(Theme.action("Breed",this::breed));actions.add(Theme.action("Mutate",this::mutate));actions.add(Theme.action("Feed text",this::ingest));actions.add(Theme.action("Save offspring…",this::save));actions.add(Theme.action("Reset",()->{if(toy.ready()){debounce.stop();child=a.clone();recompute();}}));top.add(actions);
-        JPanel language=Theme.row();language.add(new JLabel("Words"));language.add(words);words.addActionListener(e->recompute());language.add(Theme.action("Grow word field",this::recompute));language.add(Theme.action("Words from library",this::corpus));top.add(language);
+        JPanel language=Theme.row();language.add(new JLabel("Words"));language.add(words);words.addActionListener(e->recompute());language.add(Theme.action("Grow word field",this::recompute));top.add(language);
         JPanel center=Theme.card();center.add(summary,BorderLayout.NORTH);center.add(canvas,BorderLayout.CENTER);center.add(selected,BorderLayout.SOUTH);
-        toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(center,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
-        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){debounce.stop();}});
-        Theme.frame(toy.frame,"Germarium / inherited geometry","Two files become a new material. Touch its bytes, feed it words, and see how its geometry changes. First 64 KiB expressed per parent.");
-        toy.frame.setSize(1160,800);toy.frame.setMinimumSize(new Dimension(900,600));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);breed();
+        library=new GermariumLibrary(toy.frame,this::growPassage,p->feed(p.body()),p->passageParent(true,p),p->passageParent(false,p));
+        JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,center,library);
+        split.setResizeWeight(.68);split.setContinuousLayout(true);
+        library.setMinimumSize(new Dimension(315,280));center.setMinimumSize(new Dimension(500,300));
+        toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(split,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
+        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){debounce.stop();library.close();}});
+        Theme.frame(toy.frame,"Germarium / inherited geometry","Breed material, search your own words, and grow new material from the passages you discover. First 64 KiB expressed per file.");
+        toy.frame.setSize(1460,840);toy.frame.setMinimumSize(new Dimension(1040,640));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);SwingUtilities.invokeLater(()->split.setDividerLocation(.68));breed();
     }
     private final class Canvas extends JPanel {
         private View data;private int selectedWord=-1;
@@ -131,7 +154,13 @@ public final class GermariumPlayground {
                 for(int i=0;i<locations.size();i++){double d=locations.get(i).distance(e.getPoint());if(d<distance){distance=d;best=i;}}
                 if(best>=0){selectedWord=best;List<?> labels=(List<?>)data.geometry.get("words");List<?> ds=(List<?>)((List<?>)data.geometry.get("distances")).get(best);int near=-1;
                     for(int i=0;i<ds.size();i++)if(i!=best&&(near<0||n(ds.get(i))<n(ds.get(near))))near=i;
-                    selected.setText(labels.get(best)+(near<0?"":"   /   Nearest: "+labels.get(near)+"   ·   "+String.format(Locale.ROOT,"%.4f",n(ds.get(near)))));repaint();}
+                    selected.setText(labels.get(best)+(near<0?"":"   /   Nearest: "+labels.get(near)+"   ·   "+String.format(Locale.ROOT,"%.4f",n(ds.get(near)))));repaint();
+                    final int anchor=best;List<Integer> order=new ArrayList<>();for(int i=0;i<ds.size();i++)if(i!=anchor)order.add(i);
+                    order.sort(Comparator.comparingDouble(i->n(ds.get(i))));
+                    List<String> neighborhood=new ArrayList<>();neighborhood.add(String.valueOf(labels.get(anchor)));
+                    for(int i:order){if(!neighborhood.contains(String.valueOf(labels.get(i))))neighborhood.add(String.valueOf(labels.get(i)));if(neighborhood.size()==3)break;}
+                    library.selectWord(String.valueOf(labels.get(anchor)),neighborhood);
+                }
             }});
         }
         private void heading(Graphics2D g,String s,int x,int y){g.setColor(Theme.MUTED);g.setFont(new Font(Font.SANS_SERIF,Font.BOLD,12));g.drawString(s,x,y);}
