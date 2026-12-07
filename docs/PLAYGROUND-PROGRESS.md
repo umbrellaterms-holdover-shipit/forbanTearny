@@ -323,3 +323,7 @@ User approved redesign away from disposable jobs, immutable HEAD-only snapshots 
 ## Ganglion graph routing foundation
 
 Explicit graphs now accept any number of distinct incoming cables within graph/weight/channel budgets. Ordered input concatenation for Dense/Conv1D, mean of all motor input streams. Each cable may be immediate or one-control-tick delayed; immediate subgraph must remain acyclic, delayed self and feedback connections supported without GRU. Snapshot all outputs after evaluation, reset history on episode reset. Parameter transfer matches cable source and delay even across input reorder. GFL7 persists extra cables, still reads GFL3–6. UI integration follows. No new dependencies, native compilation unverified.
+
+## Ganglion multi-cable editor
+
+Drag from output to top input port to append live cable, lower gold port for delayed cable (including self feedback); dashed gold feedback edges, no fixed two-input limit. Paginated inspector lists input sources and per-cable delete, no silent replacement. Grow appends to motor input; prune and activation/width edits preserve all other cables. Added regression tests for three inputs, recurrent feedback/reset, parameter reorder and archive. Legacy fixed controller still inspectable and Random Graph upgrades it. Full build/native tests unverified.

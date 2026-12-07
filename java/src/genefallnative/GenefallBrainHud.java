@@ -18,7 +18,7 @@ final class GenefallBrainHud {
     final ArrayList<Point2D.Double> positions=new ArrayList<>();
     GenefallTrial owner;Policy policy;
     double zoom=1,ox=0,oy=0;int selected=-1,moving=-1,wire=-1,lastX,lastY;boolean panning,aura=true;
-    int randomCount=8;String placing=null;
+    int randomCount=8;String placing=null;int wirePage;
     final SignalAura auraEngine=new SignalAura();final SignalAura.Heatmap heatmap=new SignalAura.Heatmap();
     final Map<Integer,float[]> samples=new HashMap<>();int sampledTick=-1;
     static final double AURA_GAIN=100,AURA_PAD=12*50;
@@ -63,7 +63,7 @@ final class GenefallBrainHud {
     float[] signal(int i){return legacy()?i==0?owner.sensors:policy.activity[i-1]:policy.activity[i];}
     String title(int i){if(i<0)return "Unconnected";return (sensor(i)?"Sensor ":motor(i)?"Muscles ":policy.regions.get(legacy()?i-1:i).taps()==3?"Conv1D ":"Dense ")+(i+1);}
     Color color(int i){return sensor(i)?TEAL:motor(i)?GOLD:VIOLET;}
-    void connect(Graphics2D g,int a,int b,boolean extra){var p=positions.get(a);var q=positions.get(b);cable(g,p.x+NW,p.y+44,q.x,q.y+(extra?74:44),color(a));}
+    void connect(Graphics2D g,int a,int b,boolean delayed){var p=positions.get(a);var q=positions.get(b);if(!delayed){cable(g,p.x+NW,p.y+44,q.x,q.y+44,color(a));return;}double x=p.x+NW,y=p.y+44,xx=q.x,yy=q.y+74,bend=Math.max(40,Math.abs(xx-x)*.4);g.setColor(GOLD);g.setStroke(new BasicStroke(2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,1,new float[]{7,5},0));g.draw(new CubicCurve2D.Double(x,y,x+bend,y,xx-bend,yy,xx,yy));g.setStroke(new BasicStroke(1));}
     void drawAura(Graphics2D g){
         long now=System.nanoTime();if(sampledTick!=owner.ticks){samples.clear();for(int i=0;i<positions.size();i++){float[] v=signal(i);if(v!=null)samples.put(i,v.clone());}sampledTick=owner.ticks;}
         Set<String> ids=new HashSet<>();ArrayList<SignalAura.Emitter> emitters=new ArrayList<>();
@@ -86,7 +86,7 @@ final class GenefallBrainHud {
         button(g,"Grow Graph",20,360,140,38,exists);button(g,"Prune Graph",20,405,140,38,exists);
         button(g,"Genetic reset",20,450,140,34,exists);
         label(g,"Random nodes: "+randomCount,20,505,13,MUTED);button(g,"−",20,516,65,30,randomCount>1);button(g,"+",95,516,65,30,randomCount<24);
-        button(g,"Fit canvas",20,554,140,34,exists);label(g,"Drag nodes / ports",20,610,13,MUTED);label(g,"Wheel zoom · RMB pan",20,630,12,MUTED);
+        button(g,"Fit canvas",20,554,140,34,exists);label(g,"Top port: live signal",20,607,12,MUTED);label(g,"Lower port: delay 1 tick",20,625,12,GOLD);
         button(g,exists&&owner.evolveBody?"Evolve body: on":"Evolve body: off",20,650,140,34,exists);
         box(g,X,Y,W,H,new Color(0x141b26));box(g,988,76,284,654,PANEL);label(g,"INSPECTOR",1004,103,14,MUTED);
         if(!exists){label(g,"Grow a creature first.",X+35,Y+65,20,INK);return;}
@@ -94,7 +94,7 @@ final class GenefallBrainHud {
             q.clipRect(X,Y,W,H);if(aura)drawAura(q);q.translate(X+ox,Y+oy);q.scale(zoom,zoom);
             if(zoom>=.3){q.setColor(new Color(0x39465a));int sx=(int)Math.floor(-ox/zoom/20)*20,sy=(int)Math.floor(-oy/zoom/20)*20;for(int x=sx;x<sx+W/zoom+20;x+=20)for(int y=sy;y<sy+H/zoom+20;y+=20)q.fillOval(x,y,2,2);}
             if(legacy()){int last=positions.size()-1;for(int i=1;i<last;i++){Region n=policy.regions.get(i-1);connect(q,n.parent()+1,i,false);if(n.extra()>=0)connect(q,n.extra()+1,i,true);}for(int i=0;i<last;i++)connect(q,i,last,false);}
-            else for(int i=0;i<positions.size();i++){Spec n=policy.specs().get(i);if(n.parent()>=0)connect(q,n.parent(),i,false);if(n.extra()>=0)connect(q,n.extra(),i,true);}
+            else for(int i=0;i<positions.size();i++)for(Wire link:policy.specs().get(i).wires())connect(q,link.source(),i,link.delayed());
             if(wire>=0&&wire<positions.size()){var p=positions.get(wire);var target=point();cable(q,p.x+NW,p.y+44,target.x,target.y,TEAL);}
             for(int i=0;i<positions.size();i++){
                 var p=positions.get(i);int x=(int)p.x,y=(int)p.y;Color c=color(i);float[] v=signal(i);
@@ -102,7 +102,7 @@ final class GenefallBrainHud {
                 q.setColor(c);q.fillRoundRect(x+1,y+1,NW-2,4,4,4);label(q,title(i),x+12,y+23,14,INK);
                 String detail=legacy()?(sensor(i)?policy.sensors+" channels":motor(i)?policy.muscles+" contractions":policy.regions.get(i-1).width()+" · "+policy.regions.get(i-1).activation()):sensor(i)||motor(i)?policy.channelCount(i)+" assigned channels":policy.regions.get(i).width()+" · "+policy.regions.get(i).activation();
                 label(q,detail,x+12,y+38,11,MUTED);
-                if(!sensor(i)){q.setColor(c);q.fillOval(x-5,y+39,10,10);if(!legacy()||!motor(i))q.fillOval(x-5,y+69,10,10);}
+                if(!sensor(i)){q.setColor(c);q.fillOval(x-5,y+39,10,10);if(!legacy()||!motor(i)){q.setColor(GOLD);q.fillOval(x-5,y+69,10,10);}}
                 if(!motor(i)){q.setColor(c);q.fillOval(x+NW-5,y+39,10,10);}
                 if(v!=null&&v.length>0)plot(q,v,x+10,y+51,NW-20,38,c);else label(q,"Waiting for signal",x+12,y+74,11,MUTED);
             }
@@ -122,10 +122,12 @@ final class GenefallBrainHud {
                 for(int j=0;j<Math.min(count,3);j++)label(g,sensor(selected)?sensorName(first+j):"Muscle "+(first+j+1),1004,218+j*20,13,INK);
             }
             if(!legacy()&&!sensor(selected)){
-                Spec n=policy.specs().get(selected);label(g,"Primary: "+title(n.parent()),1004,292,14,MUTED);label(g,"Secondary: "+title(n.extra()),1004,317,14,MUTED);
-                button(g,"Clear primary",1004,334,120,32,n.parent()>=0);button(g,"Clear second",1134,334,122,32,n.extra()>=0);
+                var wires=policy.specs().get(selected).wires();int pages=Math.max(1,(wires.size()+2)/3);wirePage=Math.min(wirePage,pages-1);
+                label(g,"INPUT CABLES  ·  "+wires.size(),1004,280,13,MUTED);
+                for(int j=0;j<3&&wirePage*3+j<wires.size();j++){Wire link=wires.get(wirePage*3+j);int yy=288+j*24;label(g,title(link.source())+(link.delayed()?" · delay":""),1004,yy+16,12,link.delayed()?GOLD:INK);button(g,"×",1220,yy,36,22,true);}
+                button(g,"‹",1004,363,44,25,wirePage>0);label(g,(wirePage+1)+" / "+pages,1100,380,12,MUTED);button(g,"›",1212,363,44,25,wirePage+1<pages);
             }
-            button(g,"Delete block",1004,380,252,34,!legacy());
+            button(g,"Delete block",1004,400,252,34,!legacy());
             label(g,"SELECTED OUTPUT",1004,450,14,MUTED);if(v!=null&&v.length>0){plot(g,v,1004,468,252,160,color(selected));label(g,v.length+" values · current tick",1004,652,14,MUTED);}else label(g,"No signal yet. Run learning.",1004,486,14,MUTED);
         }
         label(g,(owner.paused?"PAUSED":owner.training?"LEARNING":"REPLAY")+"   ·   trials "+owner.search.trials+"   ·   improvements "+owner.search.accepted+"   ·   "+policy.weights.length+" weights",20,765,15,INK);
@@ -162,10 +164,8 @@ final class GenefallBrainHud {
             ArrayList<Integer> sources=new ArrayList<>();for(int i=0;i<specs.size();i++)if(!specs.get(i).activation().equals("muscle"))sources.add(i);
             int source=sources.isEmpty()?-1:sources.get((int)(bits.next(16)%sources.size()));
             int index=specs.size();specs.add(new Spec(source,-1,8,"tanh",bits.next(1)==0?1:3));
-            // Extend a randomly chosen muscle block's free secondary input;
-            // otherwise leave the new region available for manual wiring.
-            ArrayList<Integer> motors=new ArrayList<>();for(int i=0;i<index;i++)if(specs.get(i).activation().equals("muscle")&&specs.get(i).extra()<0)motors.add(i);
-            if(!motors.isEmpty()){int m=motors.get((int)(bits.next(16)%motors.size()));Spec s=specs.get(m);specs.set(m,new Spec(s.parent(),index,s.width(),s.activation(),s.taps()));}
+            ArrayList<Integer> motors=new ArrayList<>();for(int i=0;i<index;i++)if(specs.get(i).activation().equals("muscle"))motors.add(i);
+            if(!motors.isEmpty()){int m=motors.get((int)(bits.next(16)%motors.size()));Spec s=specs.get(m);var wires=new ArrayList<>(s.wires());wires.add(new Wire(index,false));specs.set(m,s.withWires(wires));}
         }
         boolean ok=edit(specs,true,null);game.report("grow-graph",false,ok,0);if(ok)fit();
     }
@@ -175,7 +175,7 @@ final class GenefallBrainHud {
         if(selected<0){double low=Double.POSITIVE_INFINITY;for(int i=0;i<positions.size();i++)if(!sensor(i)&&!motor(i)&&rms(signal(i))<low){selected=i;low=rms(signal(i));}}
         if(selected<0||positions.size()<2)return;
         int remove=selected;var specs=new ArrayList<Spec>();int[] map=new int[positions.size()-1];List<Spec> old=policy.specs();
-        for(int i=0;i<old.size();i++){if(i==remove)continue;Spec s=old.get(i);int a=s.parent()==remove?-1:s.parent(),b=s.extra()==remove?-1:s.extra();map[specs.size()]=i;specs.add(new Spec(a>remove?a-1:a,b>remove?b-1:b,s.width(),s.activation(),s.taps()));}
+        for(int i=0;i<old.size();i++){if(i==remove)continue;Spec s=old.get(i);var wires=new ArrayList<Wire>();for(Wire link:s.wires())if(link.source()!=remove)wires.add(new Wire(link.source()>remove?link.source()-1:link.source(),link.delayed()));map[specs.size()]=i;specs.add(s.withWires(wires));}
         if(!GenefallBrain.explicit(specs)){game.say("Keep at least one physical block in an explicit graph.");return;}
         var layout=new ArrayList<>(positions);layout.remove(remove);boolean ok=edit(specs,true,map);game.report("prune-graph",false,ok,0);if(ok){positions.clear();positions.addAll(layout);selected=-1;}
     }
@@ -183,7 +183,11 @@ final class GenefallBrainHud {
         if(legacy()||selected<0||selected>=positions.size()||sensor(selected))return;
         var specs=new ArrayList<>(policy.specs());Spec s=specs.get(selected);String activation=act==0?s.activation():ACTIVATIONS[(Arrays.asList(ACTIVATIONS).indexOf(s.activation())+1)%ACTIVATIONS.length];
         if((width!=0||act!=0)&&motor(selected))return;
-        specs.set(selected,new Spec(clear==1?-1:s.parent(),clear==2?-1:s.extra(),Math.max(1,Math.min(64,s.width()+width)),activation,s.taps()));edit(specs,true,null);
+        specs.set(selected,s.configure(Math.max(1,Math.min(64,s.width()+width)),activation,s.taps()));edit(specs,true,null);
+    }
+    void removeWire(int index){
+        if(legacy()||selected<0||selected>=positions.size()||sensor(selected))return;
+        var specs=new ArrayList<>(policy.specs());Spec s=specs.get(selected);var wires=new ArrayList<>(s.wires());if(index<0||index>=wires.size())return;wires.remove(index);specs.set(selected,s.withWires(wires));boolean ok=edit(specs,true,null);game.report("brain-wire",false,ok,0);
     }
     boolean press(boolean right,boolean middle){
         sync();lastX=game.mouseX;lastY=game.mouseY;if(!right&&!middle){
@@ -192,7 +196,7 @@ final class GenefallBrainHud {
         if(in(X,Y,W,H)){
             if(right||middle){panning=true;return true;}
             if(placing!=null){place(point());return true;}
-            var p=point();int i=hit(p);if(!legacy()&&i>=0&&!motor(i)&&port(p,i,false,false)){wire=i;return true;}selected=i;moving=i;return true;
+            var p=point();int i=hit(p);if(!legacy()&&i>=0&&!motor(i)&&port(p,i,false,false)){wire=i;return true;}selected=i;wirePage=0;moving=i;return true;
         }
         if(right||middle)return true;
         if(in(265,20,132,34))randomGraph(false);
@@ -201,21 +205,24 @@ final class GenefallBrainHud {
         else if(in(633,20,116,34)){owner.replay();game.trialClock=0;game.report("replay",false,true,0);}
         else if(in(757,20,112,34))game.saveChampion();
         else if(in(20,158,140,34))beginPlace("Dense");else if(in(20,196,140,34))beginPlace("Conv1D");else if(in(20,234,140,34))beginPlace("sensor");else if(in(20,272,140,34))beginPlace("muscle");
-        else if(in(20,360,140,38))grow();else if(in(20,405,140,38)||in(1004,380,252,34))prune();else if(in(20,450,140,34))randomGraph(true);
+        else if(in(20,360,140,38))grow();else if(in(20,405,140,38)||in(1004,400,252,34))prune();else if(in(20,450,140,34))randomGraph(true);
         else if(in(20,516,65,30)){randomCount=Math.max(1,randomCount-1);game.report("graph-size",false,true,0);}
         else if(in(95,516,65,30)){randomCount=Math.min(24,randomCount+1);game.report("graph-size",false,true,0);}
         else if(in(20,554,140,34))fit();else if(in(20,650,140,34)){owner.setEvolveBody(!owner.evolveBody);sync();game.report("body-evolution",false,true,0);}
         else if(in(1130,151,52,32))revise(-1,0,0);else if(in(1190,151,52,32))revise(1,0,0);else if(in(1004,226,252,34)&&editable())revise(0,1,0);
-        else if(in(1004,334,120,32))revise(0,0,1);else if(in(1134,334,122,32))revise(0,0,2);
+        else if(in(1004,363,44,25))wirePage=Math.max(0,wirePage-1);else if(in(1212,363,44,25)&&selected>=0&&!legacy())wirePage=Math.min(Math.max(0,(policy.specs().get(selected).wires().size()-1)/3),wirePage+1);
+        else if(in(1220,288,36,72))removeWire(wirePage*3+(game.mouseY-288)/24);
         return true;
     }
     void drag(){if(panning){ox+=game.mouseX-lastX;oy+=game.mouseY-lastY;}else if(moving>=0&&moving<positions.size()){var p=positions.get(moving);p.x+=(game.mouseX-lastX)/zoom;p.y+=(game.mouseY-lastY)/zoom;}lastX=game.mouseX;lastY=game.mouseY;}
     void release(){
         if(placing!=null&&in(X,Y,W,H)){place(point());return;}
         if(wire>=0&&policy!=null&&!legacy()){
-            var p=point();int i=hit(p);boolean extra=i>=0&&port(p,i,true,true);
-            if(i>=0&&i!=wire&&!sensor(i)&&(extra||port(p,i,true,false))){
-                var specs=new ArrayList<>(policy.specs());Spec s=specs.get(i);int a=extra?s.parent():wire,b=extra?wire:s.extra();if(a==b)b=-1;specs.set(i,new Spec(a,b,s.width(),s.activation(),s.taps()));boolean ok=edit(specs,true,null);game.report("brain-wire",false,ok,0);
+            var p=point();int i=hit(p);boolean delayed=i>=0&&port(p,i,true,true);
+            if(i>=0&&!sensor(i)&&(delayed||port(p,i,true,false))){
+                var specs=new ArrayList<>(policy.specs());Spec s=specs.get(i);var links=new ArrayList<>(s.wires());Wire link=new Wire(wire,delayed);
+                if(links.contains(link)){game.say("This cable already exists.");}
+                else{links.add(link);specs.set(i,s.withWires(links));boolean ok=edit(specs,true,null);game.report("brain-wire",false,ok,0);if(ok){selected=i;wirePage=(links.size()-1)/3;}}
             }
         }moving=-1;wire=-1;panning=false;
     }

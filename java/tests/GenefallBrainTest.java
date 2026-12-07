@@ -97,6 +97,19 @@ public final class GenefallBrainTest{
         check(GenefallBrain.tension(muscle,muscle.rest(),0,.25)<GenefallBrain.tension(muscle,muscle.rest(),0,.75),"analog contraction");
         check(body.joints().size()==body.bones().size()-1,"physical joints");
         Path graphFile=Files.createTempFile("explicit-graph-",".gfl");try{GenefallBrain.save(graphFile,bytes,routed.weights,explicit);check(GenefallBrain.load(graphFile).graph().equals(explicit),"explicit graph archive");}finally{Files.deleteIfExists(graphFile);}
+        // Multiple inputs preserve wire order; delay is independent of node order.
+        var links=List.of(new GenefallBrain.Spec(-1,-1,1,"sensor"),new GenefallBrain.Spec(-1,-1,1,"sensor"),new GenefallBrain.Spec(-1,-1,1,"sensor"),
+            new GenefallBrain.Spec(-1,-1,1,"linear").withWires(List.of(new GenefallBrain.Wire(0,false),new GenefallBrain.Wire(1,false),new GenefallBrain.Wire(2,false),new GenefallBrain.Wire(3,true))),
+            new GenefallBrain.Spec(3,-1,1,"muscle"));
+        var recurrent=new GenefallBrain.Policy(bytes,3,1,links);Arrays.fill(recurrent.weights,0);var rn=recurrent.regions.get(3);for(int k=0;k<3;k++)recurrent.weights[rn.start()+k]=.25f;recurrent.weights[rn.start()+3]=.5f;
+        float[] stimulus={.4f,.4f,.4f};float v1=recurrent.act(stimulus)[0],v2=recurrent.act(stimulus)[0];
+        check(Math.abs(v1-.3f)<1e-6&&Math.abs(v2-.45f)<1e-6,"three inputs plus delayed self feedback");
+        recurrent.reset();check(Math.abs(recurrent.act(stimulus)[0]-v1)<1e-6,"delay reset");
+        var rewired=new ArrayList<>(links);rewired.set(3,links.get(3).withWires(List.of(new GenefallBrain.Wire(2,false),new GenefallBrain.Wire(0,false),new GenefallBrain.Wire(1,false),new GenefallBrain.Wire(3,true))));
+        recurrent.weights[rn.start()]=.1f;recurrent.weights[rn.start()+1]=.2f;recurrent.weights[rn.start()+2]=.3f;
+        var reordered=recurrent.edited(bytes,rewired,recurrent.weights);int rs=reordered.regions.get(3).start();
+        check(reordered.weights[rs]==.3f&&reordered.weights[rs+1]==.1f&&reordered.weights[rs+2]==.2f,"weights follow cable identity");
+        Path feedbackFile=Files.createTempFile("feedback-",".gfl");try{GenefallBrain.save(feedbackFile,bytes,recurrent.weights,links);check(GenefallBrain.load(feedbackFile).graph().equals(links),"feedback archive");}finally{Files.deleteIfExists(feedbackFile);}
         System.out.println("GenefallBrainTest passed");
     }
 }
