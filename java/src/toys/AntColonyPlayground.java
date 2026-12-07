@@ -35,6 +35,7 @@ public final class AntColonyPlayground {
     private String javac="";
     private boolean armed=false,closing=false;
     private List<?> jobs=List.of();
+    private Map<?,?> lastAdmission=Map.of();
 
     public static void main(String[] args){SwingUtilities.invokeLater(AntColonyPlayground::show);}
     public static void show(){Theme.install();new AntColonyPlayground().build();}
@@ -216,16 +217,25 @@ public final class AntColonyPlayground {
             if("applied".equals(j.get("status")))appliedJobs++;
         }
         summary.setText(summary.getText()+"  |  "+appliedJobs+" applied jobs / "+matching+" of "+staged+" staged files match checkout");
-        summary.setToolTipText(text(m,"checkout_status")+"; ants never commit or push.");
+        Map<?,?> admission=m.get("admission") instanceof Map<?,?> am?am:Map.of();
+        if(!admission.isEmpty()){
+            summary.setText(summary.getText()+" | "+number(admission.get("ready"))+" ready / "+number(admission.get("dependencies"))+
+                " dependency-wait / "+number(admission.get("unfinished"))+" unfinished / "+number(admission.get("write_wait"))+" writer-wait");
+            billingSummary.setText(billingSummary.getText()+" | "+number(b.get("calls"))+"/"+number(admission.get("request_cap"))+
+                " requests; "+number(admission.get("slices"))+"/"+number(admission.get("slice_cap"))+" slices");
+        }
+        summary.setToolTipText(text(m,"checkout_status")+"; ants never commit or push. Ready excludes active and blocked work. Unfinished jobs require Resume unfinished or Wake.");
         String selected=table.getSelectedRow()>=0?String.valueOf(rows.getValueAt(table.getSelectedRow(),0)):null;
         List<?> next=list(m.get("jobs"));
-        if(!next.equals(jobs)){
-            jobs=next;rows.setRowCount(0);
+        if(!next.equals(jobs)||!admission.equals(lastAdmission)){
+            jobs=next;lastAdmission=admission;rows.setRowCount(0);
             int idx=-1;
             for(Object o:jobs)if(o instanceof Map<?,?> j){
                 if(Objects.equals(selected,j.get("id")))idx=rows.getRowCount();
                 Map<?,?> d=j.get("delivery") instanceof Map<?,?> map?map:Map.of();
-                rows.addRow(new Object[]{j.get("id"),j.get("kind"),j.get("status"),d.get("staged"),d.get("matching_checkout"),text(j,"blocker").isBlank()?j.get("objective"):j.get("blocker")});
+                Map<?,?> reasons=admission.get("reasons") instanceof Map<?,?> rm?rm:Map.of();
+                String reason=text(j,"blocker");if(reason.isBlank()&&reasons.containsKey(j.get("id")))reason=String.valueOf(reasons.get(j.get("id")));
+                rows.addRow(new Object[]{j.get("id"),j.get("kind"),j.get("status"),d.get("staged"),d.get("matching_checkout"),reason.isBlank()?j.get("objective"):reason});
             }
             if(idx>=0)table.setRowSelectionInterval(idx,idx);
             else if(table.getRowCount()>0){

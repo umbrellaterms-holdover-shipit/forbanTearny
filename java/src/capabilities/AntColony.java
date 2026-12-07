@@ -48,7 +48,9 @@ public final class AntColony {
     private final Consumer<Throwable> errors;
     private final BiConsumer<String,Boolean> operations;
     private final Object integration=new Object(),compilerLock=new Object(),inferenceSlots=new Object();
-    private int thinkingSlots;
+    private int thinkingSlots,priorityWaiters;
+    private static final int SLICE_CAP=512;
+    private volatile Map<String,Object> admission=Map.of();
     private final Map<String,Map<String,Object>> active=new LinkedHashMap<>();
     private final Deque<Map<String,Object>> events=new ArrayDeque<>();
     private List<Map<String,Object>> jobs=List.of();
@@ -138,7 +140,7 @@ public final class AntColony {
         Map<String,Object> s=new LinkedHashMap<>();
         s.put("state",state);s.put("waiting_reason",waitingReason);s.put("paused",paused);s.put("limit",limit);s.put("revision",revision);
         s.put("checkout_status",checkoutStatus);s.put("jobs",jobs);s.put("active",active.values().stream().map(Map::copyOf).toList());
-        s.put("events",List.copyOf(events));s.put("model",model);s.put("apply",autoApply);
+        s.put("events",List.copyOf(events));s.put("model",model);s.put("apply",autoApply);s.put("admission",admission);
         var l=inference;s.put("paid_status",l==null||l.available()?"":l.unavailable());s.put("budget",l==null?Map.of("calls",0,"spent",0,"reserved",0,"unknown",0,"cap",0):l.metrics());
         return s;
     }
@@ -163,7 +165,7 @@ public final class AntColony {
         if(!javac.isBlank()){
             Path p=Path.of(javac).toAbsolutePath();if(!Files.isRegularFile(p)||!p.getFileName().toString().matches("(?i)javac(?:\\.exe)?"))throw new IllegalArgumentException("Choose installed javac");
         }
-        this.waitingReason="Starting";this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;retryRequested=false;state="starting";
+        this.waitingReason="Starting";this.admission=Map.of();this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;retryRequested=false;state="starting";
         // A close can race a queued SwingWorker start. Never clear its stop.
         if(closed){stop=true;state="idle";waitingReason="Closed";throw new IllegalStateException("Colony window closed");}
         supervisor=new Thread(()->loop(budget),"native-ant-colony");
@@ -229,6 +231,40 @@ public final class AntColony {
         }
         return count;
     }
+    static List<String> writes(Job job){
+        if(job.raw().containsKey("write_scope"))return strings(job.raw().get("write_scope"));
+        if(job.kind().equals("code")||job.kind().equals("remodel"))return job.scope();
+        return List.of();
+    }
+    static boolean overlaps(String a,String b){
+        return a.equals(b)||a.startsWith(b.endsWith("/")?b:b+"/")||b.startsWith(a.endsWith("/")?a:a+"/");
+    }
+    static boolean writeConflict(Job candidate,List<Job> board,Collection<String> running){
+        List<String> wanted=writes(candidate);
+        return board.stream().filter(j->running.contains(j.id())).anyMatch(j->
+            writes(j).stream().anyMatch(a->wanted.stream().anyMatch(b->overlaps(a,b))));
+    }
+    static Map<String,Object> admissionSummary(List<Job> board,Map<String,String> states,Collection<String> running,Set<String> attempted,int submitted){
+        int ready=0,dependencies=0,sleeping=0,done=0,conflicts=0,attemptedCount=0,other=0;
+        Map<String,String> reasons=new LinkedHashMap<>();
+        for(Job j:board){
+            String status=states.getOrDefault(j.id(),"queued");
+            if(running.contains(j.id()))continue;
+            if(AntContinuation.complete(status)){done++;continue;}
+            if(Set.of("queued","yielded").contains(status)){
+                List<String> missing=j.dependencies().stream().filter(d->!AntContinuation.complete(states.get(d))).toList();
+                if(!missing.isEmpty()){dependencies++;reasons.put(j.id(),"Waiting for "+String.join(", ",missing));}
+                else if(attempted.contains(j.key())&&!status.equals("yielded")){attemptedCount++;reasons.put(j.id(),"Already attempted this run");}
+                else if(writeConflict(j,board,running)){conflicts++;reasons.put(j.id(),"Waiting for overlapping source writer");}
+                else ready++;
+            }else if(retryable(status)){sleeping++;reasons.put(j.id(),"Unfinished: "+status);}
+            else other++;
+        }
+        Map<String,Object> m=new LinkedHashMap<>();
+        m.put("ready",ready);m.put("dependencies",dependencies);m.put("unfinished",sleeping);m.put("done",done);m.put("write_wait",conflicts);
+        m.put("attempted",attemptedCount);m.put("other",other);m.put("running",running.size());
+        m.put("slices",submitted);m.put("slice_cap",SLICE_CAP);m.put("request_cap",128);m.put("reasons",Map.copyOf(reasons));return Map.copyOf(m);
+    }
     void loop(double budget){
         // Same top-level lock path as the retired worker, with OS-held Java lock.
         Path lock=root.resolve(".worker-ants/colony.lock");
@@ -258,24 +294,18 @@ public final class AntColony {
                         retryRequested=false;
                         int retried=requeue(board,true);
                         event("colony","retry",retried+" unfinished jobs requeued; paid work still subject to run allowance");
-                        attemptedThisArm.clear();board=load();
+                        attemptedThisArm.clear();submitted=0;board=load();
                     }
                     String rev; synchronized(this){rev=revision;}
                     Map<String,String> states=new HashMap<>();
                     for(Job j:board)states.put(j.id(),text(result(j),"status"));
-                    // User-prioritized Kanban work gets the next available paid slots.
-                    // Already running work is never cancelled; free jobs can still run.
-                    boolean kanbanPriority=inference.available()&&board.stream().anyMatch(j->
-                        j.id().startsWith("kanban-first-")&&(running.containsValue(j.id())||
-                        Set.of("queued","yielded").contains(states.get(j.id()))&&
-                        (!attemptedThisArm.contains(j.key())||"yielded".equals(states.get(j.id())))&&
-                        j.dependencies().stream().allMatch(d->AntContinuation.complete(states.get(d)))));
-                    if(!paused&&!retryRequested&&submitted<128){
+                    // Board order gives priority to Kanban; unused capacity is available to all eligible work.
+                    if(!paused&&!retryRequested&&submitted<SLICE_CAP){
                         for(Job j:board){
-                            if(stop||paused||retryRequested||running.size()>=24||submitted>=128)break;
+                            if(stop||paused||retryRequested||running.size()>=24||submitted>=SLICE_CAP)break;
                             if(!Set.of("queued","yielded").contains(states.get(j.id()))||running.containsValue(j.id())||attemptedThisArm.contains(j.key())&&!"yielded".equals(states.get(j.id()))||
                                 j.dependencies().stream().anyMatch(d->!AntContinuation.complete(states.get(d))))continue;
-                            if(kanbanPriority&&!j.id().startsWith("kanban-first-")&&!freeJob(j))continue;
+                            if(writeConflict(j,board,running.values()))continue;
                             Map<?,?> previous=result(j);
                             String prior=previous.get("attempt") instanceof String s?s:"";
                             // A restored or already-present candidate gets a mechanical
@@ -289,10 +319,11 @@ public final class AntColony {
                             Path folder=attempts.resolve(attempt);Files.createDirectories(folder);
                             json(folder.resolve("continuation.json"),Map.of("previous_attempt",prior));
                             receipt(j,attempt,rev,"running",Map.of("previous_attempt",prior));
-                            attemptedThisArm.add(j.key());submitted++;
+                            attemptedThisArm.add(j.key());submitted++;states.put(j.id(),"running");
                             running.put(pool.submit(()->execute(j,rev,attempt,prior)),j.id());
                         }
                     }
+                    admission=admissionSummary(board,states,running.values(),attemptedThisArm,submitted);
                     if(running.isEmpty()){
                         state="waiting";
                         long queued=states.values().stream().filter(s->Set.of("queued","yielded").contains(s)).count();
@@ -302,7 +333,7 @@ public final class AntColony {
                         boolean ready=board.stream().anyMatch(j->Set.of("queued","yielded").contains(states.get(j.id()))&&
                             j.dependencies().stream().allMatch(d->AntContinuation.complete(states.get(d))));
                         waitingReason=paused?"Paused":
-                            submitted>=128?"Work-slice allowance reached; objectives preserved for next Wake":
+                            submitted>=SLICE_CAP?"Work-slice limit reached; Resume unfinished or Wake to continue":
                             queued==0?(unsuccessful>0?unsuccessful+" sleeping or blocked objectives; "+firstBlocker+" | Wake/Resume unfinished":"Board complete; watching for new instructions"):
                             !ready?"Queued jobs waiting on dependencies":
                             !inference.available()?inference.unavailable():"Waiting for admission";
@@ -540,10 +571,14 @@ public final class AntColony {
     }
     static String clipped(String s,int max){return s.substring(0,Math.min(s.length(),max));}
     Map<?,?> infer(Job job,Path archive,List<Map<String,String>> messages)throws Exception{
+        boolean priority=job.id().startsWith("kanban-first-");
         synchronized(inferenceSlots){
-            while((thinkingSlots>=limit||paused)&&!stop)inferenceSlots.wait(200);
-            if(stop||!inference.available())return null;
-            thinkingSlots++;
+            if(priority)priorityWaiters++;
+            try{
+                while((thinkingSlots>=limit||paused||(!priority&&priorityWaiters>0))&&!stop)inferenceSlots.wait(200);
+                if(stop||!inference.available())return null;
+                thinkingSlots++;
+            }finally{if(priority){priorityWaiters--;inferenceSlots.notifyAll();}}
         }
         try{
             event(job.id(),"thinking","Inference slot acquired");
