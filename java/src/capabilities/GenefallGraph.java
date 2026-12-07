@@ -66,14 +66,10 @@ public final class GenefallGraph {
                     }
                 }else if(in.length==0)Arrays.fill(out,0);
                 else{
-                    Arrays.fill(out,0);float[] past=history[i];int channels=in.length,width=out.length;
-                    for(int tap=0;tap<n.taps();tap++)for(int ch=0;ch<channels;ch++){
-                        float value=tap==0?in[ch]:past[(tap-1)*channels+ch];int kernel=n.start()+(tap*channels+ch)*width;
-                        for(int k=0;k<width;k++)out[k]+=value*weights[kernel+k];
-                    }
-                    int bias=n.start()+channels*n.taps()*width;
-                    for(int k=0;k<width;k++){double v=out[k]+weights[bias+k];out[k]=(float)switch(kind){case "linear"->Math.max(-4,Math.min(4,v));case "relu"->Math.max(0,Math.min(4,v));case "sin"->Math.sin(v);case "sigmoid"->1/(1+Math.exp(-Math.max(-20,Math.min(20,v))));default->Math.tanh(v);};if(!Float.isFinite(out[k]))throw new IllegalStateException("Nonfinite neural signal");}
-                    if(past!=null){System.arraycopy(past,0,past,channels,past.length-channels);System.arraycopy(in,0,past,0,channels);}
+                    float[] past=history[i];int channels=in.length,width=out.length;
+                    NeuralKernels.causal(in,channels,width,n.taps(),past,weights,n.start(),out);
+                    for(int k=0;k<width;k++){double v=out[k];out[k]=(float)switch(kind){case "linear"->Math.max(-4,Math.min(4,v));case "relu"->Math.max(0,Math.min(4,v));case "sin"->Math.sin(v);case "sigmoid"->1/(1+Math.exp(-Math.max(-20,Math.min(20,v))));default->Math.tanh(v);};if(!Float.isFinite(out[k]))throw new IllegalStateException("Nonfinite neural signal");}
+                    NeuralKernels.advanceHistory(in,channels,past);
                 }
             }
             activity[i]=out;

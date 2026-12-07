@@ -1,3 +1,4 @@
+import capabilities.NeuralKernels;
 import java.io.*;
 import java.nio.*;
 import java.nio.file.*;
@@ -41,19 +42,8 @@ final class LinearLayer {
     boolean matches(Spec spec){return key().equals(spec.key());}
     Engine.Tensor evaluate(float[] input,Spec spec)throws IOException{
         if(!matches(spec)||input.length!=spec.rows()*channels)throw new IOException("Incompatible linear input");
-        int rows=spec.rows(),width=units,features=channels;float[] out=new float[rows*width],w=weights;
-        for(int row=0;row<rows;row++){
-            int dest=row*width;
-            for(int tap=0;tap<taps;tap++){
-                int source=taps==1?row:row+tap-1;if(source<0||source>=rows)continue;
-                int src=source*features,base=tap*features*width;
-                for(int channel=0;channel<features;channel++){
-                    float value=input[src+channel];int kernel=base+channel*width;
-                    for(int j=0;j<width;j++)out[dest+j]+=value*w[kernel+j];
-                }
-            }
-            for(int j=0;j<width;j++)out[dest+j]+=w[kernelSize+j];
-        }
+        float[] out=new float[spec.rows()*units];
+        NeuralKernels.centered(input,spec.rows(),channels,units,taps,weights,0,out);
         for(float v:out)if(!Float.isFinite(v))throw new IOException("Nonfinite linear output");
         return new Engine.Tensor(out,spec.shape());
     }

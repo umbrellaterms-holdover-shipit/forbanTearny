@@ -251,16 +251,6 @@ public final class GenefallBrain {
             for(Region node:regions){double limit=Math.sqrt(6.0/(node.inputs*node.taps+node.width));
                 for(int i=0;i<node.inputs*node.taps*node.width;i++)weights[node.start+i]=(float)((2*w.unit()-1)*limit);}
         }
-        // Same Ganglion accumulation order; read the original weight array by offset.
-        // Reuse fixed-size input/output buffers rather than allocating per region per tick.
-        static void dense(float[] input,int channels,int units,float[] weights,int start,float[] out){
-            Arrays.fill(out,0);
-            for(int channel=0;channel<channels;channel++){
-                float value=input[channel];int kernel=start+channel*units;
-                for(int k=0;k<units;k++)out[k]+=value*weights[kernel+k];
-            }
-            int bias=start+channels*units;for(int k=0;k<units;k++)out[k]+=weights[bias+k];
-        }
         public float[] act(float[] input){float[] result=new float[muscles];actInto(input,result);return result;}
         public void actInto(float[] input,float[] output){
             if(input.length!=sensors||output.length!=muscles)throw new IllegalArgumentException("channel width");
@@ -271,18 +261,8 @@ public final class GenefallBrain {
                 Region n=regions.get(i);float[] in=n.parent==-2?all:n.parent<0?root:values[n.parent];
                 if(n.extra>=0){float[] extra=values[n.extra];System.arraycopy(in,0,scratch,0,in.length);System.arraycopy(extra,0,scratch,in.length,extra.length);in=scratch;}
                 float[] value=values[i];
-                if(n.taps==1)dense(in,n.inputs,n.width,weights,n.start,value);
-                else{
-                    // Causal Conv1D: one time axis, all input channels, three
-                    // shared kernel taps across the current and previous control ticks.
-                    Arrays.fill(value,0);float[] past=history[i];
-                    for(int tap=0;tap<n.taps;tap++)for(int ch=0;ch<n.inputs;ch++){
-                        float sample=tap==0?in[ch]:past[(tap-1)*n.inputs+ch];int kernel=n.start+(tap*n.inputs+ch)*n.width;
-                        for(int k=0;k<n.width;k++)value[k]+=sample*weights[kernel+k];
-                    }
-                    int bias=n.start+n.inputs*n.taps*n.width;for(int k=0;k<n.width;k++)value[k]+=weights[bias+k];
-                    System.arraycopy(past,0,past,n.inputs,past.length-n.inputs);System.arraycopy(in,0,past,0,n.inputs);
-                }
+                NeuralKernels.causal(in,n.inputs,n.width,n.taps,history[i],weights,n.start,value);
+                NeuralKernels.advanceHistory(in,n.inputs,history[i]);
                 for(int k=0;k<value.length;k++){double v=value[k];value[k]=(float)switch(n.activation){case "linear"->Math.max(-4,Math.min(4,v));case "sin"->Math.sin(v);case "relu"->Math.max(0,Math.min(4,v));case "sigmoid"->1/(1+Math.exp(-Math.max(-20,Math.min(20,v))));default->Math.tanh(v);};if(!Float.isFinite(value[k]))throw new IllegalStateException("Nonfinite brain");}
                 activity[i]=value;if(i<regions.size()-1){System.arraycopy(value,0,all,used,value.length);used+=value.length;}
             }

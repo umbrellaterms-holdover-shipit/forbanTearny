@@ -8,6 +8,8 @@ on:
       - 'java/src/capabilities/BodyIpc.java'
       - 'java/src/capabilities/NativeFileChannel.java'
       - 'java/src/capabilities/KeflexBits.java'
+      - 'java/src/capabilities/NeuralKernels.java'
+      - 'java/tests/SharedNeuralTest.java'
       - 'java/src/capabilities/NativeKeflex.java'
       - 'java/src/capabilities/FileCreature.java'
       - 'java/src/capabilities/GenomeMaskBlend.java'
@@ -45,8 +47,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/playground" "$RUNNER_TEMP/ganglion"
-          shared=(java/src/capabilities/NativeFileChannel.java java/src/capabilities/BodyIpc.java java/src/capabilities/KeflexBits.java)
-          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/playground" "${shared[@]}" java/src/shared/IntegratedApplications.java java/tests/IntegratedApplicationsTest.java java/tests/capabilities/BodyIpcTest.java java/tests/BodyIpcLifecycleTest.java java/tests/SharedIpcProcessTest.java java/src/capabilities/NativeKeflex.java java/src/capabilities/FileCreature.java java/tests/SharedKeflexTest.java java/src/capabilities/GenomeMaskBlend.java java/src/capabilities/NativeGenetics.java java/src/capabilities/FilePond.java java/tests/SharedGeneticsTest.java java/tests/SupervisorNativeGeneticsContractTest.java java/src/capabilities/Genefall.java java/src/capabilities/GenefallBrush.java java/src/capabilities/GenefallBrain.java java/src/capabilities/GenefallGraph.java java/tests/GenefallTest.java java/tests/GenefallBrainTest.java java/tests/FileCreatureTest.java java/src/capabilities/PondAudio.java
+          shared=(java/src/capabilities/NativeFileChannel.java java/src/capabilities/BodyIpc.java java/src/capabilities/KeflexBits.java java/src/capabilities/NeuralKernels.java)
+          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/playground" "${shared[@]}" java/src/shared/IntegratedApplications.java java/tests/IntegratedApplicationsTest.java java/tests/capabilities/BodyIpcTest.java java/tests/BodyIpcLifecycleTest.java java/tests/SharedIpcProcessTest.java java/src/capabilities/NativeKeflex.java java/src/capabilities/FileCreature.java java/tests/SharedKeflexTest.java java/src/capabilities/GenomeMaskBlend.java java/src/capabilities/NativeGenetics.java java/src/capabilities/FilePond.java java/tests/SharedGeneticsTest.java java/tests/SupervisorNativeGeneticsContractTest.java java/src/capabilities/Genefall.java java/src/capabilities/GenefallBrush.java java/src/capabilities/GenefallBrain.java java/src/capabilities/GenefallGraph.java java/tests/GenefallTest.java java/tests/GenefallBrainTest.java java/tests/FileCreatureTest.java java/src/capabilities/PondAudio.java java/tests/SharedNeuralTest.java
           mapfile -t ganglion < <(find applications/Ganglion/src -name '*.java' | sort)
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/ganglion" "${shared[@]}" "${ganglion[@]}" applications/Ganglion/tests/GanglionTest.java java/tests/SharedIpcProcessTest.java
       - name: Shared build and IPC regression
@@ -55,6 +57,7 @@ jobs:
           set -euo pipefail
           java -cp "$RUNNER_TEMP/playground" shared.IntegratedApplicationsTest
           java -cp "$RUNNER_TEMP/playground" capabilities.SharedKeflexTest
+          java -cp "$RUNNER_TEMP/playground" capabilities.SharedNeuralTest
           java -cp "$RUNNER_TEMP/playground" capabilities.SharedGeneticsTest
           java -cp "$RUNNER_TEMP/playground" tests.SupervisorNativeGeneticsContractTest
           java -cp "$RUNNER_TEMP/playground" FileCreatureTest

@@ -19,6 +19,7 @@ public final class IntegratedApplicationsTest {
             write(root,"java/src/capabilities/NativeFileChannel.java","package capabilities; public class NativeFileChannel { public static String value(){return \"fixture\";} }");
             write(root,"java/src/capabilities/BodyIpc.java","package capabilities; public class BodyIpc { public static String value(){return NativeFileChannel.value();} }");
             write(root,"java/src/capabilities/KeflexBits.java","package capabilities; public class KeflexBits {}");
+            write(root,"java/src/capabilities/NeuralKernels.java","package capabilities; public class NeuralKernels {}");
             write(root,"java/src/capabilities/GenomeMaskBlend.java","package capabilities; public class GenomeMaskBlend {}");
             write(root,"applications/Ganglion/src/Ganglion.java",original);
             write(root,"applications/Ganglion/PLAYGROUND-SOURCE.txt","fixture");
