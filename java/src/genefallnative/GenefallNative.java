@@ -155,7 +155,7 @@ public final class GenefallNative {
             var starter=world.forests.get(World.key(x+7,z+14));if(starter!=null&&!starter.isEmpty()){Tree t=starter.get(starter.size()-1);t.age=18;t.nextFruit=19;}
             grow(world.pool.root().bytes());
             glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
-            glfwSetCursorPosCallback(window,(w,mx,my)->{if(mouseReady){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw+=(mx-lastX)*.0025;pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*.0025));}lastX=mx;lastY=my;mouseReady=true;});
+            glfwSetCursorPosCallback(window,(w,mx,my)->{if(mouseReady){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw=Genefall.mouseYaw(yaw,mx-lastX,.0025);pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*.0025));}lastX=mx;lastY=my;mouseReady=true;});
             glfwSetWindowFocusCallback(window,(w,focused)->{events.event("native-focus",true,focused,0);if(!focused){down.clear();mouseReady=false;}});
             glfwSetKeyCallback(window,(w,key,scan,action,mods)->{
                 if(action==GLFW_RELEASE){down.remove(key);return;}if(action!=GLFW_PRESS)return;down.add(key);
@@ -242,7 +242,7 @@ public final class GenefallNative {
         double a=(key(GLFW_KEY_D)?1:0)-(key(GLFW_KEY_A)?1:0),b=(key(GLFW_KEY_W)?1:0)-(key(GLFW_KEY_S)?1:0);
         if(a!=0||b!=0)follow=false;
         boolean sprint=key(GLFW_KEY_LEFT_SHIFT);double speed=fly?(sprint?36:15):(sprint?8:4.5);
-        double l=Math.max(1,Math.hypot(a,b)),dx=(Math.cos(yaw)*a+Math.sin(yaw)*b)*speed/l,dz=(-Math.sin(yaw)*a+Math.cos(yaw)*b)*speed/l;
+        V motion=Genefall.moveVector(yaw,a,b,speed);double dx=motion.x(),dz=motion.z();
         double vertical=(key(GLFW_KEY_SPACE)?1:0)-(key(GLFW_KEY_C)?1:0);
         if(fly){x+=dx*dt;z+=dz*dt;y+=vertical*speed*dt;}
         else{

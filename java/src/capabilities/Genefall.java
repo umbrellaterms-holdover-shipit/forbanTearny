@@ -20,6 +20,14 @@ public final class Genefall {
         public double length(){return Math.sqrt(dot(this));}
         public V unit(){return mul(1/Math.max(1e-9,length()));}
     }
+    /** JOML lookAt is right-handed: screen right = forward cross world up.
+     * At yaw zero the camera faces +Z, so right points toward -X. */
+    public static V moveVector(double yaw,double right,double forward,double speed){
+        V f=new V(Math.sin(yaw),0,Math.cos(yaw));
+        V r=f.cross(new V(0,1,0));
+        return f.mul(forward).add(r.mul(right)).mul(speed/Math.max(1,Math.hypot(right,forward)));
+    }
+    public static double mouseYaw(double yaw,double dx,double sensitivity){return yaw-dx*sensitivity;}
     public record Face(V a,V b,V c,int rgb){}
     public record Key(long x,long z){}
     public record Chunk(Key key,List<Face> faces){}

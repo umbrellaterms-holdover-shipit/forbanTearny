@@ -193,3 +193,7 @@ Added literal search, batched ordinary tool calls, hash/count-guarded replace-al
 ## Colony stabilization after actual logs
 
 Initial real paid workers produced zero mutations. Changed working context from latest-result-only to bounded retained conversation turns; added observation deduplication by normalized tool arguments and staged hash, progress watchdog, preloaded evidence, output-limit recovery and narrower actionable job definitions. Added a compiler discovery dropdown with custom choice, replacing the binary auto/manual control. Regression fixtures authored; provider behavior, compile and runtime unverified here. This is a bug fix, not evidence that paid workers now succeed. Existing local history and receipts retained; revised job definitions become eligible again.
+
+## Genefall camera convention and roadmap
+
+User reported reversed controls. Corrected right/left strafe and horizontal mouse turn against JOML's right-handed lookAt (forward +Z means right -X); forward/back and vertical mouse direction already consistent. Shared pure movement helper and regression checks at several headings, normalized diagonals and mouse turn. Refreshed roadmap to distinguish integrated First Steps from open acceptance, prioritize physical interaction/performance before persistent world and ecology. Native execution and new tests not verified here.

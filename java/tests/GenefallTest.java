@@ -3,6 +3,17 @@ import java.util.*;
 public final class GenefallTest {
     static void check(boolean b,String msg){if(!b)throw new AssertionError(msg);}
     public static void main(String[] args){
+        for(double yaw:new double[]{0,Math.PI/2,-Math.PI/2,2.6}){
+            var f=new Genefall.V(Math.sin(yaw),0,Math.cos(yaw));
+            var r=f.cross(new Genefall.V(0,1,0));
+            check(Genefall.moveVector(yaw,1,0,1).dot(r)>.999,"D goes screen right");
+            check(Genefall.moveVector(yaw,-1,0,1).dot(r)<-.999,"A goes screen left");
+            check(Genefall.moveVector(yaw,0,1,1).dot(f)>.999,"W forward");
+            check(Genefall.moveVector(yaw,0,-1,1).dot(f)<-.999,"S backward");
+            check(Math.abs(Genefall.moveVector(yaw,1,1,8).length()-8)<1e-8,"normalized diagonal sprint");
+            double turn=Genefall.mouseYaw(yaw,10,.0025);
+            check(new Genefall.V(Math.sin(turn),0,Math.cos(turn)).dot(r)>0,"mouse right turns right");
+        }
         var w=new Genefall.World(Genefall.starter());
         check(w.pool.genes.size()==1,"one founder");
         var c=w.chunk(new Genefall.Key(1,0));check(!c.faces().isEmpty(),"surface nets");
