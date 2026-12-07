@@ -73,6 +73,15 @@ public final class GenefallBrainTest{
             float v=map.inputs()[ch]<0?0:map.signs()[ch]*source.weights[r0.start()+(tap*r0.inputs()+map.inputs()[ch])*r0.width()+k];
             check(v==next.policy().weights[r1.start()+(tap*r1.inputs()+ch)*r1.width()+k],"mapped temporal input");
         }
+        var generated=GenefallBrain.randomGraph(bytes,8);
+        check(generated.size()==8&&generated.equals(GenefallBrain.randomGraph(bytes,8)),"random graph draws reproducibly from supplied Keflex");
+        var grown=GenefallBrain.growGraph(generated,mutant,3,0);check(grown.size()==11&&grown.subList(0,8).equals(generated),"append graph");
+        var grownPolicy=new GenefallBrain.Policy(bytes,24,3,grown);for(int k=0;k<grownPolicy.weights.length;k++)grownPolicy.weights[k]=(k%251-125)/126f;
+        var reduced=GenefallBrain.pruneGraph(grown,0);
+        var reducedPolicy=grownPolicy.edited(bytes,reduced.graph(),grownPolicy.weights,reduced.oldIndices());
+        check(reducedPolicy.specs().size()==10&&reducedPolicy.act(new float[24]).length==3,"prune rewires valid graph");
+        int root=27,oldOffset=root+grown.get(0).width();var beforeMotor=grownPolicy.regions.get(grownPolicy.regions.size()-1);var afterMotor=reducedPolicy.regions.get(reducedPolicy.regions.size()-1);
+        check(grownPolicy.weights[beforeMotor.start()+oldOffset*3]==reducedPolicy.weights[afterMotor.start()+root*3],"prune retains surviving actuator connections");
         System.out.println("GenefallBrainTest passed");
     }
 }

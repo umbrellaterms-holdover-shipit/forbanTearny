@@ -304,6 +304,11 @@ public final class Genefall {
             int n=seedAmount(g.id);if(n==Integer.MAX_VALUE)return false;
             seedStock.put(g.id,n+1);selected=seeds.indexOf(g);return true;
         }
+        public Gene registerRandomSpecimen(byte[] bytes){
+            Gene gene=pool.register(bytes,-1,-1);
+            if(gene!=null){if(!seeds.contains(gene))seeds.add(gene);selected=seeds.indexOf(gene);}
+            return gene;
+        }
         public Gene registerEvolved(byte[] bytes,byte[] parent){
             int id=-1;for(Gene g:pool.genes)if(Arrays.equals(g.data,parent)){id=g.id;break;}
             Gene g=pool.register(bytes,id,-1);if(g!=null&&!seeds.contains(g))seeds.add(g);return g;

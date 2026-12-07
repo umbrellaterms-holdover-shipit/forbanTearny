@@ -216,7 +216,7 @@ final class GenefallHud implements AutoCloseable {
         panel(g,70,70,1140,660);text(g,"Creature Management",96,111,30,WHITE);
         center(g,"Choose genetics → grow → learn → release into your landscape",640,142,17,MUTED);
         button(g,"<",95,162,46,44,true);button(g,">",365,162,46,44,true);
-        center(g,"Keflex "+game.world.selected().id,253,190,20,MINT);button(g,"Grow creature",95,215,316,44,true);
+        center(g,"Keflex "+game.world.selected().id,253,190,20,MINT);button(g,"Grow creature",95,215,220,44,true);button(g,"Random creature",325,215,250,44,true);
         var t=game.trial!=null?game.trial:game.inhabitant;boolean exists=t!=null,training=game.trial!=null;
         panel(g,95,280,480,316);text(g,exists?"Physical anatomy":"Body preview",113,312,20,MINT);
         if(exists)body(g,t,115,325,440,222);else center(g,"Choose a Keflex and grow a creature.",335,435,17,MUTED);
@@ -391,7 +391,8 @@ final class GenefallHud implements AutoCloseable {
             if(in(456,557,100,34)){orbit=!orbit;game.report("preview-orbit",false,true,0);}
             else if(in(95,162,46,44)){game.world.selected--;game.report("select",false,true,0);}
             else if(in(365,162,46,44)){game.world.selected++;game.report("select",false,true,0);}
-            else if(in(95,215,316,44)){game.grow(game.world.selected().bytes(),null,false);}
+            else if(in(95,215,220,44)){game.grow(game.world.selected().bytes(),null,false);}
+            else if(in(325,215,250,44)){game.randomCreature();}
             else if(in(615,420,265,65)&&game.trial!=null)game.openScreen(7);
             else if(in(890,420,275,65)&&game.trial!=null)game.openScreen(8);
             else if(in(615,528,260,45)&&game.trial!=null){game.trial.setEvolveBody(!game.trial.evolveBody);game.report("body-evolution",false,true,0);}

@@ -328,7 +328,11 @@ public final class GenefallNative {
         }
     }
     void grow(byte[] bytes,float[] weights,boolean automatic){grow(bytes,weights,automatic,null);}
-    void grow(byte[] bytes,float[] weights,boolean automatic,List<GenefallBrain.Spec> graph){
+    void grow(byte[] bytes,float[] weights,boolean automatic,List<GenefallBrain.Spec> graph){grow(bytes,weights,automatic,graph,weights==null?"grow":"load");}
+    final java.security.SecureRandom creativeEntropy=new java.security.SecureRandom();
+    byte[] freshKeflex(){byte[] bytes=new byte[256];creativeEntropy.nextBytes(bytes);return bytes;}
+    void randomCreature(){grow(freshKeflex(),null,false,null,"random-creature");}
+    void grow(byte[] bytes,float[] weights,boolean automatic,List<GenefallBrain.Spec> graph,String action){
         try{
             double bx=x,bz=z,best=Double.POSITIVE_INFINITY;V direction=aim();
             for(int i=0;i<24;i++){double a=i*2.399963,rad=9+i*.7,px=x+Math.cos(a)*rad,pz=z+Math.sin(a)*rad;
@@ -336,9 +340,9 @@ public final class GenefallNative {
                 double y0=world.surface(px,pz),grade=Math.abs(world.surface(px+3,pz)-y0)+Math.abs(world.surface(px,pz+3)-y0);
                 double cost=grade+Math.abs(y0-y)*.08;if(cost<best){best=cost;bx=px;bz=pz;}}
             if(!Double.isFinite(best))throw new IllegalStateException("No dry spawn nearby");
-            requestedSpawn=new Spawn(bytes.clone(),bx,bz,direction,weights==null?null:weights.clone(),automatic,weights==null?"grow":"load",graph==null?null:List.copyOf(graph));
+            requestedSpawn=new Spawn(bytes.clone(),bx,bz,direction,weights==null?null:weights.clone(),automatic,action,graph==null?null:List.copyOf(graph));
             say("Preparing terrain for the next creature…");
-        }catch(RuntimeException ex){report(weights==null?"grow":"load",automatic,false,0);say("Cannot grow creature: "+ex.getMessage());}
+        }catch(RuntimeException ex){report(action,automatic,false,0);say("Cannot grow creature: "+ex.getMessage());}
     }
     void finishSpawn(){
         Spawn request=requestedSpawn;if(request==null)return;
@@ -351,6 +355,7 @@ public final class GenefallNative {
             trial.goal=trial.spawn.add(new V(d.x(),0,d.z()).unit().mul(20));
             if(request.weights!=null){trial.search.champion=request.weights.clone();trial.replay();}
             trialClock=0;nextCreature=0;
+            if(request.action.equals("random-creature"))world.registerRandomSpecimen(request.bytes);
             report(request.action,request.automatic,true,0);
             say("Creature ready. V follow · U pause · T train · Y replay.");
         }catch(RuntimeException ex){report(request.action,request.automatic,false,0);say("Cannot grow creature: "+ex.getMessage());}

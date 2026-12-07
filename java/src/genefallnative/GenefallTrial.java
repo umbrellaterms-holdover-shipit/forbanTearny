@@ -35,9 +35,10 @@ final class GenefallTrial implements AutoCloseable {
         try{if(ownsPhysics)for(Chunk chunk:terrain)physics.terrain(chunk);reset();}
         catch(RuntimeException|Error e){if(ownsPhysics)physics.close();else physics.clearBones();throw e;}
     }
-    void editBrain(List<Spec> graph,boolean preserve){
+    void editBrain(List<Spec> graph,boolean preserve){editBrain(graph,preserve,null);}
+    void editBrain(List<Spec> graph,boolean preserve,int[] oldIndices){
         cancelMorph();brainEpisodes=0;
-        Policy next=preserve?policy.edited(genome,graph,search.champion):new Policy(genome,policy.sensors,policy.muscles,graph);
+        Policy next=preserve?(oldIndices==null?policy.edited(genome,graph,search.champion):policy.edited(genome,graph,search.champion,oldIndices)):new Policy(genome,policy.sensors,policy.muscles,graph);
         policy=next;search=new Search(genome,policy);training=true;paused=true;reset();
     }
     void configureBody(){

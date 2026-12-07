@@ -47,6 +47,8 @@ public final class GenefallTest {
         var put=w.editBrush(cell,eye,normal,true,dig.gene(),0,ready);
         check(put.count()==1&&w.solid(cell)&&w.amount(dig.gene())==0,"deposit conserves material");
         check(w.revision(k)>0,"edit invalidates terrain");
+        var randomSpecimen=flat.registerRandomSpecimen(new byte[]{42,19,83,12,7});
+        check(randomSpecimen!=null&&flat.selected().id==randomSpecimen.id&&flat.seedAmount(randomSpecimen.id)==0,"random specimen independent of planting stock");
         System.out.println("GenefallTest passed");
     }
 }

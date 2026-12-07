@@ -152,6 +152,31 @@ public final class GenefallBrain {
         }
         return new Inheritance(next,(int)Arrays.stream(map.bones).filter(x->x>=0).count(),(int)Arrays.stream(map.muscles).filter(x->x>=0).count(),copied);
     }
+    // Ganglion RandomGraph: bounded feed-forward choices, interchangeable
+    // source, branch probability, trainable layers only. Fresh bytes are an
+    // explicit user action; all subsequent choices use the Keflex reader.
+    public static List<Spec> randomGraph(byte[] source,int count){
+        return growGraph(List.of(),source,count,0);
+    }
+    public static List<Spec> growGraph(List<Spec> old,byte[] source,int count,int taps){
+        if(count<1||count>24||old.size()>24||taps!=0&&taps!=1&&taps!=3)throw new IllegalArgumentException("Graph growth settings");
+        Draw r=new Draw(source,0);ArrayList<Spec> graph=new ArrayList<>(old);
+        while(count-->0&&graph.size()<24){
+            int i=graph.size(),parent=i==0?-1:r.pick(100)<50?r.pick(i+1)-1:i-1;
+            int extra=i>1&&r.pick(100)<35?r.pick(i):-1;if(extra==parent)extra=-1;
+            graph.add(new Spec(parent,extra,new int[]{4,8,16,32}[r.pick(4)],new String[]{"linear","tanh","relu","sigmoid","sin"}[r.pick(5)],taps==0?(r.pick(2)==0?1:3):taps));
+        }return List.copyOf(graph);
+    }
+    public record Pruned(List<Spec> graph,int[] oldIndices){}
+    public static Pruned pruneGraph(List<Spec> old,int remove){
+        if(old.size()<2||remove<0||remove>=old.size())throw new IllegalArgumentException("Keep at least one neural region");
+        ArrayList<Spec> graph=new ArrayList<>();int[] ids=new int[old.size()-1];
+        for(int i=0;i<old.size();i++){if(i==remove)continue;Spec s=old.get(i);
+            int a=s.parent==remove?old.get(remove).parent:s.parent,b=s.extra==remove?-1:s.extra;
+            if(a==b)b=-1;ids[graph.size()]=i;
+            graph.add(new Spec(a>remove?a-1:a,b>remove?b-1:b,s.width,s.activation,s.taps));
+        }return new Pruned(List.copyOf(graph),ids);
+    }
     public record Spec(int parent,int extra,int width,String activation,int taps){public Spec(int parent,int extra,int width,String activation){this(parent,extra,width,activation,1);}}
     public record Region(int parent,int extra,int width,int inputs,int start,String activation,int taps){public int parameters(){return (inputs*taps+1)*width;}}
     public static final class Policy {
@@ -229,15 +254,32 @@ public final class GenefallBrain {
             System.arraycopy(values[values.length-1],0,previous,0,muscles);System.arraycopy(previous,0,output,0,muscles);
         }
         public Policy edited(byte[] bytes,List<Spec> graph,float[] champion){
-            Policy next=new Policy(bytes,sensors,muscles,graph);List<Spec> old=specs();
-            for(int i=0;i<Math.min(old.size(),graph.size());i++){Region a=regions.get(i),q=next.regions.get(i);if(old.get(i).equals(graph.get(i))&&a.inputs==q.inputs)System.arraycopy(champion,a.start,next.weights,q.start,a.parameters());}
-            // Output consumes the concatenation of every region. Preserve the
-            // matching blocks even if the graph grew; unmatched blocks stay genetic.
-            Region a=regions.get(regions.size()-1),q=next.regions.get(next.regions.size()-1);int channels=sensors+muscles;
-            System.arraycopy(champion,a.start,next.weights,q.start,channels*muscles);
-            int ai=channels,qi=channels;
-            for(int i=0;i<Math.min(old.size(),graph.size());i++){Spec x=old.get(i),y=graph.get(i);if(x.equals(y))System.arraycopy(champion,a.start+ai*muscles,next.weights,q.start+qi*muscles,x.width*muscles);ai+=x.width;qi+=y.width;}
-            System.arraycopy(champion,a.start+a.inputs*muscles,next.weights,q.start+q.inputs*muscles,muscles);return next;
+            int[] mapping=new int[graph.size()];for(int i=0;i<mapping.length;i++)mapping[i]=i<regions.size()-1?i:-1;
+            return edited(bytes,graph,champion,mapping);
+        }
+        public Policy edited(byte[] bytes,List<Spec> graph,float[] champion,int[] oldIndices){
+            if(champion.length!=weights.length||oldIndices.length!=graph.size())throw new IllegalArgumentException("Graph mapping");
+            Policy next=new Policy(bytes,sensors,muscles,graph);List<Spec> old=specs();boolean[] used=new boolean[old.size()];
+            for(int i=0;i<graph.size();i++){
+                int j=oldIndices[i];if(j<0)continue;if(j>=old.size()||used[j])throw new IllegalArgumentException("Graph mapping");used[j]=true;
+                Spec x=old.get(j),y=graph.get(i);Region p=regions.get(j),q=next.regions.get(i);
+                int parent=y.parent<0?-1:oldIndices[y.parent],extra=y.extra<0?-1:oldIndices[y.extra];
+                if((y.parent<0||parent>=0)&&(y.extra<0||extra>=0)&&x.parent==parent&&x.extra==extra&&x.width==y.width&&x.taps==y.taps&&x.activation.equals(y.activation)&&p.inputs==q.inputs)
+                    System.arraycopy(champion,p.start,next.weights,q.start,p.parameters());
+            }
+            Region p=regions.get(regions.size()-1),q=next.regions.get(next.regions.size()-1);int rootWidth=sensors+muscles;
+            System.arraycopy(champion,p.start,next.weights,q.start,rootWidth*muscles);
+            int[] offsets=new int[old.size()];int pos=rootWidth;
+            for(int i=0;i<old.size();i++){offsets[i]=pos;pos+=old.get(i).width;}
+            pos=rootWidth;
+            for(int i=0;i<graph.size();i++){
+                int j=oldIndices[i];Spec y=graph.get(i);
+                if(j>=0&&old.get(j).width==y.width)System.arraycopy(champion,p.start+offsets[j]*muscles,next.weights,q.start+pos*muscles,y.width*muscles);
+                else Arrays.fill(next.weights,q.start+pos*muscles,q.start+(pos+y.width)*muscles,0);
+                pos+=y.width;
+            }
+            System.arraycopy(champion,p.start+p.inputs*muscles,next.weights,q.start+q.inputs*muscles,muscles);
+            return next;
         }
         public void reset(){Arrays.fill(previous,0);for(float[] v:values)Arrays.fill(v,0);for(float[] v:history)if(v!=null)Arrays.fill(v,0);Arrays.fill(activity,null);}
     }
