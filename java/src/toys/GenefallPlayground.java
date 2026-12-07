@@ -1,6 +1,8 @@
 package toys;
 
 import capabilities.Genefall;
+import capabilities.FilePond;
+import java.util.Random;
 import shared.Theme;
 import shared.UsageTelemetry;
 import genefallnative.GenefallNative;
@@ -18,7 +20,9 @@ public final class GenefallPlayground{
     final AtomicBoolean stop=new AtomicBoolean();
     static final AtomicBoolean runtimeBusy=new AtomicBoolean();
     byte[] seed=Genefall.starter();
-    boolean running,closed;
+    boolean running,closed,seedLoading,restartRequested;
+    Path randomFolder;
+    final Random fileChoice=new Random();
     public interface Events {void event(String id,boolean background,boolean ok,long millis);}
     public static void main(String[] args){SwingUtilities.invokeLater(GenefallPlayground::show);}
     public static void show(){Theme.install();new GenefallPlayground().build();}
@@ -27,9 +31,10 @@ public final class GenefallPlayground{
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         JPanel content=new JPanel(new BorderLayout(8,8));JPanel tools=Theme.row();
         tools.add(Theme.action("Explore Genefall",this::launch));tools.add(Theme.action("World seed…",this::chooseSeed));
-        tools.add(Theme.action("Close world",()->stop.set(true)));
+        tools.add(Theme.action("Random file",this::randomSeed));tools.add(Theme.action("Random folder…",this::pickRandomFolder));
+        tools.add(Theme.action("Close world",()->{restartRequested=false;stop.set(true);}));
         content.add(tools,BorderLayout.NORTH);JPanel panel=Theme.card();panel.add(help,BorderLayout.NORTH);
-        JTextArea info=new JTextArea("A living world, beginning with one Keflex.\n\nF1 release/capture mouse · - / = sensitivity\nB grow creature · V follow · T train · Y replay · U pause · I step · O reset\nJ set goal · 1 normal · 2 accelerated · 3 rendering off · K save · L load\n\nHarvest fallen fruit to collect new genetic material. Plant it anywhere dry. New regions inherit from the growing gene pool.\n\nUses the LWJGL/JOML/Jolt runtime in forbanTearny/lib. No external checkout or downloads. This first world is session-only.");
+        JTextArea info=new JTextArea("A living world, beginning with one Keflex.\n\nF1 release/capture mouse · - / = sensitivity\nB grow creature · V follow · T train · Y replay · U pause · I step · O reset\nJ set goal · 1 normal · 2 accelerated · 3 rendering off · K save · L load\n\nHarvest fallen fruit to collect new genetic material. Plant it anywhere dry. New regions inherit from the growing gene pool.\n\nRandom file starts a new session-only world from an eligible file in a chosen folder.\n\nUses the LWJGL/JOML/Jolt runtime in forbanTearny/lib. No external checkout or downloads. This first world is session-only.");
         info.setEditable(false);info.setLineWrap(true);info.setWrapStyleWord(true);panel.add(info,BorderLayout.CENTER);
         inspector.setEditable(false);inspector.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));inspector.setRows(12);JPanel center=new JPanel(new BorderLayout(6,6));center.add(panel,BorderLayout.NORTH);center.add(new JScrollPane(inspector),BorderLayout.CENTER);content.add(center,BorderLayout.CENTER);content.add(status,BorderLayout.SOUTH);
         frame.setContentPane(content);Theme.frame(frame,"Genefall","Build 2 · First Steps");
@@ -39,7 +44,7 @@ public final class GenefallPlayground{
         SwingUtilities.invokeLater(this::launch);
     }
     void chooseSeed(){
-        if(running){status.setText("Close the current world first.");return;}
+        if(running||seedLoading){status.setText("Close the current world first.");return;}
         JFileChooser c=new JFileChooser();if(c.showOpenDialog(frame)!=JFileChooser.APPROVE_OPTION)return;Path p=c.getSelectedFile().toPath();
         running=true;new SwingWorker<byte[],Void>(){
             protected byte[] doInBackground()throws Exception{return Genefall.seed(p);}
@@ -47,8 +52,31 @@ public final class GenefallPlayground{
                 catch(Exception ex){status.setText("Could not load seed.");event("genefall-seed",false,false,0);UsageTelemetry.reportFailure(frame,"genefall-seed",ex);}}
         }.execute();
     }
+    boolean pickRandomFolder(){
+        if(seedLoading)return false;
+        JFileChooser chooser=new JFileChooser(randomFolder==null?null:randomFolder.toFile());
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if(chooser.showOpenDialog(frame)!=JFileChooser.APPROVE_OPTION)return false;
+        randomFolder=chooser.getSelectedFile().toPath();
+        event("genefall-random-folder",false,true,0);return true;
+    }
+    void randomSeed(){
+        if(seedLoading||closed)return;
+        if(randomFolder==null&&!pickRandomFolder())return;
+        seedLoading=true;Path folder=randomFolder;status.setText("Choosing a new world seed…");
+        new SwingWorker<byte[],Void>(){
+            protected byte[] doInBackground()throws Exception{return Genefall.seed(FilePond.randomFile(folder,fileChoice));}
+            protected void done(){
+                seedLoading=false;if(closed)return;
+                try{
+                    seed=get();event("genefall-random-file",false,true,0);
+                    if(running){restartRequested=true;stop.set(true);}else launch();
+                }catch(Exception ex){status.setText("No readable eligible file in that folder.");event("genefall-random-file",false,false,0);UsageTelemetry.reportFailure(frame,"genefall-random-file",ex);}
+            }
+        }.execute();
+    }
     void launch(){
-        if(running||closed)return;
+        if(running||closed||seedLoading)return;
         if(!runtimeBusy.compareAndSet(false,true)){status.setText("Another Genefall world is open. Close it first.");return;}
         running=true;stop.set(false);status.setText("Opening Genefall…");
         byte[] data=seed.clone();
@@ -67,7 +95,7 @@ public final class GenefallPlayground{
                 e.printStackTrace();
             }finally{
                 UsageTelemetry.nativeFocus(frame,false);runtimeBusy.set(false);
-                SwingUtilities.invokeLater(()->running=false);
+                SwingUtilities.invokeLater(()->{running=false;if(restartRequested&&!closed){restartRequested=false;launch();}});
             }
         },"genefall-native");
         thread.setDaemon(false);thread.start();
