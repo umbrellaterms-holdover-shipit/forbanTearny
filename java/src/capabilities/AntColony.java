@@ -257,6 +257,31 @@ public final class AntColony {
     }
     static boolean retryable(String status){return AntContinuation.unfinished(status);}
     static boolean freeJob(Job j){return MECHANICAL.contains(j.kind())||j.kind().equals("remodel")||Boolean.TRUE.equals(j.raw().get("recover_only"));}
+    // An attempt may end, but the objective remains available to a successor.
+    // Do not repeatedly buy inference for a condition no programmer can fix
+    // within the assignment's current authorization or local environment.
+    static boolean canHandoff(Job j,Map<?,?> receipt){
+        if(freeJob(j)||!Set.of("code","research").contains(j.kind()))return false;
+        String status=String.valueOf(receipt.get("status"));
+        if(!retryable(status))return false;
+        if(!(receipt.get("report") instanceof Map<?,?> report))return true;
+        String reason=(String.valueOf(report.get("reason"))+" "+String.valueOf(report.get("summary"))+" "+String.valueOf(report.get("message"))).toLowerCase(Locale.ROOT);
+        if(report.containsKey("recovery")&&Set.of("conflict","failed").contains(report.get("recovery")))return false;
+        for(String external:List.of("run application disabled","application not authorized","structural only",
+            "assignment changed","checkpoint conflicts","touched source changed","local java changed",
+            "provider rejected request","set your openrouter key","compiler unavailable","installed jdk",
+            "graphics jars missing","native writing needs exact supported destinations",
+            "native target too large for complete source context","compiler blocked:",
+            "worker infrastructure protected","outside job scope","write outside authorized deliverables",
+            "ignored or outside checkout inventory","unsafe checkpoint","checkpoint hash mismatch"))
+            if(reason.contains(external))return false;
+        // Unexpected exceptions before any inference/edits are infrastructure
+        // failures, not failed implementations. Preserve them for inspection.
+        if(status.equals("failed")&&report.containsKey("error")&&
+            !(report.get("management_counters") instanceof Map<?,?> counters&&num(counters.get("calls"))>0)&&
+            num(report.get("changed"))==0)return false;
+        return true;
+    }
     static String blocker(Map<?,?> receipt){
         Object raw=receipt.get("report");
         if(raw instanceof Map<?,?> m){
@@ -306,16 +331,19 @@ public final class AntColony {
             writes(j).stream().anyMatch(a->wanted.stream().anyMatch(b->overlaps(a,b))));
     }
     static Map<String,Object> admissionSummary(List<Job> board,Map<String,String> states,Collection<String> running,Set<String> attempted,int submitted){
+        return admissionSummary(board,states,running,attempted,submitted,Set.of());
+    }
+    static Map<String,Object> admissionSummary(List<Job> board,Map<String,String> states,Collection<String> running,Set<String> attempted,int submitted,Set<String> handoffs){
         int ready=0,dependencies=0,sleeping=0,done=0,conflicts=0,attemptedCount=0,other=0;
         Map<String,String> reasons=new LinkedHashMap<>();
         for(Job j:board){
             String status=states.getOrDefault(j.id(),"queued");
             if(running.contains(j.id()))continue;
             if(AntContinuation.complete(status)){done++;continue;}
-            if(Set.of("queued","yielded").contains(status)){
+            if(Set.of("queued","yielded").contains(status)||handoffs.contains(j.id())){
                 List<String> missing=j.dependencies().stream().filter(d->!AntContinuation.complete(states.get(d))).toList();
                 if(!missing.isEmpty()){dependencies++;reasons.put(j.id(),"Waiting for "+String.join(", ",missing));}
-                else if(attempted.contains(j.key())&&!status.equals("yielded")){attemptedCount++;reasons.put(j.id(),"Already attempted this run");}
+                else if(attempted.contains(j.key())&&!status.equals("yielded")&&!handoffs.contains(j.id())){attemptedCount++;reasons.put(j.id(),"Already attempted this run");}
                 else if(writeConflict(j,board,running)){conflicts++;reasons.put(j.id(),"Waiting for overlapping source writer");}
                 else ready++;
             }else if(retryable(status)){sleeping++;reasons.put(j.id(),"Unfinished: "+status);}
@@ -350,6 +378,7 @@ public final class AntColony {
             ExecutorService pool=Executors.newFixedThreadPool(24,r->{Thread t=new Thread(r,"native-ant");t.setDaemon(true);return t;});
             Map<Future<?>,String> running=new LinkedHashMap<>();int submitted=0;
             Set<String> attemptedThisArm=new HashSet<>();
+            Map<String,Integer> lastDispatch=new HashMap<>();
             try{
                 while(!stop||!running.isEmpty()){
                     for(var it=running.entrySet().iterator();it.hasNext();){
@@ -363,49 +392,64 @@ public final class AntColony {
                         retryRequested=false;
                         int retried=requeue(board,true);
                         event("colony","retry",retried+" unfinished jobs requeued; paid work still subject to run allowance");
-                        attemptedThisArm.clear();submitted=0;board=load();
+                        attemptedThisArm.clear();lastDispatch.clear();submitted=0;board=load();
                     }
                     String rev; synchronized(this){rev=revision;}
                     Map<String,String> states=new HashMap<>();
-                    for(Job j:board)states.put(j.id(),text(result(j),"status"));
-                    // Board order gives priority to Kanban; unused capacity is available to all eligible work.
+                    Map<String,Map<?,?>> previousReceipts=new HashMap<>();
+                    Set<String> handoffs=new HashSet<>();
+                    for(Job j:board){
+                        Map<?,?> previous=result(j);previousReceipts.put(j.id(),previous);
+                        states.put(j.id(),text(previous,"status"));
+                        if(!running.containsValue(j.id())&&inference.available()&&canHandoff(j,previous))handoffs.add(j.id());
+                    }
+                    // Prefer assignments that have not had a turn, then the
+                    // least recently dispatched. Board order breaks ties.
+                    List<Job> dispatchOrder=new ArrayList<>(board);
+                    dispatchOrder.sort(Comparator.comparingInt(j->lastDispatch.getOrDefault(j.key(),-1)));
                     if(!paused&&!retryRequested&&submitted<SLICE_CAP){
-                        for(Job j:board){
+                        for(Job j:dispatchOrder){
                             if(stop||paused||retryRequested||running.size()>=24||submitted>=SLICE_CAP)break;
-                            if(!Set.of("queued","yielded").contains(states.get(j.id()))||running.containsValue(j.id())||attemptedThisArm.contains(j.key())&&!"yielded".equals(states.get(j.id()))||
+                            String status=states.get(j.id());
+                            boolean successor=handoffs.contains(j.id());
+                            if((!Set.of("queued","yielded").contains(status)&&!successor)||running.containsValue(j.id())||
+                                (attemptedThisArm.contains(j.key())&&!"yielded".equals(status)&&!successor)||
                                 j.dependencies().stream().anyMatch(d->!AntContinuation.complete(states.get(d))))continue;
                             if(writeConflict(j,board,running.values()))continue;
-                            Map<?,?> previous=result(j);
+                            Map<?,?> previous=previousReceipts.get(j.id());
                             String prior=previous.get("attempt") instanceof String s?s:"";
-                            // A restored or already-present candidate gets a mechanical
-                            // verification opportunity even without paid allowance.
-                            if(!freeJob(j)&&!inference.available()&&attemptedThisArm.contains(j.key()))continue;
+                            // Every objective may try mechanical recovery once
+                            // without paid allowance. Automatic successors
+                            // require an available reservation, not a new budget.
+                            if(!freeJob(j)&&!inference.available()&&(successor||attemptedThisArm.contains(j.key())))continue;
                             String attempt=UUID.randomUUID().toString();
-                            if("yielded".equals(previous.get("status"))){
+                            if(successor||"yielded".equals(status)){
                                 Path history=local.resolve("receipt-history");Files.createDirectories(history);
                                 json(history.resolve(j.key()+"-"+UUID.randomUUID()+".json"),previous);
                             }
                             Path folder=attempts.resolve(attempt);Files.createDirectories(folder);
                             json(folder.resolve("continuation.json"),Map.of("previous_attempt",prior));
                             receipt(j,attempt,rev,"running",Map.of("previous_attempt",prior));
-                            attemptedThisArm.add(j.key());submitted++;states.put(j.id(),"running");
+                            attemptedThisArm.add(j.key());submitted++;lastDispatch.put(j.key(),submitted);states.put(j.id(),"running");
+                            if(successor)event(j.id(),"retry","Replacement ant inherits previous "+status+" attempt");
                             running.put(pool.submit(()->execute(j,rev,attempt,prior)),j.id());
                         }
                     }
-                    admission=admissionSummary(board,states,running.values(),attemptedThisArm,submitted);
+                    admission=admissionSummary(board,states,running.values(),attemptedThisArm,submitted,handoffs);
                     if(running.isEmpty()){
                         state="waiting";
                         long queued=states.values().stream().filter(s->Set.of("queued","yielded").contains(s)).count();
                         long unsuccessful=states.values().stream().filter(AntColony::retryable).count();
                         String firstBlocker="";
                         for(Job j:board)if(retryable(states.get(j.id()))){firstBlocker=j.id()+": "+blocker(result(j));break;}
-                        boolean ready=board.stream().anyMatch(j->Set.of("queued","yielded").contains(states.get(j.id()))&&
+                        boolean ready=board.stream().anyMatch(j->(Set.of("queued","yielded").contains(states.get(j.id()))||handoffs.contains(j.id()))&&
                             j.dependencies().stream().allMatch(d->AntContinuation.complete(states.get(d))));
                         waitingReason=paused?"Paused":
                             submitted>=SLICE_CAP?"Work-slice limit reached; Resume unfinished or Wake to continue":
-                            queued==0?(unsuccessful>0?unsuccessful+" sleeping or blocked objectives; "+firstBlocker+" | Wake/Resume unfinished":"Board complete; watching for new instructions"):
-                            !ready?"Queued jobs waiting on dependencies":
-                            !inference.available()?inference.unavailable():"Waiting for admission";
+                            queued==0&&unsuccessful==0?"Board complete; watching for new instructions":
+                            !inference.available()?inference.unavailable():
+                            !ready?(unsuccessful>0?unsuccessful+" unfinished objectives; "+firstBlocker:"Queued jobs waiting on prerequisite assignments"):
+                            "Waiting for admission";
                     }else{state="running";waitingReason="";}
                     publishManagement(board,false);
                     Thread.sleep(running.isEmpty()?2500:700);
