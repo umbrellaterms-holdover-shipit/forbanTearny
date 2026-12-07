@@ -49,7 +49,7 @@ public final class PlaygroundSettings {
         JPanel buttons=Theme.row();JButton save=Theme.action("Save key",()->{
             char[] key=password.getPassword();long began=System.nanoTime();boolean ok=false;
             try{
-                PlaygroundCredentials.saveOpenRouterKey(root,key);ok=true;password.setText("");update();
+                PlaygroundCredentials.saveOpenRouterKey(root,key);ok=true;password.setText("");update.run();
                 dialog.dispose();
             }catch(Exception e){
                 state.setForeground(Theme.MUTED);
@@ -66,6 +66,6 @@ public final class PlaygroundSettings {
         dialog.addWindowListener(new java.awt.event.WindowAdapter(){
             @Override public void windowClosed(java.awt.event.WindowEvent e){password.setText("");}
         });
-        update();dialog.pack();dialog.setMinimumSize(new Dimension(580,270));dialog.setLocationRelativeTo(owner);dialog.setVisible(true);
+        update.run();dialog.pack();dialog.setMinimumSize(new Dimension(580,270));dialog.setLocationRelativeTo(owner);dialog.setVisible(true);
     }
 }

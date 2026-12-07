@@ -181,3 +181,7 @@ Added independent Genefall Physics Test configuration (Jolt-only floor, fall, wa
 ## Genefall physics import fix
 
 Replaced wildcard Genefall imports in the Jolt adapter with explicit Chunk, Key, V and Face imports; resolves user-reported ambiguity with joltjni.Face. Source inspection only, full compilation remains unverified.
+
+## Playground settings compile fix
+
+Corrected both calls to the local Runnable `update` in PlaygroundSettings.show to `update.run()`. User reported javac cannot find method update(). Both call sites inspected; full module compilation remains unverified.
