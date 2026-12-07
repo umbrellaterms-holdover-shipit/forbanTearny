@@ -1,20 +1,32 @@
 package capabilities;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
 import java.nio.charset.StandardCharsets;
 
 public final class GenomeLineage {
+    private static final int MAX_BYTES = 8192;
+    private static final int MAX_SOURCE_LENGTH = 256;
+    private static final int MAX_RECIPE_LENGTH = 256;
+    private static final int MAX_TOTAL_BYTES = 65536;
+
     private final List<Specimen> specimens;
+    private final Map<String, Specimen> idMap;
     private final int maxSize;
     private int currentIndex;
+    private int totalBytes;
 
     public GenomeLineage(int maxSize) {
         if (maxSize < 1) throw new IllegalArgumentException("maxSize must be at least 1");
         this.maxSize = maxSize;
         this.specimens = new ArrayList<>();
+        this.idMap = new HashMap<>();
         this.currentIndex = -1;
+        this.totalBytes = 0;
     }
 
     public int size() { return specimens.size(); }
@@ -32,6 +44,10 @@ public final class GenomeLineage {
     }
 
     public Specimen addSpecimen(byte[] bytes, List<String> parentIds, String source, String recipe, int seed) {
+        if (bytes.length > MAX_BYTES) throw new IllegalArgumentException("Bytes exceed maximum: " + bytes.length);
+        if (source != null && source.length() > MAX_SOURCE_LENGTH) throw new IllegalArgumentException("Source exceeds maximum length: " + source.length());
+        if (recipe != null && recipe.length() > MAX_RECIPE_LENGTH) throw new IllegalArgumentException("Recipe exceeds maximum length: " + recipe.length());
+        if (totalBytes + bytes.length > MAX_TOTAL_BYTES) throw new IllegalArgumentException("Total bytes would exceed maximum: " + (totalBytes + bytes.length));
         Set<String> existingIds = new HashSet<>();
         for (Specimen s : specimens) existingIds.add(s.id());
         for (String pid : parentIds) {
@@ -39,7 +55,14 @@ public final class GenomeLineage {
         }
         if (specimens.size() >= maxSize) throw new IllegalStateException("Lineage cap reached: " + maxSize);
         Specimen spec = Specimen.create(bytes, parentIds, source, recipe, seed);
+        if (idMap.containsKey(spec.id())) {
+            Specimen existing = idMap.get(spec.id());
+            currentIndex = specimens.indexOf(existing);
+            return existing;
+        }
         specimens.add(spec);
+        idMap.put(spec.id(), spec);
+        totalBytes += bytes.length;
         currentIndex = specimens.size() - 1;
         return spec;
     }
@@ -82,7 +105,7 @@ public final class GenomeLineage {
     }
 
     public List<Specimen> all() {
-        return Collections.unmodifiableList(specimens);
+        return List.copyOf(specimens);
     }
 
     public static final class Specimen {
@@ -109,19 +132,33 @@ public final class GenomeLineage {
 
         private static String computeId(byte[] bytes, List<String> parentIds, String source, String recipe, int seed) {
             try {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                DataOutputStream dos = new DataOutputStream(baos);
+                dos.writeUTF("GenomeLineage-v1");
+                dos.writeInt(bytes.length);
+                dos.write(bytes);
+                dos.writeInt(parentIds.size());
+                for (String pid : parentIds) {
+                    dos.writeUTF(pid != null ? pid : "null");
+                }
+                if (source != null) {
+                    dos.writeBoolean(true);
+                    dos.writeUTF(source);
+                } else {
+                    dos.writeBoolean(false);
+                }
+                if (recipe != null) {
+                    dos.writeBoolean(true);
+                    dos.writeUTF(recipe);
+                } else {
+                    dos.writeBoolean(false);
+                }
+                dos.writeInt(seed);
+                dos.flush();
                 MessageDigest md = MessageDigest.getInstance("SHA-256");
-                md.update(bytes);
-                List<String> sorted = new ArrayList<>(parentIds);
-                Collections.sort(sorted);
-                for (String pid : sorted) md.update(pid.getBytes(StandardCharsets.UTF_8));
-                if (source != null) md.update(source.getBytes(StandardCharsets.UTF_8));
-                md.update(recipe.getBytes(StandardCharsets.UTF_8));
-                md.update((byte)(seed >> 24));
-                md.update((byte)(seed >> 16));
-                md.update((byte)(seed >> 8));
-                md.update((byte)seed);
+                md.update(baos.toByteArray());
                 return HexFormat.of().formatHex(md.digest());
-            } catch (NoSuchAlgorithmException e) {
+            } catch (NoSuchAlgorithmException | IOException e) {
                 throw new AssertionError(e);
             }
         }
