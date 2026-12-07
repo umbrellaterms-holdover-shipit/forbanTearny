@@ -26,3 +26,7 @@ Launch lifecycle: a single native world at a time per JVM, ordinary application 
 ## In-flight checkpoint
 
 Random file/folder world seeding, E inventory and creature management now exist in source. Finish Build 2.1 physical and responsiveness acceptance before expanding persistent worlds. The Playground board's genefall-2-paired-episode-helper is the first exact mechanical Java delivery package: paired condition/repeat comparison of actual episode results, with fixture. The Genefall owner wires this into real baseline/champion trials after delivery; the helper alone is not proof of improved locomotion. Keep render/Jolt ownership separate from independent helper jobs.
+
+## Genefall Homestead checkpoint
+
+Actual dig/deposit tool uses Maritime Age Brush06 connected traversal (copied) and Ray06 ray-triangle math, authoritative genetic material stock with 512-unit stack views, mouse-wheel selection, E inventory and creature management. Sparse terrain sample overrides are remeshed with revision-stamped immutable snapshots; obsolete worker results rejected, collision and GPU replacement together on owner. Coarse 4 m terrain sample units are conserved as counts, not exact cubic volumes; not yet Maritime Age's fine rhombic construction/bonded movable assemblies. M cycles 1/8/32 brush. Existing trials retain their original terrain until regrown; player sees edited collision. Session only, no actual native test or compile here. Added core conservation/revision regression cases. No dependency change. Fixed telemetry operations, no coordinates or genetic payloads.

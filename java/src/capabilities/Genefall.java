@@ -29,6 +29,22 @@ public final class Genefall {
     }
     public static double mouseYaw(double yaw,double dx,double sensitivity){return yaw-dx*sensitivity;}
     public record Face(V a,V b,V c,int rgb){}
+    public record Cell(long x,int y,long z){
+        public V point(){return new V(x*STEP,(double)y*STEP,z*STEP);}
+        public static Cell near(V p){return new Cell(Math.round(p.x/STEP),(int)Math.round(p.y/STEP),Math.round(p.z/STEP));}
+        public List<Cell> neighbors(){return List.of(new Cell(x+1,y,z),new Cell(x-1,y,z),new Cell(x,y+1,z),new Cell(x,y-1,z),new Cell(x,y,z+1),new Cell(x,y,z-1));}
+    }
+    record Edit(boolean solid,Gene gene){}
+    public record Stock(int gene,int count){}
+    public record ShovelResult(int count,int gene){}
+    // Adapted from Maritime Age Ray06.distance: two-sided Moller-Trumbore.
+    public static double hitDistance(V origin,V direction,Face face){
+        V u=face.b.sub(face.a),v=face.c.sub(face.a),p=direction.cross(v);
+        double det=u.dot(p);if(Math.abs(det)<1e-9)return Double.POSITIVE_INFINITY;
+        V t=origin.sub(face.a);double a=t.dot(p)/det;if(a<0||a>1)return Double.POSITIVE_INFINITY;
+        V q=t.cross(u);double b=direction.dot(q)/det;if(b<0||a+b>1)return Double.POSITIVE_INFINITY;
+        double d=v.dot(q)/det;return d>.01?d:Double.POSITIVE_INFINITY;
+    }
     public record Key(long x,long z){}
     public record Chunk(Key key,List<Face> faces){}
     public static byte[] starter(){return "Genefall | birch, amber, obsidian, river, willow, basalt, lichen, loam, fruit, quartz, rain, fern, branch, copper, wind, roots, dusk.".getBytes(java.nio.charset.StandardCharsets.UTF_8);}
@@ -84,6 +100,9 @@ public final class Genefall {
         public int selected;public long serial,fruitCount,seedCount;
         public double time;
         private boolean frozen;
+        private final Map<Cell,Edit> edits=new HashMap<>();
+        private final Map<Key,Long> revisions=new HashMap<>();
+        private final Map<Integer,Integer> stock=new TreeMap<>();
         public World(byte[] data){pool=new Pool(data);seeds.add(pool.root());}
         public static Key key(double x,double z){return new Key((long)Math.floor(x/CHUNK),(long)Math.floor(z/CHUNK));}
         public int provinceCount(){return provinces.size();}
@@ -142,11 +161,73 @@ public final class Genefall {
                 return result;
             }
         }
-        public double density(double x,double y,double z){return new Column(x,z).density(y);}
+        double sample(Column col,double y){Edit e=edits.get(Cell.near(new V(col.x,y,col.z)));return e==null?col.density(y):e.solid?STEP:-STEP;}
+        public double density(double x,double y,double z){
+            Column col=new Column(x,z);double d=col.density(y);if(edits.isEmpty())return d;
+            long ix=(long)Math.floor(x/STEP),iz=(long)Math.floor(z/STEP);int iy=(int)Math.floor(y/STEP);
+            double fx=x/STEP-ix,fy=y/STEP-iy,fz=z/STEP-iz;
+            for(int dz=0;dz<=1;dz++)for(int dx=0;dx<=1;dx++)for(int dy=0;dy<=1;dy++){
+                Cell cell=new Cell(ix+dx,iy+dy,iz+dz);Edit e=edits.get(cell);if(e==null)continue;
+                V p=cell.point();double w=(dx==0?1-fx:fx)*(dy==0?1-fy:fy)*(dz==0?1-fz:fz);
+                d+=w*((e.solid?STEP:-STEP)-new Column(p.x,p.z).density(p.y));
+            }return d;
+        }
+        public long revision(Key k){return revisions.getOrDefault(k,0L);}
+        void changed(Cell cell){
+            V p=cell.point();Key k=key(p.x,p.z);
+            for(long dz=-1;dz<=1;dz++)for(long dx=-1;dx<=1;dx++){
+                Key q=new Key(k.x+dx,k.z+dz);revisions.merge(q,1L,Long::sum);meshes.remove(q);
+            }
+        }
+        public boolean solid(Cell cell){V p=cell.point();return sample(new Column(p.x,p.z),p.y)>=0;}
+        int material(Cell cell){Edit e=edits.get(cell);V p=cell.point();return e!=null&&e.solid?e.gene.id:soil(p.x,p.z).id;}
+        public int amount(int gene){return stock.getOrDefault(gene,0);}
+        public List<Stock> stacks(){
+            ArrayList<Stock> out=new ArrayList<>();for(var entry:stock.entrySet())for(int left=entry.getValue();left>0;left-=512)out.add(new Stock(entry.getKey(),Math.min(512,left)));
+            return List.copyOf(out);
+        }
+        boolean editReady(Cell cell,Set<Key> ready){
+            V p=cell.point();return p.y>LOW+STEP&&p.y<HIGH-STEP&&ready.contains(key(p.x,p.z));
+        }
+        public ShovelResult shovel(V eye,V dir,boolean place,int selected,int brush,Set<Key> ready){
+            dir=dir.unit();double best=12;Face hit=null;
+            Key center=key(eye.x,eye.z);
+            for(long dz=-1;dz<=1;dz++)for(long dx=-1;dx<=1;dx++){
+                Key q=new Key(center.x+dx,center.z+dz);if(!ready.contains(q))continue;Chunk chunk=cached(q);if(chunk==null)continue;
+                for(Face f:chunk.faces){if(f.rgb==0x427d8e)continue;double d=hitDistance(eye,dir,f);if(d<best){best=d;hit=f;}}
+            }
+            if(hit==null||place&&(selected<0||selected>=pool.genes.size()||amount(selected)==0))return new ShovelResult(0,selected);
+            V point=eye.add(dir.mul(best)),normal=hit.b.sub(hit.a).cross(hit.c.sub(hit.a)).unit();
+            if(normal.dot(dir)>0)normal=normal.mul(-1);
+            V target=point.add(normal.mul(place?STEP*.6:-STEP*.6));Cell near=Cell.near(target),start=null;double nearest=Double.POSITIVE_INFINITY;
+            for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++){
+                Cell cell=new Cell(near.x+dx,near.y+dy,near.z+dz);if(!editReady(cell,ready)||solid(cell)==place)continue;
+                V p=cell.point();if(p.sub(point).dot(normal)*(place?1:-1)<-.1)continue;
+                if(place&&(p.sub(eye).length()<STEP*1.25||cell.neighbors().stream().noneMatch(this::solid)))continue;
+                double d=p.sub(target).length();if(d<nearest){nearest=d;start=cell;}
+            }
+            if(start==null)return new ShovelResult(0,selected);
+            return editBrush(start,eye,normal,place,selected,brush,ready);
+        }
+        public ShovelResult editBrush(Cell seed,V eye,V normal,boolean place,int selected,int brush,Set<Key> ready){
+            if(!editReady(seed,ready)||solid(seed)==place||place&&(selected<0||selected>=pool.genes.size()||seed.neighbors().stream().noneMatch(this::solid)))return new ShovelResult(0,selected);
+            int gene=place?selected:material(seed);
+            int limit=place?Math.min(amount(gene),GenefallBrush.limit(brush)):Math.min(Integer.MAX_VALUE-amount(gene),GenefallBrush.limit(brush));
+            if(limit<1)return new ShovelResult(0,gene);
+            var modified=GenefallBrush.walk(seed,limit,Cell::neighbors,(cell,parent)->{
+                if(!editReady(cell,ready)||solid(cell)==place)return false;V p=cell.point();
+                if(place){if(p.sub(seed.point()).dot(normal)<-.1||p.sub(eye).length()<STEP*1.25)return false;}
+                else if(material(cell)!=gene)return false;
+                edits.put(cell,new Edit(place,pool.genes.get(gene)));changed(cell);return true;
+            });
+            int count=modified.size(),remaining=amount(gene)+(place?-count:count);
+            if(remaining==0)stock.remove(gene);else stock.put(gene,remaining);
+            return new ShovelResult(count,gene);
+        }
         public double surface(double x,double z){
             Column c=new Column(x,z);
-            for(double y=HIGH;y>=LOW;y-=STEP)if(c.density(y)>=0){
-                double lo=y,hi=y+STEP;for(int i=0;i<6;i++){double m=(lo+hi)/2;if(c.density(m)>=0)lo=m;else hi=m;}return (lo+hi)/2;
+            for(double y=HIGH;y>=LOW;y-=STEP)if((edits.isEmpty()?c.density(y):density(x,y,z))>=0){
+                double lo=y,hi=y+STEP;for(int i=0;i<6;i++){double m=(lo+hi)/2;if((edits.isEmpty()?c.density(m):density(x,m,z))>=0)lo=m;else hi=m;}return (lo+hi)/2;
             }return LOW;
         }
         Gene soil(double x,double z){return province((long)Math.floor(x/192),(long)Math.floor(z/192)).gene;}
@@ -167,6 +248,7 @@ public final class Genefall {
             long minX=(long)Math.floor((ox-STEP)/192)-1,maxX=(long)Math.floor((ox+CHUNK+STEP)/192)+1;
             long minZ=(long)Math.floor((oz-STEP)/192)-1,maxZ=(long)Math.floor((oz+CHUNK+STEP)/192)+1;
             for(long z=minZ;z<=maxZ;z++)for(long x=minX;x<=maxX;x++)copy.provinces.put(new Key(x,z),province(x,z));
+            for(var e:edits.entrySet()){V p=e.getKey().point();if(p.x>=ox-STEP&&p.x<=ox+CHUNK+STEP&&p.z>=oz-STEP&&p.z<=oz+CHUNK+STEP)copy.edits.put(e.getKey(),e.getValue());}
             copy.frozen=true;return new TerrainSnapshot(copy,k);
         }
         public Chunk cached(Key k){return meshes.get(k);}
@@ -231,7 +313,7 @@ public final class Genefall {
             int size=N+3,sy=NY+3;double[][][] d=new double[size][sy][size];V[][][] v=new V[size-1][sy-1][size-1];
             double ox=k.x*CHUNK,oz=k.z*CHUNK;
             for(int x=0;x<size;x++)for(int z=0;z<size;z++){if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();Column col=new Column(ox+(x-1)*STEP,oz+(z-1)*STEP);
-                for(int y=0;y<sy;y++)d[x][y][z]=col.density(LOW+(y-1)*STEP);}
+                for(int y=0;y<sy;y++)d[x][y][z]=sample(col,LOW+(y-1)*STEP);}
             for(int x=0;x<size-1;x++)for(int z=0;z<size-1;z++)for(int y=0;y<sy-1;y++){
                 double[] a=new double[8];int bits=0;
                 for(int i=0;i<8;i++){int[] c=CORNERS[i];a[i]=d[x+c[0]][y+c[1]][z+c[2]];if(a[i]>=0)bits|=1<<i;}
@@ -262,6 +344,13 @@ public final class Genefall {
             if(center.y<2)color=0x9a9e79;
             else if(Math.abs(normal.y)<.58||center.y>58){int band=Math.floorMod((int)Math.floor(center.y/5),3)*12;color=((125+band)<<16)|((112+band)<<8)|(105+band);}
             else color=((int)(65+t*55)<<16)|((int)(105+t*48)<<8)|(int)(65+t*25);
+            Cell near=Cell.near(center);double nearest=STEP*1.2;
+            if(!edits.isEmpty())for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++){
+                Cell cell=new Cell(near.x+dx,near.y+dy,near.z+dz);Edit e=edits.get(cell);
+                if(e==null||!e.solid)continue;double distance=cell.point().sub(center).length();if(distance<nearest){
+                    nearest=distance;double f=e.gene.trait(19);color=((int)(105+f*100)<<16)|((int)(85+f*65)<<8)|(int)(65+f*45);
+                }
+            }
             out.add(new Face(a,b,c,color));out.add(new Face(a,c,d,color));
         }
     }

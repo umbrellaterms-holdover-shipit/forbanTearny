@@ -26,7 +26,7 @@ public final class GenefallPlayground{
     boolean running,closed,seedLoading,restartRequested;
     Path randomFolder;
     final ArrayBlockingQueue<UiCommand> commands=new ArrayBlockingQueue<>(32);
-    JDialog inventoryDialog;JPanel seedsPanel;CardLayout inventoryCards;JPanel inventoryBody;JTextArea managementInfo;
+    JDialog inventoryDialog;JPanel seedsPanel,materials;CardLayout inventoryCards;JPanel inventoryBody;JTextArea managementInfo;
     final Random fileChoice=new Random();
     public interface Events {void event(String id,boolean background,boolean ok,long millis);}
     public static void main(String[] args){SwingUtilities.invokeLater(GenefallPlayground::show);}
@@ -39,10 +39,10 @@ public final class GenefallPlayground{
         tools.add(Theme.action("Random file",this::randomSeed));tools.add(Theme.action("Random folder…",this::pickRandomFolder));
         tools.add(Theme.action("Close world",()->{restartRequested=false;stop.set(true);}));
         content.add(tools,BorderLayout.NORTH);JPanel panel=Theme.card();panel.add(help,BorderLayout.NORTH);
-        JTextArea info=new JTextArea("A living world, beginning with one Keflex.\n\nE inventory / Creature Management · F1 release mouse · - / = sensitivity\nB grow creature · V follow · T train · Y replay · U pause · I step · O reset\nJ set goal · 1 normal · 2 accelerated · 3 rendering off · K save · L load\n\nHarvest fallen fruit to collect new genetic material. Plant it anywhere dry. New regions inherit from the growing gene pool.\n\nRandom file starts a new session-only world from an eligible file in a chosen folder.\n\nUses the LWJGL/JOML/Jolt runtime in forbanTearny/lib. No external checkout or downloads. This first world is session-only.");
+        JTextArea info=new JTextArea("A living world, beginning with one Keflex.\n\nLeft click dig · Right click build · Wheel select material · M brush\nE inventory / Creature Management · F1 release mouse · - / = sensitivity\nB grow creature · V follow · T train · Y replay · U pause · I step · O reset\nJ set goal · 1 normal · 2 accelerated · 3 rendering off · K save · L load\n\nHarvest fallen fruit to collect new genetic material. Plant it anywhere dry. New regions inherit from the growing gene pool.\n\nRandom file starts a new session-only world from an eligible file in a chosen folder.\n\nUses the LWJGL/JOML/Jolt runtime in forbanTearny/lib. No external checkout or downloads. This first world is session-only.");
         info.setEditable(false);info.setLineWrap(true);info.setWrapStyleWord(true);panel.add(info,BorderLayout.CENTER);
         inspector.setEditable(false);inspector.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));inspector.setRows(12);JPanel center=new JPanel(new BorderLayout(6,6));center.add(panel,BorderLayout.NORTH);center.add(new JScrollPane(inspector),BorderLayout.CENTER);content.add(center,BorderLayout.CENTER);content.add(status,BorderLayout.SOUTH);
-        frame.setContentPane(content);Theme.frame(frame,"Genefall","Build 2 · First Steps");
+        frame.setContentPane(content);Theme.frame(frame,"Genefall","Build 3 · Homestead");
         frame.setSize(860,650);frame.setLocationByPlatform(true);
         frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){closed=true;stop.set(true);}});
         frame.setVisible(true);
@@ -97,9 +97,13 @@ public final class GenefallPlayground{
             top.add(Theme.action("Return to world",()->send("resume",0)));main.add(top,BorderLayout.NORTH);
             inventoryCards=new CardLayout();inventoryBody=new JPanel(inventoryCards);
             JPanel bag=new JPanel(new BorderLayout(8,8));
-            bag.add(Theme.caption("Select a genetic seed to plant or grow a creature."),BorderLayout.NORTH);
+            JPanel toolRow=Theme.row();toolRow.add(Theme.caption("Shovel · Left dig / Right build"));
+            for(int i=0;i<3;i++){int mode=i;toolRow.add(Theme.action("Brush "+new int[]{1,8,32}[i],()->send("brush",mode)));}
+            bag.add(toolRow,BorderLayout.NORTH);
+            materials=new JPanel(new GridLayout(0,4,6,6));JPanel matWrap=new JPanel(new BorderLayout());matWrap.add(materials,BorderLayout.NORTH);
+            JScrollPane matScroll=new JScrollPane(matWrap);matScroll.setBorder(BorderFactory.createTitledBorder("Materials · 512 per stack"));bag.add(matScroll,BorderLayout.CENTER);
             seedsPanel=new JPanel(new GridLayout(0,4,6,6));JPanel seedWrap=new JPanel(new BorderLayout());seedWrap.add(seedsPanel,BorderLayout.NORTH);
-            JScrollPane seedScroll=new JScrollPane(seedWrap);seedScroll.setBorder(BorderFactory.createTitledBorder("Seed library"));bag.add(seedScroll,BorderLayout.CENTER);
+            JScrollPane seedScroll=new JScrollPane(seedWrap);seedScroll.setBorder(BorderFactory.createTitledBorder("Seed library"));seedScroll.setPreferredSize(new Dimension(500,150));bag.add(seedScroll,BorderLayout.SOUTH);
             JPanel creature=new JPanel(new BorderLayout(8,8));JPanel actions=new JPanel(new GridLayout(0,4,5,5));
             String[][] buttons={{"Back to inventory","back"},{"Grow selected seed","grow"},{"Follow creature","follow"},{"Train creature","train"},{"Replay best","replay"},{"Pause creature","trial-pause"},{"Single step","step"},{"Reset trial","trial-reset"},{"Goal from view","goal"},{"Normal training","1"},{"Fast training","4"},{"Max training","16"},{"Save champion","save"},{"Load champion","load"}};
             for(String[] b:buttons){String action=b[1];actions.add(Theme.action(b[0],()->{if(action.equals("back")){inventoryCards.show(inventoryBody,"bag");event("genefall-inventory-back",false,true,0);}else if(action.matches("[0-9]+"))send("speed",Integer.parseInt(action));else send(action,0);}));}
@@ -107,6 +111,8 @@ public final class GenefallPlayground{
             inventoryBody.add(bag,"bag");inventoryBody.add(creature,"creature");main.add(inventoryBody,BorderLayout.CENTER);
             dialog.setContentPane(main);dialog.setSize(850,590);dialog.setLocationRelativeTo(frame);dialog.setVisible(true);dialog.toFront();
         }
+        materials.removeAll();for(var stack:view.materials()){int id=stack.gene();materials.add(Theme.action((id==view.material()?"Selected: ":"")+"Keflex "+id+" × "+stack.count(),()->send("material",id)));}
+        if(view.materials().isEmpty())materials.add(Theme.caption("Dig to collect material."));materials.revalidate();materials.repaint();
         seedsPanel.removeAll();for(int id:view.seeds())seedsPanel.add(Theme.action((id==view.selected()?"Selected: ":"")+"Seed "+id,()->send("seed",id)));
         seedsPanel.revalidate();seedsPanel.repaint();
     }

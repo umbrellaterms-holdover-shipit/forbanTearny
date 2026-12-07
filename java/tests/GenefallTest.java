@@ -28,6 +28,15 @@ public final class GenefallTest {
         var t=w.forests.get(k).get(w.forests.get(k).size()-1);t.age=40;t.nextFruit=0;
         w.tick(1,List.of(k));check(!w.fruits.get(k).isEmpty()&&w.seedCount>0,"fruit and genetic activity");
         check(Arrays.stream(Genefall.SEED_COUNTS).average().orElseThrow()>4,"mean target");
+        var cell=Genefall.Cell.near(new Genefall.V(100,w.surface(100,10)-8,10));
+        while(!w.solid(cell)&&cell.y()>-5)cell=new Genefall.Cell(cell.x(),cell.y()-1,cell.z());
+        var ready=Set.of(Genefall.World.key(cell.point().x(),cell.point().z()));
+        var eye=cell.point().add(new Genefall.V(0,20,0));var normal=new Genefall.V(0,1,0);
+        var dig=w.editBrush(cell,eye,normal,false,-1,0,ready);
+        check(dig.count()==1&&!w.solid(cell)&&w.amount(dig.gene())==1,"shovel collects exactly one unit");
+        var put=w.editBrush(cell,eye,normal,true,dig.gene(),0,ready);
+        check(put.count()==1&&w.solid(cell)&&w.amount(dig.gene())==0,"deposit conserves material");
+        check(w.revision(k)>0,"edit invalidates terrain");
         System.out.println("GenefallTest passed");
     }
 }

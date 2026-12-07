@@ -129,15 +129,17 @@ public final class GenefallNative {
 
     final World world;final BooleanSupplier stop;final Consumer<String> status;final Events events;
     final Map<Key,GpuMesh> meshes=new LinkedHashMap<>();final ArrayList<Key> active=new ArrayList<>();
-    record Prepared(Chunk chunk,Render06.Packed packed,long ms){}
+    record Prepared(Chunk chunk,Render06.Packed packed,long ms,long revision){}
     record Spawn(byte[] bytes,double x,double z,V direction,float[] weights,boolean automatic){}
     final ExecutorService terrainWorkers=Executors.newFixedThreadPool(2,r->{Thread t=new Thread(r,"genefall-terrain");t.setDaemon(true);return t;});
     final Map<Key,Future<Prepared>> pending=new LinkedHashMap<>();
+    final Map<Key,Long> installedRevision=new HashMap<>();
     Spawn requestedSpawn;final Render06.Frustum frustum=new Render06.Frustum();
     double sensitivity=.0025;boolean cursorFree;double frameMs;
     final Set<Integer> down=new HashSet<>();
     public record UiCommand(String action,int value){}
-    public record InventoryView(List<Integer> seeds,int selected){}
+    public record InventoryView(List<Integer> seeds,int selected,List<Stock> materials,int material,int brush){}
+    int selectedMaterial=-1,brushMode;
     final BlockingQueue<UiCommand> commands;
     final Consumer<InventoryView> inventory;
     boolean inventoryOpen;
@@ -167,6 +169,8 @@ public final class GenefallNative {
             grow(world.pool.root().bytes(),null,true);
             glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
             glfwSetCursorPosCallback(window,(w,mx,my)->{if(mouseReady&&!cursorFree){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw=Genefall.mouseYaw(yaw,mx-lastX,sensitivity);pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*sensitivity));}lastX=mx;lastY=my;mouseReady=true;});
+            glfwSetMouseButtonCallback(window,(w,button,action,mods)->{if(action==GLFW_PRESS&&!cursorFree&&!follow&&(button==GLFW_MOUSE_BUTTON_LEFT||button==GLFW_MOUSE_BUTTON_RIGHT))shovel(button==GLFW_MOUSE_BUTTON_RIGHT);});
+            glfwSetScrollCallback(window,(w,sx,sy)->{if(!cursorFree&&sy!=0)cycleMaterial(sy>0?1:-1);});
             glfwSetWindowFocusCallback(window,(w,focused)->{events.event("native-focus",true,focused,0);if(!focused){down.clear();mouseReady=false;}});
             glfwSetKeyCallback(window,(w,key,scan,action,mods)->{
                 if(action==GLFW_RELEASE){down.remove(key);return;}if(action!=GLFW_PRESS)return;down.add(key);
@@ -182,6 +186,7 @@ public final class GenefallNative {
                     case GLFW_KEY_Q->{world.selected--;report("select",false,true,0);}
                     case GLFW_KEY_E->openInventory(true);
                     case GLFW_KEY_TAB->toggleFlight();
+                    case GLFW_KEY_M->{brushMode=(brushMode+1)%3;report("brush",false,true,0);status.accept("Shovel brush: "+new int[]{1,8,32}[brushMode]);}
                     case GLFW_KEY_SPACE->{if(!fly){jumpPress=true;report("jump",false,true,0);}}
                     case GLFW_KEY_R->{recover();}
                     case GLFW_KEY_P->{paused=!paused;report("pause",false,true,0);}
@@ -224,7 +229,7 @@ public final class GenefallNative {
                 glUniform3f(offset,0,0,0);living.draw();if(trial!=null)creature.draw();
                 // Maritime-style minimal crosshair via scissor clear.
                 glEnable(GL_SCISSOR_TEST);glClearColor(.92f,.97f,.89f,1);glScissor(w[0]/2-6,h[0]/2,13,1);glClear(GL_COLOR_BUFFER_BIT);
-                glScissor(w[0]/2,h[0]/2-6,1,13);glClear(GL_COLOR_BUFFER_BIT);drawActivity(w[0],h[0]);glDisable(GL_SCISSOR_TEST);
+                glScissor(w[0]/2,h[0]/2-6,1,13);glClear(GL_COLOR_BUFFER_BIT);drawActivity(w[0],h[0]);drawHotbar(w[0]);glDisable(GL_SCISSOR_TEST);
                 glfwSwapBuffers(window);
             }
             report("close",false,true,0);events.event("native-focus",true,false,0);
@@ -280,7 +285,7 @@ public final class GenefallNative {
         if(!k.equals(center)){center=k;active.clear();
             for(int r=0;r<=2;r++)for(int dz=-r;dz<=r;dz++)for(int dx=-r;dx<=r;dx++)
                 if(Math.max(Math.abs(dx),Math.abs(dz))==r)active.add(new Key(k.x()+dx,k.z()+dz));
-            var it=meshes.entrySet().iterator();while(it.hasNext()){var e=it.next();if(!active.contains(e.getKey())){physics.removeTerrain(e.getKey());e.getValue().close();it.remove();}}dirtyPlants=true;
+            var it=meshes.entrySet().iterator();while(it.hasNext()){var e=it.next();if(!active.contains(e.getKey())){physics.removeTerrain(e.getKey());installedRevision.remove(e.getKey());e.getValue().close();it.remove();}}dirtyPlants=true;
         }
         Set<Key> wanted=new LinkedHashSet<>(active);wanted.addAll(spawnKeys());
         // Two bounded CPU-only jobs; no GL or Jolt calls on worker threads.
@@ -290,10 +295,10 @@ public final class GenefallNative {
             var e=it.next();if(!e.getValue().isDone())continue;Key q=e.getKey();
             try{
                 Prepared p=e.getValue().get();it.remove();
-                if(!wanted.contains(q))continue;
+                if(!wanted.contains(q)||p.revision()!=world.revision(q))continue;
                 world.accept(p.chunk());
-                if(active.contains(q)&&!meshes.containsKey(q)){
-                    physics.terrain(p.chunk());GpuMesh mesh=new GpuMesh();mesh.upload(p.packed(),GL_STATIC_DRAW);meshes.put(q,mesh);dirtyPlants=true;installed=true;
+                if(active.contains(q)&&!Objects.equals(installedRevision.get(q),p.revision())){
+                    GpuMesh mesh=new GpuMesh();mesh.upload(p.packed(),GL_STATIC_DRAW);physics.removeTerrain(q);physics.terrain(p.chunk());GpuMesh old=meshes.put(q,mesh);if(old!=null)old.close();installedRevision.put(q,p.revision());dirtyPlants=true;installed=true;
                 }
                 report("chunk",true,true,p.ms());
             }catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException("Terrain interrupted",ex);}
@@ -305,13 +310,13 @@ public final class GenefallNative {
         order.addAll(spawnKeys());order.addAll(active);
         for(Key q:order){
             if(pending.size()>=2)break;
-            if(pending.containsKey(q)||meshes.containsKey(q))continue;
+            if(pending.containsKey(q)||Objects.equals(installedRevision.get(q),world.revision(q)))continue;
             Chunk cached=world.cached(q);if(cached!=null&&!active.contains(q))continue;
-            World.TerrainSnapshot snapshot=cached==null?world.prepare(q):null;
+            World.TerrainSnapshot snapshot=cached==null?world.prepare(q):null;long revision=world.revision(q);
             pending.put(q,terrainWorkers.submit(()->{
                 long start=System.nanoTime();Chunk chunk=cached!=null?cached:snapshot.mesh();
                 var packed=Render06.pack(pack(chunk.faces(),q.x()*Genefall.CHUNK,q.z()*Genefall.CHUNK));
-                return new Prepared(chunk,packed,(System.nanoTime()-start)/1_000_000);
+                return new Prepared(chunk,packed,(System.nanoTime()-start)/1_000_000,revision);
             }));
         }
     }
@@ -359,7 +364,7 @@ public final class GenefallNative {
         return String.format(Locale.ROOT,"%s %s | trial %d / %d accepted | %.2f m | best %.3f | %s",headless?"HEADLESS":speed+"x",trial.paused?"PAUSED":trial.training?"TRAIN":"REPLAY",trial.search.trials,trial.search.accepted,trial.progress,trial.search.best, "V follow B grow");
     }
     String inspector(){
-        StringBuilder b=new StringBuilder("INSPECTOR\n").append(trialInfo()).append(String.format(Locale.ROOT,"\nFrame %.1f ms | chunks %d/%d | CPU jobs %d | mouse %.2fx\n",frameMs,meshes.size(),active.size(),pending.size(),sensitivity/.0025));if(trial==null)return b.toString();b.append("\nSensors (normalized)\n");
+        StringBuilder b=new StringBuilder("INSPECTOR\n").append(trialInfo()).append(String.format(Locale.ROOT,"\nFrame %.1f ms | chunks %d/%d | CPU jobs %d | mouse %.2fx\n",frameMs,meshes.size(),active.size(),pending.size(),sensitivity/.0025));b.append("Shovel: ").append(new int[]{1,8,32}[brushMode]).append(" | material ").append(selectedMaterial<0?"none":"Keflex "+selectedMaterial+" × "+world.amount(selectedMaterial)).append("\n");if(trial==null)return b.toString();b.append("\nSensors (normalized)\n");
         String[] names={"forward v","vertical v","lateral v","up X","up Y","up Z","angular X","angular Y","angular Z"};
         for(int i=0;i<trial.sensors.length;i++){String name=i<9?names[i]:i<9+2*(trial.ids.length-1)?"joint "+((i-9)/2+1)+((i-9)%2==0?" angle":" rate"):"stretch "+(i-9-2*(trial.ids.length-1)+1);
             b.append(String.format(Locale.ROOT,"%-16s %+.2f%n",name,trial.sensors[i]));}
@@ -396,7 +401,7 @@ public final class GenefallNative {
         if(open){headless=false;publishInventory();}
         else{inventory.accept(null);glfwFocusWindow(window);}
     }
-    void publishInventory(){inventory.accept(new InventoryView(world.seeds.stream().map(g->g.id).toList(),world.selected().id));}
+    void publishInventory(){inventory.accept(new InventoryView(world.seeds.stream().map(g->g.id).toList(),world.selected().id,world.stacks(),selectedMaterial,brushMode));}
     void drainCommands(){
         for(int i=0;i<16;i++){
             UiCommand c=commands.poll();if(c==null)return;if(!inventoryOpen)continue;
@@ -404,6 +409,8 @@ public final class GenefallNative {
                 case "resume"->openInventory(false);
                 case "seed"->{for(int j=0;j<world.seeds.size();j++)if(world.seeds.get(j).id==c.value()){world.selected=j;report("select",false,true,0);break;}publishInventory();}
                 case "management"->report("management",false,true,0);
+                case "material"->{if(world.amount(c.value())>0){selectedMaterial=c.value();report("material",false,true,0);publishInventory();}}
+                case "brush"->{brushMode=Math.floorMod(c.value(),3);report("brush",false,true,0);publishInventory();}
                 case "grow"->{grow(world.selected().bytes(),null,false);openInventory(false);}
                 case "follow"->{follow=!follow;report("follow",false,true,0);openInventory(false);}
                 case "train"->{if(trial!=null){trial.train();trialClock=0;report("train",false,true,0);}}
@@ -416,6 +423,31 @@ public final class GenefallNative {
                 case "save"->saveChampion();
                 case "load"->loadChampion();
                 default->{}
+            }
+        }
+    }
+    void shovel(boolean place){
+        Set<Key> ready=new HashSet<>();for(Key k:active)if(Objects.equals(installedRevision.get(k),world.revision(k)))ready.add(k);
+        ShovelResult result=world.shovel(new V(x,y,z),aim(),place,selectedMaterial,brushMode,ready);
+        if(result.count()>0&&!place)selectedMaterial=result.gene();
+        report(place?"deposit":"dig",false,result.count()>0,0);
+        status.accept(result.count()>0?(place?"Deposited ":"Dug ")+result.count()+" terrain units of Keflex "+result.gene():place?"Select material and aim at clear ground within 12 m.":"Aim at solid ground within 12 m.");
+    }
+    void cycleMaterial(int delta){
+        var ids=world.stacks().stream().map(Stock::gene).distinct().toList();if(ids.isEmpty()){selectedMaterial=-1;return;}
+        int index=ids.indexOf(selectedMaterial);selectedMaterial=ids.get(Math.floorMod(index<0?0:index+delta,ids.size()));
+        report("material",false,true,0);
+    }
+    void drawHotbar(int w){
+        int size=28,start=w/2-5*size;if(start<0)return;
+        glScissor(w/2-14,50,28,26);glClearColor(.68f,.54f,.30f,1);glClear(GL_COLOR_BUFFER_BIT);
+        var stacks=world.stacks();int first=0;
+        for(int i=0;i<stacks.size();i++)if(stacks.get(i).gene()==selectedMaterial){first=(i/10)*10;break;}
+        for(int i=0;i<10;i++){
+            int xx=start+i*size;glScissor(xx,20,size-2,26);glClearColor(.14f,.17f,.19f,1);glClear(GL_COLOR_BUFFER_BIT);
+            if(first+i<stacks.size()){Stock s=stacks.get(first+i);double tint=world.pool.genes.get(s.gene()).trait(19);glScissor(xx+3,23,size-8,20);
+                glClearColor((float)(.4+.4*tint),.44f,.3f,1);glClear(GL_COLOR_BUFFER_BIT);
+                if(s.gene()==selectedMaterial){glScissor(xx,20,size-2,3);glClearColor(.95f,.81f,.48f,1);glClear(GL_COLOR_BUFFER_BIT);}
             }
         }
     }
