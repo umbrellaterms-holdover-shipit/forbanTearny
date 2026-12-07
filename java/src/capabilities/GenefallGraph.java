@@ -31,8 +31,7 @@ public final class GenefallGraph {
             cables.add(wires);widths[i]=GenefallBrain.physical(k)?counts[i]:s.width();
         }
         incoming=List.copyOf(cables);
-        ArrayList<Integer> sorted=new ArrayList<>();int[] marks=new int[n];for(int i=0;i<n;i++)visit(i,marks,sorted);
-        order=sorted.stream().mapToInt(Integer::intValue).toArray();
+        order=GraphTraversal.order(n,i->instantaneous(incoming.get(i)));
         Region[] nodes=new Region[n];values=new float[n][];activity=new float[n][];inputs=new float[n][];history=new float[n][];previous=new float[n][];int offset=0;
         for(int i:order){
             Spec s=graph.get(i);boolean physical=GenefallBrain.physical(s.activation());
@@ -49,9 +48,8 @@ public final class GenefallGraph {
         }
     }
     static int width(Region[] nodes,int i){return i<0?0:nodes[i].width();}
-    void visit(int i,int[] marks,List<Integer> out){
-        if(marks[i]==2)return;if(marks[i]==1)throw new IllegalArgumentException("Instantaneous cycle");marks[i]=1;Spec s=graph.get(i);
-        for(Wire wire:incoming.get(i))if(!wire.delayed())visit(wire.source(),marks,out);marks[i]=2;out.add(i);
+    static int[] instantaneous(List<Wire> wires){
+        return wires.stream().filter(w->!w.delayed()).mapToInt(Wire::source).toArray();
     }
     void act(float[] sensors,float[] motors){
         Arrays.fill(motors,0);
@@ -110,22 +108,20 @@ public final class GenefallGraph {
     }
     /** Reachability is structural, not a claim of actual useful activation. */
     public static boolean[] reachesMotor(List<Spec> graph){
-        boolean[] seen=new boolean[graph.size()];ArrayDeque<Integer> queue=new ArrayDeque<>();
-        for(int i=0;i<graph.size();i++)if(graph.get(i).activation().equals("muscle")){seen[i]=true;queue.add(i);}
-        while(!queue.isEmpty())for(Wire link:graph.get(queue.removeFirst()).wires())if(!seen[link.source()]){seen[link.source()]=true;queue.add(link.source());}
+        boolean[] seen=new boolean[graph.size()];var roots=new ArrayList<Integer>();
+        for(int i=0;i<graph.size();i++)if(graph.get(i).activation().equals("muscle"))roots.add(i);
+        for(int i:GraphTraversal.closure(roots,j->graph.get(j).wires().stream().map(Wire::source).toList()))seen[i]=true;
         return seen;
     }
     public static int[] layoutDepth(List<Spec> graph){
-        int[] depth=new int[graph.size()];Arrays.fill(depth,-1);boolean[] visiting=new boolean[graph.size()];
-        int max=0;for(int i=0;i<depth.length;i++)max=Math.max(max,depth(i,graph,depth,visiting));
+        int[] depth=new int[graph.size()];int max=0;
+        for(int i:GraphTraversal.order(graph.size(),j->instantaneous(graph.get(j).wires()))){
+            int d=graph.get(i).activation().equals("sensor")?0:1;
+            for(Wire wire:graph.get(i).wires())if(!wire.delayed())d=Math.max(d,depth[wire.source()]+1);
+            depth[i]=d;max=Math.max(max,d);
+        }
         for(int i=0;i<depth.length;i++)if(graph.get(i).activation().equals("muscle"))depth[i]=max+1;
         return depth;
-    }
-    static int depth(int i,List<Spec> graph,int[] depths,boolean[] visiting){
-        if(depths[i]>=0)return depths[i];if(visiting[i])throw new IllegalArgumentException("Instantaneous cycle");
-        visiting[i]=true;int d=graph.get(i).activation().equals("sensor")?0:1;
-        for(Wire wire:graph.get(i).wires())if(!wire.delayed())d=Math.max(d,depth(wire.source(),graph,depths,visiting)+1);
-        visiting[i]=false;return depths[i]=d;
     }
     public static List<Spec> random(byte[] bytes,int count){
         var r=new GenefallBrain.Draw(bytes,0);ArrayList<Spec> g=new ArrayList<>();g.add(new Spec(-1,-1,1,"sensor"));g.add(new Spec(-1,-1,1,"sensor"));

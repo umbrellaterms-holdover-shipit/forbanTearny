@@ -1,3 +1,4 @@
+import capabilities.GraphTraversal;
 import java.util.*;
 
 /** Wire existing nodes only. No allocation of processors, no layout changes. */
@@ -89,17 +90,17 @@ final class GraphFixer {
     // Follow actual argument evaluation and direct callable links. Ordinary signals read
     // the previous frame, but auto-wiring still prefers independent suppliers.
     static boolean depends(String start,String target,Map<String,Engine.Node> m,Set<String> seen){
-        if(start==null)return false;if(start.equals(target))return true;if(!seen.add(start))return false;
-        Engine.Node n=m.get(start);if(n==null||n.kind().equals("Delay"))return false;
-        if(depends(n.input(),target,m,seen))return true;
-        for(String extra:n.extraInputs())if(depends(extra,target,m,seen))return true;
-        for(Port p:List.of(Port.ACTIVATION,Port.REWARD,Port.MUTATION)){
-            String ref=get(n,p),id=Engine.refNode(ref);if(id==null)continue;
-            Engine.Node f=m.get(id);
-            boolean immediate=!Engine.signalRef(ref)||Engine.argumentRoot(id,m)!=null||f!=null&&Engine.providesFunction(f.kind())&&(f.kind().equals("Keflex")||f.input()==null);
-            if(immediate&&depends(id,target,m,seen))return true;
-        }
-        return false;
+        return GraphTraversal.reaches(start,target,seen,key->{
+            Engine.Node n=m.get(key);if(n==null||n.kind().equals("Delay"))return List.of();
+            var dependencies=new ArrayList<>(Engine.dataDependencies(n));
+            for(Port p:List.of(Port.ACTIVATION,Port.REWARD,Port.MUTATION)){
+                String ref=get(n,p),id=Engine.refNode(ref);if(id==null)continue;
+                Engine.Node f=m.get(id);
+                boolean immediate=!Engine.signalRef(ref)||Engine.argumentRoot(id,m)!=null||f!=null&&Engine.providesFunction(f.kind())&&(f.kind().equals("Keflex")||f.input()==null);
+                if(immediate)dependencies.add(id);
+            }
+            return dependencies;
+        });
     }
     static double distance(Engine.Node a,Engine.Node b){
         double dx=(double)b.x()-a.x(),dy=(double)b.y()-a.y();

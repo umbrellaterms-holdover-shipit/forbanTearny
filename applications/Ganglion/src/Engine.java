@@ -1,5 +1,6 @@
 import capabilities.BodyIpc;
 import capabilities.KeflexBits;
+import capabilities.GraphTraversal;
 import javax.sound.sampled.*;
 import java.io.*;
 import java.nio.*;
@@ -634,7 +635,15 @@ final class Engine implements AutoCloseable {
         if(d.kind.equals("Delay"))return true;
         return !dependsOn(source,dest,map,new HashSet<>());
     }
-    static boolean dependsOn(String id,String target,Map<String,Node> map,Set<String> seen){if(id==null)return false;if(id.equals(target))return true;if(!seen.add(id))return false;Node n=map.get(id);if(n==null||n.kind.equals("Delay"))return false;if(dependsOn(n.input,target,map,seen))return true;for(String other:n.extraInputs)if(dependsOn(other,target,map,seen))return true;return false;}
+    static List<String> dataDependencies(Node n){
+        if(n==null||n.kind.equals("Delay"))return List.of();
+        if(n.input==null)return n.extraInputs;
+        if(n.extraInputs.isEmpty())return List.of(n.input);
+        var result=new ArrayList<String>(n.extraInputs.size()+1);result.add(n.input);result.addAll(n.extraInputs);return result;
+    }
+    static boolean dependsOn(String id,String target,Map<String,Node> map,Set<String> seen){
+        return GraphTraversal.reaches(id,target,seen,key->dataDependencies(map.get(key)));
+    }
     synchronized void syncCameras(List<Node> nodes){
         if(!running||closed){stopCameras();return;}
         Set<Integer> needed=new HashSet<>();
