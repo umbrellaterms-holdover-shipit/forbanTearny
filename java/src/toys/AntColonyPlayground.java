@@ -72,15 +72,24 @@ public final class AntColonyPlayground {
             return colony.refresh();
         },this::display);
     }
+    private boolean confirm(String title,String message){
+        JTextArea body=new JTextArea(message,0,38);
+        body.setEditable(false);body.setLineWrap(true);body.setWrapStyleWord(true);
+        body.setOpaque(false);body.setFont(UIManager.getFont("Label.font"));
+        body.setForeground(UIManager.getColor("Label.foreground"));body.setFocusable(false);
+        int width=Math.min(420,Math.max(160,toy.frame.getGraphicsConfiguration().getBounds().width-180));
+        body.setSize(width,Short.MAX_VALUE);
+        body.setPreferredSize(new Dimension(width,body.getPreferredSize().height));
+        return JOptionPane.showConfirmDialog(toy.frame,body,title,
+            JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION;
+    }
     private void retry(){
         if(closing||colony==null)return;
         if(!colony.isRunning()){
             toy.status.setText("Wake colony first; unfinished mechanical jobs retry automatically.");
             return;
         }
-        if(JOptionPane.showConfirmDialog(toy.frame,
-            "Retry unfinished jobs? Previous receipts and paid conversations are retained. Existing run allowance still applies; completed jobs are not repeated.",
-            "Retry unfinished jobs",JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION)command("ant-retry");
+        if(confirm("Retry unfinished jobs","Retry unfinished jobs? Previous receipts and paid conversations are retained. Existing run allowance still applies; completed jobs are not repeated."))command("ant-retry");
     }
     private void begin(){
         if(closing||!toy.ready()||colony==null||colony.isRunning())return;
@@ -95,9 +104,8 @@ public final class AntColonyPlayground {
                 }
             }catch(Exception e){UsageTelemetry.reportFailure(toy.frame,"settings-read",e);toy.status.setText("Credential configuration unavailable. Open Settings.");return;}
         }
-        if(cap>0 && JOptionPane.showConfirmDialog(toy.frame,
-            "Run the local job board using OpenRouter? Scoped committed source and job instructions will be sent to the configured model. Full conversations stay in local telemetry. The USD allowance applies to this new run; earlier unknown charges remain recorded separately. Interrupted jobs may retry. Unpriced new requests count as estimated $0.01 each. The allowance is an estimate, not a guaranteed provider limit.",
-            "Authorize this run",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+        if(cap>0 && !confirm("Authorize this run",
+            String.format(Locale.ROOT,"Wake colony with up to %d parallel workers and a $%.2f estimated allowance?\n\nScoped source and instructions go to OpenRouter. Full conversations remain local. Interrupted jobs may retry. Historical unknown charges are separate; new unpriced requests are estimated at $0.01 each. The allowance is not a guaranteed provider limit.",workers,cap)))return;
         command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac);
     }
     private void discoverCompilers(){
