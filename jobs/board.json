@@ -8546,6 +8546,1086 @@
         "profile": "instrument-thought-trails",
         "fixture_blob": "4a255a97c9008676380bf2ce016e0888944210e6"
       }
+    },
+    {
+      "id": "discovery-ripple-pond",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Ripple Pond. Clickable water canvas with a central initial disturbance, damping control, step wave simulation and reset. Public static double[] advance(double[] x,double[] prev,int width,double damping): fixed-zero boundaries, interior next=(sum of four neighbors/2-prev[i])*damping; preserve inputs. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/RipplePond.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/RipplePond.java"
+      ],
+      "required_files": [
+        "java/src/toys/RipplePond.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/RipplePond.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 23,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-ripple-pond",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-rule-tapestry",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Rule Tapestry. Elementary cellular automaton tapestry, editable seed, rule slider 0–255; Step appends a row and Reset restores starter. Public static int[] next(int[] row,int rule): binary wrapping radius-one elementary automaton, rule bit 4*left+2*center+right. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/RuleTapestry.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/RuleTapestry.java"
+      ],
+      "required_files": [
+        "java/src/toys/RuleTapestry.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/RuleTapestry.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 31,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-rule-tapestry",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-magnetic-ink",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Magnetic Ink. Drag signed poles, adjust strength and Step moves a bounded set of ink particles along the field; starter has two poles. Public static double[] field(double x,double y,double[][] poles): sum strength*(x-px,y-py)/(1+distanceSquared)^1.5; rows [px,py,strength]. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/MagneticInk.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/MagneticInk.java"
+      ],
+      "required_files": [
+        "java/src/toys/MagneticInk.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/MagneticInk.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 39,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-magnetic-ink",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-gravity-orchard",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Gravity Orchard. Drag attractors, scatter particles, Step advances their velocities and positions; show their trails, start with moving particles. Public static double[] pull(double x,double y,double[][] poles): sum mass*(px-x,py-y)/(1+distanceSquared)^1.5. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/GravityOrchard.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/GravityOrchard.java"
+      ],
+      "required_files": [
+        "java/src/toys/GravityOrchard.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/GravityOrchard.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 47,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-gravity-orchard",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-sand-table",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Sand Table. Editable sand/wall/empty canvas, brush selector, initial falling grain, Step moves sand visibly. Public static int[] fall(int[] cells,int width): copy rectangular grid 0 empty,1 sand,2 wall; bottom-up, x ascending, each original grain moves down else down-left else down-right into free cell, at most once. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/SandTable.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/SandTable.java"
+      ],
+      "required_files": [
+        "java/src/toys/SandTable.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/SandTable.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 55,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-sand-table",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-moss-window",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Moss Window. Life-like colored terrarium, click planting, adjustable birth/survival masks, starter blinker, Step evolves. Public static int[] generation(int[] cells,int width,int birth,int survive): bounded binary grid, eight neighbors, no wrapping, masks indexed by neighbor count. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/MossWindow.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/MossWindow.java"
+      ],
+      "required_files": [
+        "java/src/toys/MossWindow.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/MossWindow.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 63,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-moss-window",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-path-loom",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Path Loom. Paint walls, move endpoints; Step searches or reveals next part of a real route, start with a reachable goal. Public static int[] path(int[] cells,int width,int start,int goal): 0 open,1 blocked, shortest four-neighbor path inclusive, neighbor order up,left,right,down; unreachable empty. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/PathLoom.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/PathLoom.java"
+      ],
+      "required_files": [
+        "java/src/toys/PathLoom.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/PathLoom.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 71,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-path-loom",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-paper-river",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Paper River. Editable colored height map, raise/lower brush, pick a source, Step traces a droplet downhill; starter slopes. Public static int[] flow(int[] height,int width,int start): include start, repeatedly select strictly lowest four-neighbor height lower than current, ties by ascending index, stop at local minimum. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/PaperRiver.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/PaperRiver.java"
+      ],
+      "required_files": [
+        "java/src/toys/PaperRiver.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/PaperRiver.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 79,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-paper-river",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-crystal-table",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Crystal Table. Click to plant different colors, Step grows one layer, start with two separated species. Public static int[] grow(int[] cells,int width): simultaneous step fills zero cells adjacent in four directions to any positive species, ties lowest species ID, occupied unchanged. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/CrystalTable.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/CrystalTable.java"
+      ],
+      "required_files": [
+        "java/src/toys/CrystalTable.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/CrystalTable.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 87,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-crystal-table",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-ink-diffusion",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Ink Diffusion. Pigment canvas, click brush, adjustable diffusion rate, starter ink blot, Step diffuses. Public static double[] diffuse(double[] x,int width,double rate): simultaneous conservative four-neighbor diffusion, missing neighbors same as center, rate 0..0.25. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/InkDiffusion.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/InkDiffusion.java"
+      ],
+      "required_files": [
+        "java/src/toys/InkDiffusion.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/InkDiffusion.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 95,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-ink-diffusion",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-orbit-clock",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Orbit Clock. Three adjustable epicycles with visible pen trace; Step advances phase and adds a point, starter has nontrivial orbit. Public static double[] point(double[] radii,double[] rates,double t): sum radius*cos(rate*t), radius*sin(rate*t). Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/OrbitClock.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/OrbitClock.java"
+      ],
+      "required_files": [
+        "java/src/toys/OrbitClock.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/OrbitClock.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 103,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-orbit-clock",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-folded-light",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Folded Light. Kaleidoscope canvas with direct drag drawing, selectable mirror count, Step rotates the actual drawing, starter has visible mark. Public static double[][] copies(double x,double y,int sectors): for each i rotate (x,y) and (x,-y) by 2*pi*i/sectors, in that order. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/FoldedLight.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/FoldedLight.java"
+      ],
+      "required_files": [
+        "java/src/toys/FoldedLight.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/FoldedLight.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 111,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-folded-light",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-bead-abacus",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Bead Abacus. Clickable base-N abacus, base selector, Step increments with visible carry; initial least-significant digit 3 in base 4. Public static int[] increment(int[] digits,int base): little-endian fixed-width digits, increment modulo base^length, base 2..16. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/BeadAbacus.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/BeadAbacus.java"
+      ],
+      "required_files": [
+        "java/src/toys/BeadAbacus.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/BeadAbacus.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 119,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-bead-abacus",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-strange-atlas",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Strange Atlas. Logistic trajectory canvas, sliders for r and seed, show two nearby trajectories; Step extends both. Public static double[] orbit(double seed,double r,int steps): successive x=r*x*(1-x), excluding initial seed; seed 0..1,r 0..4,steps 0..65536. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/StrangeAtlas.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/StrangeAtlas.java"
+      ],
+      "required_files": [
+        "java/src/toys/StrangeAtlas.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/StrangeAtlas.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 127,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-strange-atlas",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-little-language",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Little Language. Editable axiom and rules, colorful string or turtle display, Step rewrites simultaneously. Start with A→AB,B→A. Public static String rewrite(String input,Map<Character,String> rules,int limit): simultaneous char replacement, missing chars retained, reject output exceeding limit before return. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/LittleLanguage.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/LittleLanguage.java"
+      ],
+      "required_files": [
+        "java/src/toys/LittleLanguage.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/LittleLanguage.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 135,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-little-language",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-word-constellations",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Word Constellations. Editable word list, click focus word; radial positions by distinct-letter similarity, Step changes focus, starter five words. Public static double similarity(String a,String b): Jaccard similarity of distinct lowercase Unicode letter code points, both empty=1, ignore nonletters, Locale.ROOT. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/WordConstellations.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/WordConstellations.java"
+      ],
+      "required_files": [
+        "java/src/toys/WordConstellations.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/WordConstellations.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 143,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-word-constellations",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-phrase-press",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Phrase Press. Two editable phrases, output colored by provenance, Step rotates second phrase before weaving, starter nonempty distinct phrases. Public static String weave(String a,String b): alternate whitespace-delimited tokens A then B, preserve leftovers, collapse whitespace, empty allowed. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/PhrasePress.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/PhrasePress.java"
+      ],
+      "required_files": [
+        "java/src/toys/PhrasePress.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/PhrasePress.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 151,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-phrase-press",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-string-orchard",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: String Orchard. Editable parents, split control, Step breeds and adds actual child lineage; colorful ancestry cards, starter distinct strings. Public static String cross(String a,String b,int split): prefix of a through split then suffix of b starting at min(split,b.length()); split 0..a.length(). Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/StringOrchard.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/StringOrchard.java"
+      ],
+      "required_files": [
+        "java/src/toys/StringOrchard.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/StringOrchard.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 159,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-string-orchard",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-color-mill",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Color Mill. Two color controls, blend slider and large painted swatch strip. Step moves interpolation along palette; starter distinct colors. Public static int mix(int a,int b,double t): packed 0xRRGGBB, linear interpolation of each byte with Math.round, t 0..1. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/ColorMill.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ColorMill.java"
+      ],
+      "required_files": [
+        "java/src/toys/ColorMill.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ColorMill.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 167,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-color-mill",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-tile-weaver",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Tile Weaver. Editable tile grid with palette; Step rotates rows alternately left and right, show evolving mosaic. Starter nonuniform. Public static int[] weave(int[] cells,int width): circularly shift even rows right one, odd rows left one, preserve input. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/TileWeaver.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/TileWeaver.java"
+      ],
+      "required_files": [
+        "java/src/toys/TileWeaver.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/TileWeaver.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 175,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-tile-weaver",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-signal-garden",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Signal Garden. Mouse-editable sample canvas, adjustable smoothing window, show original and filtered curves, Step replaces current signal with smoothed one; initial spike. Public static double[] smooth(double[] x,int radius): average available neighbors within radius including center, clipped at edges, radius nonnegative. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/SignalGarden.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/SignalGarden.java"
+      ],
+      "required_files": [
+        "java/src/toys/SignalGarden.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/SignalGarden.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 183,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-signal-garden",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-echo-mirror",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Echo Mirror. Draw pulse samples, adjust delay and decay, Step mixes one delayed copy into a fixed display buffer, initial pulse. Visual only; no device dependency. Public static double[] echo(double[] x,int delay,double gain): y[i]=x[i]+gain*x[i-delay] where i>=delay, same length, delay positive. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/EchoMirror.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/EchoMirror.java"
+      ],
+      "required_files": [
+        "java/src/toys/EchoMirror.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/EchoMirror.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 191,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-echo-mirror",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-tiny-compass",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Tiny Compass. A turtle canvas with step length and turn controls, Step advances and leaves a trail, starter path and heading. Public static double[] move(double x,double y,double heading,double distance): [x+cos(heading)*distance,y+sin(heading)*distance], radians. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/TinyCompass.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/TinyCompass.java"
+      ],
+      "required_files": [
+        "java/src/toys/TinyCompass.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/TinyCompass.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 199,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-tiny-compass",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
+    },
+    {
+      "id": "discovery-domino-garden",
+      "kind": "code",
+      "lane": "cultivation",
+      "planner_priority": true,
+      "objective": "NEW PLAYABLE TOY: Domino Garden. Editable grid of upright and fallen dominoes, click to topple, Step propagates adjacent topples synchronously; starter chain. Public static int[] topple(int[] cells,int width): 0 empty,1 upright,2 fallen; upright becomes fallen if any four-neighbor was fallen, all else unchanged. Public static JPanel createPanel() builds a fresh headless-safe Swing panel without opening a window or starting timers; public static void show() opens a JFrame titled exactly as specified, DISPOSE_ON_CLOSE, using shared.Theme.install/frame, with createPanel as content (BorderLayout root), and public static void main(String[] args) invokes show on EDT. Step and Reset buttons with exact labels. Store a deterministic String snapshot of actual visible model state as panel client property toy-state on construction and each model edit; Step changes it through the tested model operation; Reset restores exact initial snapshot. Visible custom-painted canvas, real controls, instant first interaction, no score/time pressure, no setup, bounded state, no external calls. Use shared.UsageTelemetry.nativeOperation with existing step/reset IDs when attached to a JFrame; use nativeInput and existing mutate/compare/render etc for deliberate canvas interactions, no private content, report caught errors. All explicit action labels limited to existing allowlisted Step/Reset/Start/Pause/Mutate/Compare/Run/Clear/Inspect/Refresh/Breed. No hidden clock or background work in acceptance.",
+      "acceptance": [
+        "Pass pinned supervisor model and actual Swing Step/Reset interaction fixture. Entire toy lives in assigned Java source; no framework, no shared source edits. The displayed state must use the model; no fake counters or placeholder UI."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/toys/DominoGarden.java",
+        "java/tests/SupervisorDiscoveryToys.java",
+        "java/src/shared/Theme.java",
+        "java/src/shared/UsageTelemetry.java"
+      ],
+      "write_scope": [
+        "java/src/toys/DominoGarden.java"
+      ],
+      "required_files": [
+        "java/src/toys/DominoGarden.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/DominoGarden.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 1,
+          "count": 22
+        },
+        {
+          "path": "java/tests/SupervisorDiscoveryToys.java",
+          "start": 207,
+          "count": 8
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "acceptance_test": {
+        "profile": "discovery-domino-garden",
+        "fixture_blob": "e36129475f0f971579490b42a976e04cc2400c67"
+      }
     }
   ]
 }
