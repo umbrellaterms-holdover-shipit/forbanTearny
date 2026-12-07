@@ -54,6 +54,28 @@ public final class AntNativeSourceTest {
             check(restored.prompt(a).contains("Recovered rejection"),"Archived rejected reasoning not recovered");
             check(AntManagementReport.category("Three unusable native source responses: Output token allowance exhausted before completion").equals("output_token_limit"),"Token limit mislabeled as spending");
         }finally{AntWorkspace.removeTree(folder);}
+        check(!AntWorkspace.meaningfulChange(a,source.getBytes(java.nio.charset.StandardCharsets.UTF_8),source.stripTrailing().getBytes(java.nio.charset.StandardCharsets.UTF_8)),"Newline-only change accepted");
+        check(AntWorkspace.meaningfulChange(a,source.getBytes(java.nio.charset.StandardCharsets.UTF_8),"class A { int x; }".getBytes(java.nio.charset.StandardCharsets.UTF_8)),"Real Java change ignored");
+        String passage="java/src/capabilities/PassageMaterial.java";
+        String protectedPath="java/src/capabilities/AntColony.java";
+        String privatePath="java/src/shared/PlaygroundCredentials.java";
+        var selected=AntJavaContext.select(List.of(passage,protectedPath,privatePath),"java/src/capabilities/Recipes.java",
+            "cannot find symbol: method fromText; location: class PassageMaterial", "PassageMaterial AntColony PlaygroundCredentials");
+        check(selected.equals(List.of(passage)),"Diagnostic lookup failed or exposed protected files");
+        var checkout=java.nio.file.Files.createTempDirectory("ant-context-");
+        try{
+            var target="java/src/capabilities/Recipes.java";
+            var f=checkout.resolve(passage);java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f,"package capabilities; public class PassageMaterial { public static PassageMaterial of(String s){return null;} }");
+            AntWorkspace.git(checkout,"init","-q");
+            AntWorkspace.git(checkout,"add",passage);
+            AntWorkspace.git(checkout,"-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture");
+            var work=AntWorkspace.live(checkout,AntWorkspace.revision(checkout),List.of(target),checkout.resolve(".worker-ants/test"));
+            String context=AntJavaContext.gather(work,target,"location: class PassageMaterial","",new HashSet<>());
+            check(context.contains("PassageMaterial of(String s)")&&work.evidence.contains(passage),"Real factory method not supplied");
+            try{work.check(passage,true);throw new AssertionError("Lookup granted write access");}catch(IllegalArgumentException expected){}
+            try{work.current(passage);throw new AssertionError("Lookup widened model read tool scope");}catch(IllegalArgumentException expected){}
+        }finally{AntWorkspace.removeTree(checkout);}
         System.out.println("AntNativeSourceTest passed");
     }
 }
