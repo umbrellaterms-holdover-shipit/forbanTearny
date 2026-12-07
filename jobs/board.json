@@ -79,7 +79,10 @@
         }
       ],
       "max_calls": 20,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "admission_after": [
+        "kanban-first-repair-model"
+      ]
     },
     {
       "id": "kanban-first-canvas",
@@ -172,7 +175,10 @@
         }
       ],
       "max_calls": 20,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "admission_after": [
+        "kanban-first-repair-model"
+      ]
     },
     {
       "id": "kanban-first-assemble",
@@ -4080,8 +4086,6 @@
       ],
       "depends_on": [
         "kanban-first-model",
-        "kanban-first-store",
-        "kanban-first-card-editor",
         "kanban-first-canvas"
       ],
       "scope": [
@@ -4197,7 +4201,8 @@
         "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
       ],
       "depends_on": [
-        "kanban-first-repair-model"
+        "kanban-first-repair-model",
+        "kanban-first-store"
       ],
       "scope": [
         "java/src/capabilities/KanbanStore.java",
@@ -4253,7 +4258,8 @@
         "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
       ],
       "depends_on": [
-        "kanban-first-repair-model"
+        "kanban-first-repair-model",
+        "kanban-first-card-editor"
       ],
       "scope": [
         "java/src/toys/KanbanCardEditor.java",
