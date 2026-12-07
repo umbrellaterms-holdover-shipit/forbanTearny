@@ -1,4 +1,5 @@
 import capabilities.KeflexBits;
+import capabilities.GenomeMaskBlend;
 import java.io.*;
 import java.nio.file.*;
 import java.security.*;
@@ -96,12 +97,7 @@ final class Genome {
         try{
             try(var ar=new Reader(a);var br=new Reader(b);var sr=new Reader(soil);
                 var out=new BufferedOutputStream(Files.newOutputStream(tmp))){
-                long p=soil.size==0?0:Math.floorMod(offset,soil.size);
-                for(long i=0;i<length;i++){
-                    int mask=sr.at(p),v=(ar.at(i)&mask)|(br.at(i)&~mask);
-                    if(v!=0)last=i+1;out.write(v);
-                    if(soil.size>0&&++p==soil.size)p=0;
-                }
+                last=GenomeMaskBlend.stream(length,soil.size,offset,ar,br,sr,out);
             }
             try(var f=new RandomAccessFile(tmp.toFile(),"rw")){f.setLength(last);}
             return publish(tmp);

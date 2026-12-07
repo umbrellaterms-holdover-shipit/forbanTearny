@@ -82,7 +82,7 @@ public final class GenefallBrain {
         Body before=grow(parent);var bits=new FileCreature.Bits(Genefall.expression(parent,73),Math.floorMod(attempt,64));
         for(int i=0;i<32;i++){
             byte[] child=parent.clone();int pos=(int)Math.floorMod(attempt*37+i*19+bits.next(16),child.length);
-            child[pos]^=(byte)(1<<((bits.next(3)+i)%8));
+            FileCreature.flip(child,pos,(int)((bits.next(3)+i)%8));
             if(!grow(child).equals(before))return child;
         }
         return null;

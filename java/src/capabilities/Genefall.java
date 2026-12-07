@@ -98,9 +98,9 @@ public final class Genefall {
         /** Maritime Age Genome.cross: (a & soil) | (b & ~soil), zero padding,
          * circular soil reading. Mutation is needed even for the lone founder. */
         public Gene breed(Gene a,Gene b,Gene soil,long key){
-            int n=Math.max(a.data.length,b.data.length);byte[] result=new byte[n];var m=soil.read(key);
-            for(int i=0;i<n;i++){int av=i<a.data.length?a.data[i]&255:0,bv=i<b.data.length?b.data[i]&255:0,mask=(int)m.next(8);result[i]=(byte)((av&mask)|(bv&~mask));}
-            int pos=(int)Math.floorMod(key+m.next(16),(long)n);result[pos]^=(byte)(1<<(int)m.next(3));
+            var m=soil.read(key);
+            byte[] result=GenomeMaskBlend.blendGenerated(a.data,b.data,i->(int)m.next(8));
+            int pos=(int)Math.floorMod(key+m.next(16),(long)result.length);FileCreature.flip(result,pos,(int)m.next(3));
             return register(result,a.id,b.id);
         }
     }

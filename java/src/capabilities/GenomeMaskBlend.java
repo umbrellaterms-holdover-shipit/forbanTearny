@@ -1,60 +1,45 @@
 package capabilities;
 
-import java.util.Objects;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.function.IntUnaryOperator;
 
-/**
- * Blends two byte arrays under a bitwise mask.
- * <p>
- * The result length is the maximum of the two parent arrays. For indices beyond
- * a parent's length, missing bytes are treated as zero. The mask is cycled
- * repeatedly (nonempty required). For each bit position, if the corresponding
- * mask bit is 1 the result bit is taken from parent {@code a}, otherwise from
- * parent {@code b}.
- * <p>
- * Caller inputs are not modified.
- */
+/** Shared bit-mask arithmetic. Length, mask policy, randomness and trimming
+ * belong to the caller; none of these operations modifies the parent bytes. */
 public final class GenomeMaskBlend {
-
-    private GenomeMaskBlend() {
-        // utility class
+    private GenomeMaskBlend(){}
+    public static int combine(int a,int b,int mask){
+        return ((a&mask)|(b&~mask))&255;
     }
-
-    /**
-     * Blends two byte arrays using a cyclic bit mask.
-     *
-     * @param a    first parent (null treated as empty)
-     * @param b    second parent (null treated as empty)
-     * @param mask cyclic mask, must be non-null and non-empty
-     * @return blended byte array
-     * @throws IllegalArgumentException if mask is null or empty
-     */
-    public static byte[] blend(byte[] a, byte[] b, byte[] mask) {
-        // treat null parents as zero-length
-        if (a == null) a = new byte[0];
-        if (b == null) b = new byte[0];
-        if (mask == null || mask.length == 0) {
-            throw new IllegalArgumentException("mask must be non-null and non-empty");
-        }
-
-        int len = Math.max(a.length, b.length);
-        byte[] result = new byte[len];
-        int maskLen = mask.length;
-
-        for (int i = 0; i < len; i++) {
-            // parent bytes at this index (0 if beyond length)
-            int aByte = i < a.length ? (a[i] & 0xFF) : 0;
-            int bByte = i < b.length ? (b[i] & 0xFF) : 0;
-            int maskByte = mask[i % maskLen] & 0xFF;
-
-            // combine bit by bit
-            int resByte = 0;
-            for (int bit = 0; bit < 8; bit++) {
-                int maskBit = (maskByte >> bit) & 1;
-                int srcBit = (maskBit == 1) ? (aByte >> bit) & 1 : (bByte >> bit) & 1;
-                resByte |= (srcBit << bit);
-            }
-            result[i] = (byte) resByte;
+    public static byte[] blend(byte[] a,byte[] b,byte[] mask){
+        if(a==null)a=new byte[0];
+        if(b==null)b=new byte[0];
+        if(mask==null||mask.length==0)throw new IllegalArgumentException("mask must be non-null and non-empty");
+        return blendGenerated(a,b,i->mask[i%mask.length]&255);
+    }
+    /** One mask draw per output byte, in order, including zero-padded bytes. */
+    public static byte[] blendGenerated(byte[] a,byte[] b,IntUnaryOperator masks){
+        byte[] result=new byte[Math.max(a.length,b.length)];
+        for(int i=0;i<result.length;i++){
+            int mask=masks.applyAsInt(i);
+            result[i]=(byte)combine(i<a.length?a[i]&255:0,i<b.length?b[i]&255:0,mask);
         }
         return result;
+    }
+    /** Stream cyclic-soil crossover without whole-genome allocation. Readers
+     * supply zero for missing bytes. Empty soil selects the second parent.
+     * Return the last nonzero end offset; caller decides whether to trim. */
+    public static long stream(long length,long soilLength,long offset,
+            KeflexBits.ByteReader<IOException> a,KeflexBits.ByteReader<IOException> b,
+            KeflexBits.ByteReader<IOException> soil,OutputStream out)throws IOException{
+        if(length<0||soilLength<0)throw new IllegalArgumentException("Negative genome length");
+        long p=soilLength==0?0:Math.floorMod(offset,soilLength),last=0;
+        for(long i=0;i<length;i++){
+            int mask=soil.at(p),v=combine(a.at(i),b.at(i),mask);
+            if(v!=0)last=i+1;
+            out.write(v);
+            if(soilLength>0&&++p==soilLength)p=0;
+        }
+        return last;
     }
 }

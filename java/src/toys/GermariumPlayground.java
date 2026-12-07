@@ -57,11 +57,11 @@ public final class GermariumPlayground {
         if(!toy.ready()){debounce.restart();return;}
         byte[] aa=a,bb=b;int share=blend.getValue(),s=(Integer)seed.getValue();String text=wordLines();
         toy.use("Crossing the two parents…",()->{
-            byte[] next=new byte[Math.max(aa.length,bb.length)];SplittableRandom rng=new SplittableRandom(s);
-            for(int i=0;i<next.length;i++){
+            SplittableRandom rng=new SplittableRandom(s);
+            byte[] next=GenomeMaskBlend.blendGenerated(aa,bb,i->{
                 int mask=0;for(int bit=0;bit<8;bit++)if(rng.nextInt(100)<share)mask|=1<<bit;
-                next[i]=(byte)((NativeKeflex.at(aa,i)&mask)|(NativeKeflex.at(bb,i)&~mask));
-            }
+                return mask;
+            });
             return calculate(aa,bb,next,text,s);
         },v->{child=v.child;display(v);});
     }
@@ -75,11 +75,11 @@ public final class GermariumPlayground {
     }
     private void mutate(){
         if(!toy.ready())return;byte[] next=child.clone();SplittableRandom random=new SplittableRandom();
-        for(int i=0;i<Math.min(16,next.length);i++){int index=random.nextInt(next.length);next[index]^=(byte)(1<<random.nextInt(8));}
+        for(int i=0;i<Math.min(16,next.length);i++){int index=random.nextInt(next.length);FileCreature.flip(next,index,random.nextInt(8));}
         child=next;recompute();
     }
     private void flip(int byteIndex){
-        if(!toy.ready()||byteIndex<0||byteIndex>=child.length)return;byte[] next=child.clone();next[byteIndex]^=1;child=next;selected.setText("Flipped bit 0 of byte "+byteIndex);recompute();
+        if(!toy.ready()||byteIndex<0||byteIndex>=child.length)return;byte[] next=child.clone();FileCreature.flip(next,byteIndex,0);child=next;selected.setText("Flipped bit 0 of byte "+byteIndex);recompute();
     }
     private void ingest(){
         if(!toy.ready())return;String text=JOptionPane.showInputDialog(toy.frame,"Feed the expressed genome some text.","water");if(text!=null)feed(text);

@@ -46,20 +46,13 @@ public final class FilePond {
          * A derived region is no longer represented as an unchanged source-file region. */
         public Genome ingest(byte[] other,int pointer){
             if(other.length<1||other.length>WINDOW_BYTES)throw new IllegalArgumentException("Invalid meal");
-            int n=Math.max(bytes.length,other.length),shift=Math.floorMod(pointer,n);
-            byte[] result=new byte[n];
-            for(int i=0;i<bytes.length;i++)result[(i+shift)%n]=bytes[i];
-            for(int i=0;i<other.length;i++)result[i]^=other[i];
+            byte[] result=KeflexBits.ingest(bytes,other,pointer);
+            int n=result.length;
             return new Genome(name.endsWith(" · fed")?name:name+" · fed",null,n,0,result);
         }
         public static Genome cross(Genome a,Genome b,Random random){
-            int n=Math.max(a.bytes.length,b.bytes.length);
-            byte[] result=new byte[n];
-            for(int i=0;i<n;i++){
-                int mask=random.nextInt(256),av=i<a.bytes.length?a.bytes[i]&255:0,bv=i<b.bytes.length?b.bytes[i]&255:0;
-                result[i]=(byte)((av&mask)|(bv&~mask));
-            }
-            return new Genome("Hybrid",null,n,0,result);
+            byte[] result=GenomeMaskBlend.blendGenerated(a.bytes,b.bytes,i->random.nextInt(256));
+            return new Genome("Hybrid",null,result.length,0,result);
         }
     }
     /** Uniform reservoir choice among eligible regular files in an explicitly selected folder. */

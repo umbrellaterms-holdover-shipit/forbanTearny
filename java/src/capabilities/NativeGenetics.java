@@ -35,7 +35,7 @@ public final class NativeGenetics {
             if(mode.equals("file"))m=NativeKeflex.at(soil,i);
             else if(share==0||share==100)m=share==100?255:0;
             else{m=0;for(int j=0;j<8;j++)if(rng.nextInt(100)<share)m|=1<<j;}
-            applied[i]=(byte)m;next[i]=(byte)((NativeKeflex.at(a,i)&m)|(NativeKeflex.at(b,i)&~m));bits+=Integer.bitCount(m);
+            applied[i]=(byte)m;next[i]=(byte)GenomeMaskBlend.combine(NativeKeflex.at(a,i),NativeKeflex.at(b,i),m);bits+=Integer.bitCount(m);
         }
         child=next;mask=applied;aBits=bits;
     }
@@ -46,12 +46,12 @@ public final class NativeGenetics {
         SplittableRandom rng=new SplittableRandom(seed);Set<Long> positions=new HashSet<>();
         // Floyd sampling: exactly count distinct positions, even for tiny genomes.
         for(long j=total-count;j<total;j++){long t=rng.nextLong(j+1);if(!positions.add(t))positions.add(j);}
-        for(long bit:positions){child[(int)(bit/8)]^=(byte)(1<<(bit%8));if(!changed.add(bit))changed.remove(bit);}
+        for(long bit:positions){FileCreature.flip(child,(int)(bit/8),(int)(bit%8));if(!changed.add(bit))changed.remove(bit);}
     }
     public void resetMutations() {
         if (child == null) throw new IllegalStateException("Breed an offspring first");
         for (long bit : changed) {
-            child[(int)(bit / 8)] ^= (byte)(1 << (bit % 8));
+            FileCreature.flip(child,(int)(bit/8),(int)(bit%8));
         }
         changed.clear();
     }
