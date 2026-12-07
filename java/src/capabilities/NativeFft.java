@@ -42,4 +42,23 @@ public final class NativeFft {
     public static void multiply(double[] a,double[] b,double[] c,double[] d){
         for(int i=0;i<a.length;i++){double r=a[i]*c[i]-b[i]*d[i];b[i]=a[i]*d[i]+b[i]*c[i];a[i]=r;}
     }
+    /** Linear convolution via FFT for nontrivial lengths. */
+    public static double[] convolve(double[] a, double[] b) {
+        if (a == null || b == null) throw new NullPointerException("Inputs must not be null");
+        int aLen = a.length, bLen = b.length;
+        if (aLen == 0 || bLen == 0) return new double[0];
+        int n = aLen + bLen - 1;
+        int L = powerOfTwo(n);
+        double[] re1 = new double[L], im1 = new double[L];
+        double[] re2 = new double[L], im2 = new double[L];
+        System.arraycopy(a, 0, re1, 0, aLen);
+        System.arraycopy(b, 0, re2, 0, bLen);
+        transform(re1, im1, false);
+        transform(re2, im2, false);
+        multiply(re1, im1, re2, im2);
+        transform(re1, im1, true);
+        double[] result = new double[n];
+        System.arraycopy(re1, 0, result, 0, n);
+        return result;
+    }
 }

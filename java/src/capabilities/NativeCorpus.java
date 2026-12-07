@@ -313,7 +313,14 @@ public final class NativeCorpus {
         BasicFileAttributes attrs=Files.readAttributes(file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
         if(!attrs.isRegularFile()||attrs.size()<1||attrs.size()>CorpusImport.limit(file)){increment(counts,"skipped");return;}
         String path=file.toRealPath().toString();long mtime=attrs.lastModifiedTime().toMillis(),size=attrs.size();
-        Source old=locked(()->readSource(manifest(path)));
+        Source old = locked(() -> {
+            // Use cached catalog to avoid reading manifest for unchanged files.
+            if (store.catalog != null) {
+                Source cached = store.catalog.get(path);
+                if (cached != null) return cached;
+            }
+            return readSource(manifest(path));
+        });
         if(old!=null&&old.modified==mtime&&old.size==size){increment(counts,"unchanged");return;}
         String id=UUID.randomUUID().toString();Path stage=dir.resolve("segments").resolve(id);Files.createDirectory(stage);
         boolean[] published={false};
