@@ -88,7 +88,7 @@ public final class AntColony {
     }
     static String instructionKey(Map<?,?> job,String revision,boolean mechanical){
         Map<String,Object> instruction=new LinkedHashMap<>();
-        job.forEach((k,v)->{if(!Set.of("plan_ref","admission_after").contains(k))instruction.put(String.valueOf(k),v);});
+        job.forEach((k,v)->{if(!Set.of("plan_ref","admission_after","planner_hint").contains(k))instruction.put(String.valueOf(k),v);});
         return digestText(Json.write(instruction)+"\n"+(mechanical?revision:"instruction"));
     }
     List<Job> board(String rev)throws Exception{
@@ -99,6 +99,8 @@ public final class AntColony {
         Map<String,Job> byId=new LinkedHashMap<>();
         for(Object raw:rows){
             Map<?,?> j=map(raw);String id=text(j,"id"),kind=text(j,"kind"),lane=text(j,"lane"),objective=text(j,"objective");
+            if(j.containsKey("planner_hint")&&(!(j.get("planner_hint") instanceof String hint)||hint.isBlank()||hint.length()>2400))
+                throw new IllegalArgumentException("Invalid planner_hint");
             if(j.containsKey("max_calls")&&(!(j.get("max_calls") instanceof Number n)||n.doubleValue()!=n.longValue()||n.longValue()<1||n.longValue()>32))
                 throw new IllegalArgumentException("max_calls must be an integer 1–32");
             if(!id.matches("[a-z0-9][a-z0-9-]{0,63}")||byId.containsKey(id)||objective.isBlank()||

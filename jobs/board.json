@@ -661,7 +661,8 @@
       "resume_files": {
         "java/src/capabilities/NativeBooleanQuery.java": "28923c9c8590d1c7a1ac72ba6239d08eeb52bde2af1518a5ed05da6d7adee8d3",
         "java/tests/NativeBooleanQueryTest.java": "f881abedaf0f54547bcc20af11935dcacb3e1a69c517d070a29cee553909644c"
-      }
+      },
+      "planner_hint": "Latest repeated diagnostics are type/signature mismatch in NativeBooleanQueryTest.java lines 64,65,71,72,78,79,85,91,92,98,99,105. Resume actual saved source. Read the implementation's public method and result declarations and the failing test range together in one batch. Correct tests/call signatures and missing symbols against the actual Java 17 API; do not re-read NativeCorpus (independent evaluator) or rewrite both files blindly. Preserve meaningful acceptance checks. Run verify after a concrete scoped edit. If exact compiler errors persist, report the unresolved signature rather than repeating reads."
     },
     {
       "id": "build-22-graph-traversal",
@@ -1003,7 +1004,11 @@
         }
       ],
       "max_calls": 16,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "admission_after": [
+        "review-corpus-ranking-oracle",
+        "review-corpus-benchmark-phases"
+      ]
     },
     {
       "id": "c02-latest-work-queue",
@@ -3572,7 +3577,8 @@
         }
       ],
       "max_calls": 16,
-      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
+      "planner_hint": "Stop rereading the engine. The snapshot contract is already known: Map<String,Object> with limit=configured concurrency; active=list of maps id/kind/phase/calls; jobs=list of maps id/kind/lane/objective/status/blocker/report/depends_on/delivery; delivery staged and matching_checkout counts; budget calls/spent/estimated/reserved/cap/unknown/prior_unknown/reconciled (monetary fields integer microdollars); admission ready/dependencies/unfinished/done/write_wait/attempted/other/running/slices/slice_cap; events seq/job/phase/detail. No exact semaphore occupancy field: count thinking phases as observed thinking slices only. Implement the two scoped files NOW as a pure immutable presentation adapter with synthetic fixture matching acceptance. Missing data remains unknown, no engine edits. Only read another file if needed to resolve one concrete API question. This is not a request to investigate."
     },
     {
       "id": "c03-dashboard-dials",
@@ -4508,6 +4514,159 @@
         }
       ],
       "max_calls": 8,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "review-thought-collisions-contract",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Repair the recovered offline ThoughtCollisions prompt and candidate parser contract.",
+      "acceptance": [
+        "Existing explicit test calls parseCollisionResponse(null,...) but implementation dereferences response.trim(). Correct null/empty handling, bounded input/output and deterministic malformed/repeated candidate handling. Reject multi-line explanations or list responses as invalid rather than accepting arbitrary text as a collision. Preserve the recovered creative prompt constants and exact source associations; do not claim semantic novelty is proven by string matching.",
+        "Expose explicit source versus synthesized candidate provenance without changing current public accessors. Tests cover null, whitespace, sentinel, duplicate source, over-limit, malformed and valid fragment. No network.",
+        "Java 17, standalone explicit throw-on-failure main tests, no new dependencies or paid runtime requests. Preserve existing API compatibility and actual evidence; compile is not a behavioral pass."
+      ],
+      "depends_on": [
+        "c09-association-collisions"
+      ],
+      "scope": [
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/tests/ThoughtCollisionsTest.java",
+        "scratch/thought/novel_thought_pipeline.py",
+        "java/src/capabilities/PassageMaterial.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/tests/ThoughtCollisionsTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/tests/ThoughtCollisionsTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/ThoughtCollisions.java",
+        "java/tests/ThoughtCollisionsTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/ThoughtCollisions.java",
+          "start": 1,
+          "count": 140
+        },
+        {
+          "path": "java/tests/ThoughtCollisionsTest.java",
+          "start": 1,
+          "count": 140
+        },
+        {
+          "path": "scratch/thought/novel_thought_pipeline.py",
+          "start": 1,
+          "count": 140
+        },
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 140
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "review-corpus-ranking-oracle",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Make the ranking fixture actually verify search semantics rather than merely calculate unused expected values.",
+      "acceptance": [
+        "Current test compares locator to absolute source filename, although NativeCorpus exposes separate source and locator fields. Compare actual source path and exact locator format, and resolve each returned id through passage(). Use independent BM25 expected score calculation to derive expected order/tie groups and compare actual ranking; public search does not expose score, so explicitly document that limitation rather than inventing scores. Do not change production engine.",
+        "Check distinct term frequencies/lengths, rare/common terms, AND/phrases, replacement/reopen, deterministic tie handling consistent with actual contract. No hardcoded unverified numerical comments.",
+        "Java 17, standalone explicit throw-on-failure main tests, no new dependencies or paid runtime requests. Preserve existing API compatibility and actual evidence; compile is not a behavioral pass."
+      ],
+      "depends_on": [
+        "c01-corpus-ranking-fixture"
+      ],
+      "scope": [
+        "java/tests/NativeCorpusRankingTest.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "java/src/capabilities/CorpusImport.java",
+        "java/src/capabilities/CorpusRouting.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/tests/NativeCorpusRankingTest.java"
+      ],
+      "required_changed_files": [
+        "java/tests/NativeCorpusRankingTest.java"
+      ],
+      "write_scope": [
+        "java/tests/NativeCorpusRankingTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/tests/NativeCorpusRankingTest.java",
+          "start": 1,
+          "count": 140
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 140
+        },
+        {
+          "path": "java/src/capabilities/CorpusImport.java",
+          "start": 1,
+          "count": 140
+        },
+        {
+          "path": "java/src/capabilities/CorpusRouting.java",
+          "start": 1,
+          "count": 140
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "review-corpus-benchmark-phases",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Separate real uncontended and concurrent indexing measurements and bound benchmark resource cleanup.",
+      "acceptance": [
+        "Current uncontended_ns and writer_completion_ns measure the SAME writer while concurrent queries run. Use separate fresh index paths with identical synthetic corpus, a writer-only phase and a concurrent search phase. Measure completion inside writer, retain comparison metrics and label phase honestly. Measure cancellation from signal after a processing-start barrier; distinguish cancellation, successful completion, timeout and unexpected failure.",
+        "All executor lifetimes enclosed in finally, including heapSampler and cancellation executor; bounded shutdown and temp cleanup without racing live tasks. Never swallow unexpected exceptions as successful cancellation. Report actual numeric values, with missing measurements explicit; no fabricated performance gains.",
+        "Java 17, standalone explicit throw-on-failure main tests, no new dependencies or paid runtime requests. Preserve existing API compatibility and actual evidence; compile is not a behavioral pass."
+      ],
+      "depends_on": [
+        "c01-benchmark-measurement-quality"
+      ],
+      "scope": [
+        "java/tests/NativeCorpusBenchmark.java",
+        "java/src/capabilities/NativeCorpus.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/tests/NativeCorpusBenchmark.java"
+      ],
+      "required_changed_files": [
+        "java/tests/NativeCorpusBenchmark.java"
+      ],
+      "write_scope": [
+        "java/tests/NativeCorpusBenchmark.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/tests/NativeCorpusBenchmark.java",
+          "start": 1,
+          "count": 140
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 1,
+          "count": 140
+        }
+      ],
+      "max_calls": 16,
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     }
   ]

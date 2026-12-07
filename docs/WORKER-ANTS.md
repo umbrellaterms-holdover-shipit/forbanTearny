@@ -116,3 +116,7 @@ A reviewed-test receipt that reached execution and failed is retained without au
 ## Conversation-audit compatibility
 
 The planner can add admission_after board dependencies without invalidating an existing paid instruction key; combined dependencies are validated by the normal cycle check. This affects new admissions, not already-running slices. Use only for scheduling, not changing objective/scope. Supported single mutation aliases (create, replace, replace-all, move, copy) normalize to ordinary actions before existing command validation; no additional write permissions, no hash or count bypass. Full provider responses remain archived. Synthetic command compatibility fixture pending execution.
+
+## Directed planner hints
+
+Optional planner_hint is a bounded nonempty string (at most 2400 characters) in the board job, included verbatim in the complete assignment prompt. It clarifies the same objective/scope/acceptance based on observed evidence; never use it to change authority. It is excluded from instruction identity, like admission_after, so existing paid candidates and receipts are retained. Ordinary tool scopes and verification remain unchanged. Already running model slices retain their previously loaded job. No automatic paid retry or budget changes introduced.
