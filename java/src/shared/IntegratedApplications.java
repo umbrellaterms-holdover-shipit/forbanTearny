@@ -85,10 +85,25 @@ public final class IntegratedApplications {
         }
         return List.copyOf(result);
     }
+    // Each child application declares only the shared sources it actually consumes.
+    // The normal Playground build already compiles these files in java/src.
+    static List<String> sharedSources(App app){
+        return switch(app){
+            case GANGLION -> List.of("capabilities/NativeFileChannel.java","capabilities/BodyIpc.java");
+            default -> List.of();
+        };
+    }
     static List<Path> sources(Layout layout)throws IOException{
-        List<Path> paths=files(layout.sources,roots(layout.app,layout.sources,layout.oxygen),".java");
+        List<Path> paths=new ArrayList<>(files(layout.sources,roots(layout.app,layout.sources,layout.oxygen),".java"));
         if(paths.isEmpty())throw new IOException("No local Java sources");
-        return paths;
+        Path common=layout.sources.getParent().getParent().resolve("java/src");
+        for(String relative:sharedSources(layout.app)){
+            Path file=child(common,relative);
+            if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||!file.toRealPath().startsWith(common.toRealPath()))
+                throw new IOException("Missing canonical shared source: "+relative);
+            paths.add(file);
+        }
+        return List.copyOf(paths);
     }
     static boolean javafx(Path jar){return jar.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("javafx");}
     static boolean runtimeJar(App app,Path jar){
@@ -167,10 +182,10 @@ public final class IntegratedApplications {
     static void hash(MessageDigest d,String s){d.update(s.getBytes(StandardCharsets.UTF_8));d.update((byte)0);}
     static String fingerprint(Layout l,List<Path> source,List<Path> jars,List<Path> resource)throws Exception{
         MessageDigest d=MessageDigest.getInstance("SHA-256");
-        hash(d,"playground-app-build-2");hash(d,l.app.name());hash(d,l.jdk.toString());
+        hash(d,"playground-app-build-3");hash(d,l.app.name());hash(d,l.jdk.toString());
         Path release=l.jdk.resolve("release");
         if(Files.isRegularFile(release))d.update(Files.readAllBytes(release));
-        for(Path p:source){hash(d,l.sources.relativize(p).toString());d.update(Files.readAllBytes(p));}
+        for(Path p:source){hash(d,l.sources.getParent().getParent().relativize(p).toString());byte[] bytes=Files.readAllBytes(p);hash(d,Integer.toString(bytes.length));d.update(bytes);}
         for(Path p:resource){hash(d,l.sources.relativize(p).toString());d.update(Files.readAllBytes(p));}
         for(Path p:jars){hash(d,p.toString());hash(d,Files.size(p)+":"+Files.getLastModifiedTime(p).toMillis());}
         return HexFormat.of().formatHex(d.digest());

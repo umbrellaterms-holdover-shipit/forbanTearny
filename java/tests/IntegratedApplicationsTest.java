@@ -15,7 +15,9 @@ public final class IntegratedApplicationsTest {
         try{
             Path root=base.resolve("forbanTearny"),ganglion=base.resolve("Ganglion"),maritime=base.resolve("MaritimeAge"),chatterbox=base.resolve("Chatterbox");
             Files.createDirectories(root);
-            String original="public class Ganglion { public static void main(String[] a) { System.out.println(\"fixture\"); } }";
+            String original="public class Ganglion { public static void main(String[] a) { System.out.println(capabilities.BodyIpc.value()); } }";
+            write(root,"java/src/capabilities/NativeFileChannel.java","package capabilities; public class NativeFileChannel { public static String value(){return \"fixture\";} }");
+            write(root,"java/src/capabilities/BodyIpc.java","package capabilities; public class BodyIpc { public static String value(){return NativeFileChannel.value();} }");
             write(root,"applications/Ganglion/src/Ganglion.java",original);
             write(root,"applications/Ganglion/PLAYGROUND-SOURCE.txt","fixture");
             write(ganglion,"src/Ganglion.java",original);
@@ -35,6 +37,14 @@ public final class IntegratedApplicationsTest {
             check(Files.readString(first.log()).contains("fixture"),"real main executed");
             var next=IntegratedApplications.open(IntegratedApplications.prepare(root,IntegratedApplications.App.GANGLION,jdk));
             check(!next.rebuilt()&&next.process().waitFor(10,TimeUnit.SECONDS)&&next.process().exitValue()==0,"cached build");
+            check(IntegratedApplications.sources(layout).contains(root.resolve("java/src/capabilities/BodyIpc.java")),"canonical IPC is an actual compiler input");
+            write(root,"java/src/capabilities/Unrelated.java","not a valid Java class");
+            var unchanged=IntegratedApplications.open(layout);
+            check(!unchanged.rebuilt()&&unchanged.process().waitFor(10,TimeUnit.SECONDS)&&unchanged.process().exitValue()==0,"unrelated source must not enter build or invalidate cache");
+            write(root,"java/src/capabilities/NativeFileChannel.java","package capabilities; public class NativeFileChannel { public static String value(){return \"changed shared source\";} }");
+            var changed=IntegratedApplications.open(layout);
+            check(changed.rebuilt()&&changed.process().waitFor(10,TimeUnit.SECONDS)&&changed.process().exitValue()==0,"shared source invalidates dependent build");
+            check(Files.readString(changed.log()).contains("changed shared source"),"child JVM uses canonical implementation");
 
             write(root,"applications/MaritimeAge/src/MaritimeGPU.java","class MaritimeGPU {}");
             write(root,"applications/MaritimeAge/PLAYGROUND-SOURCE.txt","fixture");
@@ -65,6 +75,7 @@ public final class IntegratedApplicationsTest {
             String cp=argv.get(argv.indexOf("-classpath")+1);
             check(cp.contains("lwjgl.jar")&&!cp.contains("javafx.controls.jar")&&!cp.contains("jolt-jni.jar"),"Chatterbox classpath isolation");
             check(argv.stream().anyMatch(s->s.startsWith("-Djava.library.path=")&&s.contains(root.resolve("lib/javafx/bin").toString())),"merged native library path");
+            check(IntegratedApplications.sources(m).size()==1,"unrelated application does not compile Ganglion IPC");
             check(m.original().equals(m.sources()),"no sibling checkout required");
             check(c.original().equals(c.sources()),"no Chatterbox sibling checkout required");
             System.out.println("IntegratedApplicationsTest passed");
