@@ -233,3 +233,35 @@ Native node library now supports click-to-place or drag/drop Dense, Conv1D, Sens
 ## External Ganglion controller
 
 Creature Management now offers Connect/Disconnect Ganglion as primary brain action; original local graph editor remains explicitly legacy. Separate Ganglion repo owns actual neural graph, uses Body Sensors/Muscle Output blocks and Body graph preset. Genefall specimen sends actual sensor vectors via background BodyIpc client and applies continuous returned muscle outputs; no filesystem operations in simulation callbacks. External mode runs real time, disables local body/brain evolution, supports transfer to released inhabitant and recall using new session, disconnect relaxes active muscle signals. Save external graph in Ganglion. Only one active body per IPC root, no external fitness/episode protocol or synced morphology evolution yet. Both repos must be updated/run separately. Fixed connect/disconnect telemetry action IDs; no payloads logged. Tests authored, full native build and cross-app run unverified. No new dependencies.
+
+
+## Discovery wave (planned, ant-owned)
+
+| Stable ID | Instrument | Interaction |
+|---|---|---|
+| discovery-ripple-pond | Ripple Pond | Touch water and watch rings meet. |
+| discovery-rule-tapestry | Rule Tapestry | Grow a tapestry from a tiny rule. |
+| discovery-magnetic-ink | Magnetic Ink | Move magnets through a field of ink. |
+| discovery-gravity-orchard | Gravity Orchard | Plant attractors and watch seeds wander. |
+| discovery-sand-table | Sand Table | Pour grains and sculpt slopes. |
+| discovery-moss-window | Moss Window | Plant cells and watch a colony bloom. |
+| discovery-path-loom | Path Loom | Draw a maze and weave a route through it. |
+| discovery-paper-river | Paper River | Sculpt terrain and watch water choose its way. |
+| discovery-crystal-table | Crystal Table | Grow competing crystals from seeds. |
+| discovery-ink-diffusion | Ink Diffusion | Paint pigment and watch it spread. |
+| discovery-orbit-clock | Orbit Clock | Compose moving circles into a drawing. |
+| discovery-folded-light | Folded Light | Draw one line and let mirrors make a flower. |
+| discovery-bead-abacus | Bead Abacus | Play with carries in colorful beads. |
+| discovery-strange-atlas | Strange Atlas | Watch nearby seeds diverge in a chaotic map. |
+| discovery-little-language | Little Language | Rewrite a tiny grammar and see it grow. |
+| discovery-word-constellations | Word Constellations | Find unexpected neighbors among words. |
+| discovery-phrase-press | Phrase Press | Cut two phrases apart and weave them together. |
+| discovery-string-orchard | String Orchard | Breed little strings and see their family tree. |
+| discovery-color-mill | Color Mill | Mix colors and grow a palette. |
+| discovery-tile-weaver | Tile Weaver | Make mosaics by copying local patterns. |
+| discovery-signal-garden | Signal Garden | Draw a signal and feed it through a filter. |
+| discovery-echo-mirror | Echo Mirror | Sculpt a pulse into a pattern of echoes. |
+| discovery-tiny-compass | Tiny Compass | Draw a route by turning a little compass. |
+| discovery-domino-garden | Domino Garden | Set up a chain and knock it over. |
+
+Existing Theme window registration and fixed action/operation IDs; no content telemetry. Pending until implementation exists and behavior is checked.
