@@ -1,6 +1,7 @@
 package capabilities;
 
 import java.nio.file.Path;
+import java.util.Map;
 
 public final class GenomeToneTest {
     public static void main(String[] args) throws Exception {
@@ -8,6 +9,12 @@ public final class GenomeToneTest {
         testEmptyGenome();
         testOversizedInput();
         testFromPath();
+        testRecipeImmutability();
+        testAccessorDefensiveCopy();
+        testParameterImmutability();
+        testFiniteParameters();
+        testRecipeGenomeBounded();
+        testStartOffsetMustBeZero();
         System.out.println("All GenomeTone tests passed.");
     }
 
@@ -59,7 +66,6 @@ public final class GenomeToneTest {
     }
 
     static void testFromPath() throws Exception {
-        // Create a temporary genome file
         byte[] genome = new byte[]{10, 20, 30, 40, 50};
         Path tmp = java.nio.file.Files.createTempFile("genome", ".bin");
         try {
@@ -70,5 +76,100 @@ public final class GenomeToneTest {
         } finally {
             java.nio.file.Files.deleteIfExists(tmp);
         }
+    }
+
+    static void testRecipeImmutability() {
+        byte[] orig = new byte[]{1, 2, 3, 4, 5};
+        Map<String,Double> params = new java.util.LinkedHashMap<>();
+        params.put("a", 1.0);
+        GenomeTone.Recipe rec = new GenomeTone.Recipe(orig, 0, params);
+        // Mutate input after construction
+        orig[0] = 99;
+        params.put("a", 999.0);
+        // Verify recipe is unchanged
+        if (rec.genome()[0] != 1) throw new AssertionError("Recipe genome mutated by input");
+        if (rec.parameters().get("a") != 1.0) throw new AssertionError("Recipe parameters mutated by input");
+        System.out.println("testRecipeImmutability passed");
+    }
+
+    static void testAccessorDefensiveCopy() {
+        byte[] orig = new byte[]{10, 20, 30};
+        Map<String,Double> params = new java.util.LinkedHashMap<>();
+        params.put("x", 2.5);
+        GenomeTone.Recipe rec = new GenomeTone.Recipe(orig, 0, params);
+        byte[] gotGenome = rec.genome();
+        Map<String,Double> gotParams = rec.parameters();
+        // Mutate the returned values
+        gotGenome[0] = 99;
+        gotParams.put("x", 999.0);
+        // Re-fetch and verify original is intact
+        if (rec.genome()[0] != 10) throw new AssertionError("Accessor returned mutable genome");
+        if (rec.parameters().get("x") != 2.5) throw new AssertionError("Accessor returned mutable parameters");
+        System.out.println("testAccessorDefensiveCopy passed");
+    }
+
+    static void testParameterImmutability() {
+        Map<String,Double> params = new java.util.LinkedHashMap<>();
+        params.put("a", 1.0);
+        params.put("b", 2.0);
+        GenomeTone.Recipe rec = new GenomeTone.Recipe(new byte[]{1,2}, 0, params);
+        // Try to modify the returned map
+        try {
+            rec.parameters().put("c", 3.0);
+            // If it doesn't throw, that's okay as long as it doesn't affect the recipe
+        } catch (UnsupportedOperationException e) {
+            // Expected for unmodifiable map
+        }
+        if (rec.parameters().size() != 2) throw new AssertionError("Parameter map was mutable");
+        System.out.println("testParameterImmutability passed");
+    }
+
+    static void testFiniteParameters() {
+        Map<String,Double> params = new java.util.LinkedHashMap<>();
+        params.put("nan", Double.NaN);
+        try {
+            new GenomeTone.Recipe(new byte[]{1}, 0, params);
+            throw new AssertionError("Expected exception for NaN parameter");
+        } catch (IllegalArgumentException e) {
+            // expected
+        }
+        params.clear();
+        params.put("inf", Double.POSITIVE_INFINITY);
+        try {
+            new GenomeTone.Recipe(new byte[]{1}, 0, params);
+            throw new AssertionError("Expected exception for infinite parameter");
+        } catch (IllegalArgumentException e) {
+            // expected
+        }
+        System.out.println("testFiniteParameters passed");
+    }
+
+    static void testRecipeGenomeBounded() {
+        try {
+            byte[] big = new byte[GenomeTone.MAX_GENOME + 1];
+            new GenomeTone.Recipe(big, 0, Map.of("a", 1.0));
+            throw new AssertionError("Expected exception for oversized recipe genome");
+        } catch (IllegalArgumentException e) {
+            // expected
+        }
+        System.out.println("testRecipeGenomeBounded passed");
+    }
+
+    static void testStartOffsetMustBeZero() {
+        try {
+            new GenomeTone.Recipe(new byte[]{1,2,3}, 1, Map.of("a", 1.0));
+            throw new AssertionError("Expected exception for non-zero startOffset");
+        } catch (IllegalArgumentException e) {
+            // expected
+        }
+        try {
+            new GenomeTone.Recipe(new byte[]{1,2,3}, -1, Map.of("a", 1.0));
+            throw new AssertionError("Expected exception for negative startOffset");
+        } catch (IllegalArgumentException e) {
+            // expected
+        }
+        // Zero should work
+        new GenomeTone.Recipe(new byte[]{1,2,3}, 0, Map.of("a", 1.0));
+        System.out.println("testStartOffsetMustBeZero passed");
     }
 }

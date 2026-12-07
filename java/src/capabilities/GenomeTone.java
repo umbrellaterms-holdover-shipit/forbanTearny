@@ -13,8 +13,26 @@ public final class GenomeTone {
         public Recipe {
             if (genome == null || genome.length == 0)
                 throw new IllegalArgumentException("Genome must not be null or empty");
-            if (startOffset < 0 || startOffset >= genome.length)
-                throw new IllegalArgumentException("Start offset out of bounds");
+            if (genome.length > MAX_GENOME)
+                throw new IllegalArgumentException("Genome exceeds maximum size of " + MAX_GENOME + " bytes");
+            if (startOffset != 0)
+                throw new IllegalArgumentException("Only startOffset 0 is supported");
+            if (parameters == null)
+                throw new IllegalArgumentException("Parameters must not be null");
+            for (Map.Entry<String,Double> e : parameters.entrySet()) {
+                if (e.getValue() == null || !Double.isFinite(e.getValue()))
+                    throw new IllegalArgumentException("Parameter " + e.getKey() + " must be finite");
+            }
+        }
+
+        @Override
+        public byte[] genome() {
+            return genome.clone();
+        }
+
+        @Override
+        public Map<String,Double> parameters() {
+            return Map.copyOf(parameters);
         }
     }
 
@@ -56,7 +74,7 @@ public final class GenomeTone {
         params.put("amplitude", amp);
         params.put("duration", dur);
 
-        Recipe recipe = new Recipe(genome.clone(), 0, params);
+        Recipe recipe = new Recipe(genome, 0, params);
         return new SynthesizedResult(recipe, clip);
     }
 
