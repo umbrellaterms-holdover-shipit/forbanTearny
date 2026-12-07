@@ -57,6 +57,22 @@ public final class GenefallBrainTest{
         byte[] mutant=GenefallBrain.bodyMutation(bytes,1);
         check(mutant!=null&&!Arrays.equals(bytes,mutant)&&!GenefallBrain.grow(mutant).equals(body),"anatomy mutation");
         check(Arrays.equals(mutant,GenefallBrain.bodyMutation(bytes,1)),"repeatable anatomy mutation");
+        var oldBody=GenefallBrain.grow(bytes);var childBody=GenefallBrain.grow(mutant);
+        var source=new GenefallBrain.Policy(bytes,GenefallBrain.sensorCount(oldBody),oldBody.muscles().size(),List.of(new GenefallBrain.Spec(-1,-1,4,"tanh",3),new GenefallBrain.Spec(0,-1,8,"linear")));
+        for(int k=0;k<source.weights.length;k++)source.weights[k]=(k%127-63)/64f;
+        var same=GenefallBrain.inherit(bytes,oldBody,oldBody,source,source.weights);
+        check(Arrays.equals(same.policy().weights,source.weights)&&same.copiedWeights()==source.weights.length,"identical body keeps all weights");
+        var next=GenefallBrain.inherit(mutant,oldBody,childBody,source,source.weights);
+        check(next.policy().sensors==GenefallBrain.sensorCount(childBody)&&next.policy().muscles==childBody.muscles().size(),"resized interfaces");
+        check(next.copiedWeights()>0&&next.policy().specs().equals(source.specs()),"partial inheritance");
+        check(next.policy().act(new float[next.policy().sensors]).length==next.policy().muscles,"inherited policy runs");
+        var map=GenefallBrain.correspond(oldBody,childBody);
+        check(map.bones()[0]==0&&map.inputs()[8]==8,"invariant root channels");
+        var r0=source.regions.get(0);var r1=next.policy().regions.get(0);
+        for(int tap=0;tap<3;tap++)for(int ch=0;ch<r1.inputs();ch++)for(int k=0;k<r1.width();k++){
+            float v=map.inputs()[ch]<0?0:map.signs()[ch]*source.weights[r0.start()+(tap*r0.inputs()+map.inputs()[ch])*r0.width()+k];
+            check(v==next.policy().weights[r1.start()+(tap*r1.inputs()+ch)*r1.width()+k],"mapped temporal input");
+        }
         System.out.println("GenefallBrainTest passed");
     }
 }

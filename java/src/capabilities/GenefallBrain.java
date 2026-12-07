@@ -76,6 +76,82 @@ public final class GenefallBrain {
         }
         return null;
     }
+    /** New-to-old correspondence. A joint must have a matched parent and
+     * compatible attachment direction; unmatched channels are never indexed
+     * by coincidence. Root orientation and velocity sensors are invariant. */
+    public record Correspondence(int[] bones,int[] muscles,int[] inputs,float[] signs){}
+    public static int sensorCount(Body b){return 9+2*(b.bones.size()-1)+b.muscles.size();}
+    public static Correspondence correspond(Body old,Body child){
+        int[] bones=new int[child.bones.size()],muscles=new int[child.muscles.size()];
+        Arrays.fill(bones,-1);Arrays.fill(muscles,-1);bones[0]=0;
+        boolean[] used=new boolean[old.bones.size()];used[0]=true;
+        for(int i=1;i<bones.length;i++){
+            Bone q=child.bones.get(i);int parent=bones[q.parent];if(parent<0)continue;
+            V dir=q.center.sub(child.bones.get(q.parent).center).unit();double best=Double.POSITIVE_INFINITY;
+            for(int j=1;j<old.bones.size();j++){
+                Bone p=old.bones.get(j);if(used[j]||p.parent!=parent)continue;
+                V d=p.center.sub(old.bones.get(parent).center).unit();
+                if(dir.dot(d)<.85||Math.abs(q.axis.dot(p.axis))<.85)continue;
+                double cost=1-dir.dot(d)+q.half.sub(p.half).length()*.25;
+                if(cost<best){best=cost;bones[i]=j;}
+            }if(bones[i]>=0)used[bones[i]]=true;
+        }
+        used=new boolean[old.muscles.size()];
+        for(int i=0;i<muscles.length;i++){
+            Muscle q=child.muscles.get(i);int a=bones[q.a],z=bones[q.b];if(a<0||z<0)continue;
+            double best=Double.POSITIVE_INFINITY;
+            for(int j=0;j<old.muscles.size();j++){
+                Muscle p=old.muscles.get(j);if(used[j]||p.a!=a||p.b!=z)continue;
+                // Opposite lever arms are antagonists, not equivalent muscles.
+                V axis=child.bones.get(q.b).axis,dir=child.bones.get(q.b).center.sub(child.bones.get(q.a).center).unit();
+                V side=axis.cross(dir).unit();double l=q.anchorA.dot(side),r=p.anchorA.dot(side);
+                if(l*r<=0)continue;
+                double cost=q.anchorA.sub(p.anchorA).length()+q.anchorB.sub(p.anchorB).length();
+                if(cost<best){best=cost;muscles[i]=j;}
+            }if(muscles[i]>=0)used[muscles[i]]=true;
+        }
+        int oldSensors=sensorCount(old),newSensors=sensorCount(child);
+        int[] inputs=new int[newSensors+muscles.length];Arrays.fill(inputs,-1);float[] signs=new float[inputs.length];Arrays.fill(signs,1);
+        for(int i=0;i<9;i++)inputs[i]=i;
+        for(int i=1;i<bones.length;i++)if(bones[i]>=0){
+            int q=9+2*(i-1),p=9+2*(bones[i]-1);inputs[q]=p;inputs[q+1]=p+1;
+            signs[q]=child.bones.get(i).axis.dot(old.bones.get(bones[i]).axis)<0?-1:1;
+        }
+        int oldStretch=9+2*(old.bones.size()-1),newStretch=9+2*(child.bones.size()-1);
+        for(int i=0;i<muscles.length;i++)if(muscles[i]>=0){
+            inputs[newStretch+i]=oldStretch+muscles[i];inputs[newSensors+i]=oldSensors+muscles[i];
+        }
+        return new Correspondence(bones,muscles,inputs,signs);
+    }
+    public record Inheritance(Policy policy,int matchedBones,int matchedMuscles,int copiedWeights){}
+    public static Inheritance inherit(byte[] child,Body before,Body after,Policy old,float[] champion){
+        if(old.sensors!=sensorCount(before)||old.muscles!=before.muscles.size()||champion.length!=old.weights.length)throw new IllegalArgumentException("Parent interface");
+        Policy next=new Policy(child,sensorCount(after),after.muscles.size(),old.specs());
+        Correspondence map=correspond(before,after);int copied=0;
+        int rootOld=old.sensors+old.muscles,rootNew=next.sensors+next.muscles;
+        for(int i=0;i<next.regions.size();i++){
+            Region p=old.regions.get(i),q=next.regions.get(i);boolean motor=i==next.regions.size()-1;
+            boolean rooted=q.parent<0;
+            for(int tap=0;tap<q.taps;tap++)for(int ch=0;ch<q.inputs;ch++){
+                int from=ch;float sign=1;
+                if(rooted){
+                    if(ch<rootNew){from=map.inputs[ch];sign=map.signs[ch];}
+                    else from=ch-rootNew+rootOld;
+                }
+                for(int k=0;k<q.width;k++){
+                    int out=motor?map.muscles[k]:k;
+                    int target=q.start+(tap*q.inputs+ch)*q.width+k;
+                    if(from>=0&&from<p.inputs&&out>=0){next.weights[target]=sign*champion[p.start+(tap*p.inputs+from)*p.width+out];copied++;}
+                    else if(out>=0)next.weights[target]=0; // new input must not perturb inherited output
+                }
+            }
+            for(int k=0;k<q.width;k++){
+                int out=motor?map.muscles[k]:k;
+                if(out>=0){next.weights[q.start+q.inputs*q.taps*q.width+k]=champion[p.start+p.inputs*p.taps*p.width+out];copied++;}
+            }
+        }
+        return new Inheritance(next,(int)Arrays.stream(map.bones).filter(x->x>=0).count(),(int)Arrays.stream(map.muscles).filter(x->x>=0).count(),copied);
+    }
     public record Spec(int parent,int extra,int width,String activation,int taps){public Spec(int parent,int extra,int width,String activation){this(parent,extra,width,activation,1);}}
     public record Region(int parent,int extra,int width,int inputs,int start,String activation,int taps){public int parameters(){return (inputs*taps+1)*width;}}
     public static final class Policy {

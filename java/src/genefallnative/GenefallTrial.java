@@ -16,6 +16,11 @@ final class GenefallTrial implements AutoCloseable {
     final double ground;
     boolean evolveBody=true;long morphAttempts,morphAccepted;int brainEpisodes,morphEpisodes;
     byte[] evolvedParent;
+    int inheritedBones,inheritedMuscles,inheritedWeights;
+    record EvolutionResult(long attempt,int bones,int muscles,double parentScore,double childScore,boolean accepted,int inherited){}
+    final ArrayDeque<EvolutionResult> evolutionHistory=new ArrayDeque<>();
+    long totalEpisodes;
+    final ArrayDeque<Double> returns=new ArrayDeque<>();
     record Morph(byte[] genome,Body body,Policy policy,Search search){}
     Morph parent;
     float[] outputs,sensors;int ticks;double effort,progress,score;boolean training=true,paused;
@@ -55,11 +60,8 @@ final class GenefallTrial implements AutoCloseable {
         byte[] child=GenefallBrain.bodyMutation(genome,++morphAttempts);if(child==null)return;
         Body nextBody=GenefallBrain.grow(child);int n=nextBody.bones().size(),m=nextBody.muscles().size();Policy next;
         try{
-            // Same graph, resized physical interfaces. Only inherit trained
-            // weights if the sensor and actuator dimensions match.
-            next=policy.sensors==9+2*(n-1)+m&&policy.muscles==m
-                ?policy.edited(child,policy.specs(),search.champion)
-                :new Policy(child,9+2*(n-1)+m,m,policy.specs());
+            var inherited=GenefallBrain.inherit(child,body,nextBody,policy,search.champion);
+            next=inherited.policy();inheritedBones=inherited.matchedBones();inheritedMuscles=inherited.matchedMuscles();inheritedWeights=inherited.copiedWeights();
         }catch(IllegalArgumentException ex){return;}
         parent=new Morph(genome,body,policy,search);
         genome=child;body=nextBody;policy=next;search=new Search(child,next);morphEpisodes=0;
@@ -103,10 +105,12 @@ final class GenefallTrial implements AutoCloseable {
     }
     void end(){
         if(!training){paused=true;return;}
-        search.finish(score);
+        totalEpisodes++;returns.addLast(score);if(returns.size()>96)returns.removeFirst();search.finish(score);
         if(parent!=null){
             if(++morphEpisodes>=4){
-                if(Double.isFinite(search.best)&&search.best>parent.search.best+1e-6){
+                boolean accepted=Double.isFinite(search.best)&&search.best>parent.search.best+1e-6;
+                evolutionHistory.addLast(new EvolutionResult(morphAttempts,body.bones().size(),body.muscles().size(),parent.search.best,search.best,accepted,inheritedWeights));if(evolutionHistory.size()>32)evolutionHistory.removeFirst();
+                if(accepted){
                     evolvedParent=parent.genome.clone();parent=null;morphAccepted++;morphEpisodes=0;brainEpisodes=0;
                     search.next();reset();
                 }else{restoreParent();brainEpisodes=0;search.next();}
@@ -120,7 +124,7 @@ final class GenefallTrial implements AutoCloseable {
         search.next();reset();
     }
     void replay(){cancelMorph();training=false;paused=false;search.replay();reset();}
-    void train(){cancelMorph();training=true;paused=false;search.replay();reset();}
+    void train(){if(training&&paused){paused=false;return;}cancelMorph();training=true;paused=false;search.replay();reset();}
     void faces(List<Face> out){bodyFaces(out);V g=goal;GenefallNative.gem(out,new V(g.x(),spawn.y()+.5,g.z()),.4,0xeccf69);}
     void bodyFaces(List<Face> out){
         for(int i=0;i<ids.length;i++){Bone b=body.bones().get(i);V p=physics.pos(ids[i]),axis=b.half().x()>=b.half().y()&&b.half().x()>=b.half().z()?new V(1,0,0):b.half().y()>=b.half().z()?new V(0,1,0):new V(0,0,1);
