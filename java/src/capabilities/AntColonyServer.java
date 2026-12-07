@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 public final class AntColonyServer implements AutoCloseable {
     static final int MAX_BODY=8192, MAX_RECEIPTS=4096;
     static final Set<String> CONTROLS=Set.of("wake","pause","resume","drain","retry","limit");
-    static final Set<String> STATES=Set.of("idle","starting","running","paused","draining","blocked","failed","ready","sleeping","stopped","error");
+    static final Set<String> STATES=Set.of("idle","starting","running","paused","draining","blocked","failed","ready","sleeping","stopped","error","waiting");
     interface Backend {
         Map<String,Object> snapshot();
         void command(String action,Map<?,?> body)throws Exception;
