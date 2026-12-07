@@ -44,7 +44,7 @@ public final class GenefallGraph {
         regions=List.of(nodes);weights=new float[offset];var d=new GenefallBrain.Draw(bytes,53);
         for(Region node:regions)if(!GenefallBrain.physical(node.activation())){
             double limit=Math.sqrt(6.0/Math.max(1,node.inputs()*node.taps()+node.width()));
-            for(int i=0;i<node.inputs()*node.taps()*node.width();i++)weights[node.start()+i]=(float)((d.unit()*2-1)*limit);
+            NeuralWeights.initialize(weights,node.start(),node.inputs()*node.taps()*node.width(),limit,d::unit);
         }
     }
     static int width(Region[] nodes,int i){return i<0?0:nodes[i].width();}
@@ -96,14 +96,13 @@ public final class GenefallGraph {
                         int channel=next.starts[src]+k,prior=anatomy==null?channel:anatomy.inputs()[channel];if(anatomy!=null)sign=anatomy.signs()[channel];
                         from=prior<0?-1:prior-starts[original];
                     }
-                    for(int tap=0;tap<b.taps();tap++)for(int z=0;z<width;z++){
-                        int dest=b.start()+(tap*b.inputs()+off+k)*b.width()+z;
-                        if(oldOff>=0&&from>=0&&from<regions.get(original).width()){next.weights[dest]=sign*champion[a.start()+(tap*a.inputs()+oldOff+from)*a.width()+z];copied++;}
-                        else if(anatomy!=null)next.weights[dest]=0; // new anatomical channels do not disrupt inherited behavior; deliberate wires use genetic initialization
-                    }
+                    int oldChannel=oldOff>=0&&from>=0&&from<regions.get(original).width()?oldOff+from:-1;
+                    for(int z=0;z<width;z++)
+                        copied+=NeuralWeights.inheritConnection(champion,a.start(),a.inputs(),a.width(),oldChannel,z,
+                            next.weights,b.start(),b.inputs(),b.width(),off+k,z,b.taps(),sign,anatomy!=null);
                 }off+=len;
             }
-            for(int k=0;k<width;k++){next.weights[b.start()+b.inputs()*b.taps()*b.width()+k]=champion[a.start()+a.inputs()*a.taps()*a.width()+k];copied++;}
+            for(int k=0;k<width;k++){NeuralWeights.inheritBias(champion,a.start(),a.inputs(),a.width(),k,next.weights,b.start(),b.inputs(),b.width(),k,b.taps());copied++;}
         }return copied;
     }
     /** Reachability is structural, not a claim of actual useful activation. */

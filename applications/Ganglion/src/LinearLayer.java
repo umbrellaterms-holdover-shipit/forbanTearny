@@ -1,4 +1,5 @@
 import capabilities.NeuralKernels;
+import capabilities.NeuralWeights;
 import java.io.*;
 import java.nio.*;
 import java.nio.file.*;
@@ -35,7 +36,7 @@ final class LinearLayer {
     static LinearLayer fresh(Spec spec,Random random)throws IOException{
         float[] data=new float[spec.count()];
         double limit=Math.sqrt(6.0/(spec.taps()*(spec.channels()+spec.units())));
-        for(int i=0;i<data.length-spec.units();i++)data[i]=(float)((2*random.nextDouble()-1)*limit);
+        NeuralWeights.initialize(data,0,data.length-spec.units(),limit,random::nextDouble);
         return new LinearLayer(spec,data);
     }
     String key(){return kind+","+units+",linear,"+channels;}
@@ -51,8 +52,7 @@ final class LinearLayer {
     Sample sample(Random random){int count=Math.min(128,weights.length),start=random.nextInt(weights.length-count+1);return new Sample(start,Arrays.copyOfRange(weights,start,start+count));}
     void apply(int start,float[] delta)throws IOException{
         if(start<0||delta.length<1||delta.length>128||start>weights.length-delta.length)throw new IOException("Invalid weight mutation");
-        for(int i=0;i<delta.length;i++)if(!Float.isFinite(weights[start+i]+delta[i]))throw new IOException("Nonfinite weight mutation");
-        for(int i=0;i<delta.length;i++)weights[start+i]+=delta[i];
+        if(!NeuralWeights.addFinite(weights,start,delta))throw new IOException("Nonfinite weight mutation");
     }
     Engine.Tensor trial(float[] input,Spec spec,int start,float[] delta)throws IOException{
         if(start<0||delta.length<1||delta.length>128||start>weights.length-delta.length)throw new IOException("Invalid trial");

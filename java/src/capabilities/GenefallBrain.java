@@ -144,7 +144,7 @@ public final class GenefallBrain {
         for(int i=0;i<next.regions.size();i++){
             Region p=old.regions.get(i),q=next.regions.get(i);boolean motor=i==next.regions.size()-1;
             boolean rooted=q.parent<0;
-            for(int tap=0;tap<q.taps;tap++)for(int ch=0;ch<q.inputs;ch++){
+            for(int ch=0;ch<q.inputs;ch++){
                 int from=ch;float sign=1;
                 if(rooted){
                     if(ch<rootNew){from=map.inputs[ch];sign=map.signs[ch];}
@@ -152,14 +152,13 @@ public final class GenefallBrain {
                 }
                 for(int k=0;k<q.width;k++){
                     int out=motor?map.muscles[k]:k;
-                    int target=q.start+(tap*q.inputs+ch)*q.width+k;
-                    if(from>=0&&from<p.inputs&&out>=0){next.weights[target]=sign*champion[p.start+(tap*p.inputs+from)*p.width+out];copied++;}
-                    else if(out>=0)next.weights[target]=0; // new input must not perturb inherited output
+                    copied+=NeuralWeights.inheritConnection(champion,p.start,p.inputs,p.width,from,out,
+                        next.weights,q.start,q.inputs,q.width,ch,k,q.taps,sign,true);
                 }
             }
             for(int k=0;k<q.width;k++){
                 int out=motor?map.muscles[k]:k;
-                if(out>=0){next.weights[q.start+q.inputs*q.taps*q.width+k]=champion[p.start+p.inputs*p.taps*p.width+out];copied++;}
+                if(out>=0){NeuralWeights.inheritBias(champion,p.start,p.inputs,p.width,out,next.weights,q.start,q.inputs,q.width,k,q.taps);copied++;}
             }
         }
         return new Inheritance(next,(int)Arrays.stream(map.bones).filter(x->x>=0).count(),(int)Arrays.stream(map.muscles).filter(x->x>=0).count(),copied);
@@ -249,7 +248,7 @@ public final class GenefallBrain {
             root=new float[sensors+muscles];all=new float[total];scratch=new float[largest];
             Draw w=new Draw(bytes,53);
             for(Region node:regions){double limit=Math.sqrt(6.0/(node.inputs*node.taps+node.width));
-                for(int i=0;i<node.inputs*node.taps*node.width;i++)weights[node.start+i]=(float)((2*w.unit()-1)*limit);}
+                NeuralWeights.initialize(weights,node.start,node.inputs*node.taps*node.width,limit,w::unit);}
         }
         public float[] act(float[] input){float[] result=new float[muscles];actInto(input,result);return result;}
         public void actInto(float[] input,float[] output){
@@ -315,10 +314,10 @@ public final class GenefallBrain {
             int count=Math.min(64,champion.length);
             int start=Math.floorMod(sweep++*37+mutation.pick(champion.length),champion.length-count+1);
             double rate=.06+.13*mutation.unit();
-            for(int i=0;i<count;i++){double d=(mutation.unit()*2-1)*rate;
-                // A constant stream must still permit exploration rather than mutate zero forever.
-                if(Math.abs(d)<1e-5)d=(i%2==0?1:-1)*rate*.5;
-                policy.weights[start+i]=(float)Math.max(-8,Math.min(8,policy.weights[start+i]+d));}
+            NeuralWeights.addClamped(policy.weights,start,count,8,i->{
+                double d=(mutation.unit()*2-1)*rate;
+                return Math.abs(d)<1e-5?(i%2==0?1:-1)*rate*.5:d;
+            });
         }
         public void replay(){System.arraycopy(champion,0,policy.weights,0,champion.length);policy.reset();candidate=false;}
     }

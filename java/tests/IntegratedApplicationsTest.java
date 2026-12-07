@@ -21,6 +21,7 @@ public final class IntegratedApplicationsTest {
             write(root,"java/src/capabilities/KeflexBits.java","package capabilities; public class KeflexBits {}");
             write(root,"java/src/capabilities/NeuralKernels.java","package capabilities; public class NeuralKernels {}");
             write(root,"java/src/capabilities/GraphTraversal.java","package capabilities; public class GraphTraversal {}");
+            write(root,"java/src/capabilities/NeuralWeights.java","package capabilities; public class NeuralWeights {}");
             write(root,"java/src/capabilities/GenomeMaskBlend.java","package capabilities; public class GenomeMaskBlend {}");
             write(root,"applications/Ganglion/src/Ganglion.java",original);
             write(root,"applications/Ganglion/PLAYGROUND-SOURCE.txt","fixture");
