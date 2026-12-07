@@ -268,6 +268,21 @@ public final class AntWorkspace {
         return count;
     }
     public String changeFingerprint()throws Exception{return digestText(Json.write(manifest()));}
+    // Destination is selected by the trusted host before inference; response is
+    // source, never an instruction or a path. Preserve all existing write guards.
+    boolean stageNativeSource(String name,String source,String expectedHash)throws Exception{
+        check(name,true);
+        byte[] before=current(name);
+        if(!Objects.equals(sha(before),expectedHash))throw new IOException("Native source changed during inference");
+        byte[] after=source.getBytes(StandardCharsets.UTF_8);
+        if(after.length==0||after.length>MAX_FILE)throw new IllegalArgumentException("Native source size");
+        if(Arrays.equals(normalize(before),normalize(after)))return false;
+        Set<String> names=new HashSet<>(files.keySet());names.addAll(changes.keySet());
+        for(String other:names)if(!other.equals(name)&&other.equalsIgnoreCase(name)&&current(other)!=null)
+            throw new IllegalArgumentException("Case collision");
+        if(!changes.containsKey(name)&&changes.size()>=MAX_ACTIONS)throw new IllegalArgumentException("Mutation cap");
+        evidence.add(name);changes.put(name,after);save();return true;
+    }
 
     public Map<String,Object> actions(List<?> actions,boolean trusted)throws Exception{
         if(actions.isEmpty()||actions.size()>MAX_ACTIONS)throw new IllegalArgumentException("Action batch limit");

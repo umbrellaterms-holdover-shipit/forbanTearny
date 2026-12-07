@@ -17,6 +17,9 @@ public final class AntColonyPlayground {
     private final JSpinner parallel=new JSpinner(new SpinnerNumberModel(4,1,16,1));
     private final JSpinner compileParallel=new JSpinner(new SpinnerNumberModel(4,1,8,1));
     private final JSpinner budget=new JSpinner(new SpinnerNumberModel(.25,0.,10.,.05));
+    private final JSpinner outputTokens=new JSpinner(new SpinnerNumberModel(8192,512,131072,512));
+    private final JCheckBox nativeWriting=new JCheckBox("Native source writing",true);
+    private final java.util.prefs.Preferences prefs=java.util.prefs.Preferences.userNodeForPackage(AntColonyPlayground.class).node("ant-colony");
     private final JTextField model=new JTextField("deepseek/deepseek-v4-flash",24);
     private final JCheckBox apply=new JCheckBox("Apply authorized jobs",true);
     private final JComboBox<CompilerDiscovery.Choice> compiler=new JComboBox<>();
@@ -60,7 +63,7 @@ public final class AntColonyPlayground {
             long began=System.nanoTime();boolean ok=false;
             try{
                 var result=c.start(((Number)args[0]).intValue(),String.valueOf(args[1]),((Number)args[2]).doubleValue(),
-                    "yes".equals(args[3]),String.valueOf(args[4]),((Number)args[5]).intValue());ok=true;return result;
+                    "yes".equals(args[3]),String.valueOf(args[4]),((Number)args[5]).intValue(),((Number)args[6]).intValue(),Boolean.TRUE.equals(args[7]));ok=true;return result;
             }finally{UsageTelemetry.nativeOperation(toy.frame,operation,false,ok,(System.nanoTime()-began)/1_000_000);}
         },this::display);
     }
@@ -93,8 +96,36 @@ public final class AntColonyPlayground {
         }
         if(confirm("Retry unfinished jobs","Resume unfinished objectives from saved files and context? Existing run allowance still applies; completed objectives are not repeated."))command("ant-retry");
     }
+    private static int clamp(int value,int lo,int hi){return Math.max(lo,Math.min(hi,value));}
+    private void restoreSettings(){
+        try{
+            parallel.setValue(clamp(prefs.getInt("inference",4),1,16));
+            compileParallel.setValue(clamp(prefs.getInt("compilerSlots",4),1,8));
+            outputTokens.setValue(clamp(prefs.getInt("outputTokens",8192),512,131072));
+            double saved=prefs.getDouble("budget",.25);budget.setValue(Double.isFinite(saved)?Math.max(0,Math.min(10,saved)):.25);
+            model.setText(prefs.get("model","deepseek/deepseek-v4-flash"));
+            apply.setSelected(prefs.getBoolean("apply",true));nativeWriting.setSelected(prefs.getBoolean("nativeWriting",true));
+            String selected=prefs.get("javac","");
+            if(!selected.isBlank()&&CompilerDiscovery.valid(Path.of(selected))){
+                javac=selected;lastCompiler=new CompilerDiscovery.Choice("Saved / "+selected,selected);
+            }
+        }catch(RuntimeException e){toy.status.setText("Some saved settings could not be restored");}
+    }
+    private void saveSettings(){
+        try{
+            for(JSpinner spinner:List.of(parallel,compileParallel,outputTokens,budget))spinner.commitEdit();
+            prefs.putInt("inference",((Number)parallel.getValue()).intValue());
+            prefs.putInt("compilerSlots",((Number)compileParallel.getValue()).intValue());
+            prefs.putInt("outputTokens",((Number)outputTokens.getValue()).intValue());
+            prefs.putDouble("budget",((Number)budget.getValue()).doubleValue());
+            prefs.put("model",model.getText().trim());prefs.putBoolean("apply",apply.isSelected());
+            prefs.putBoolean("nativeWriting",nativeWriting.isSelected());prefs.put("javac",javac);
+            prefs.flush();
+        }catch(Exception e){toy.status.setText("Could not save colony settings: "+e.getClass().getSimpleName());}
+    }
     private void begin(){
         if(closing||!toy.ready()||colony==null||colony.isRunning())return;
+        saveSettings();
         // The initial arm is explicit. No paid calls merely by opening the toy.
         double cap=((Number)budget.getValue()).doubleValue();
         int workers=((Number)parallel.getValue()).intValue();
@@ -107,8 +138,8 @@ public final class AntColonyPlayground {
             }catch(Exception e){UsageTelemetry.reportFailure(toy.frame,"settings-read",e);toy.status.setText("Credential configuration unavailable. Open Settings.");return;}
         }
         if(cap>0 && !confirm("Authorize this run",
-            String.format(Locale.ROOT,"Wake colony with up to %d parallel inference calls and a $%.2f estimated allowance?\n\nScoped local source and instructions go to OpenRouter. Full conversations remain local. Unfinished objectives resume from saved work. Historical unknown charges are separate; new unpriced requests are estimated at $0.01 each. The allowance is not a guaranteed provider limit.",workers,cap)))return;
-        command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac,((Number)compileParallel.getValue()).intValue());
+            String.format(Locale.ROOT,"Wake colony with up to %d parallel inference calls and a $%.2f estimated allowance? Output tokens per request: %d.\n\nScoped local source and instructions go to OpenRouter. Full conversations remain local. Unfinished objectives resume from saved work. Historical unknown charges are separate; new unpriced requests are estimated at $0.01 each. The allowance is not a guaranteed provider limit.",workers,cap,((Number)outputTokens.getValue()).intValue())))return;
+        command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac,((Number)compileParallel.getValue()).intValue(),((Number)outputTokens.getValue()).intValue(),nativeWriting.isSelected());
     }
     private void discoverCompilers(){
         changingCompiler=true;
@@ -164,18 +195,22 @@ public final class AntColonyPlayground {
         }catch(Exception ex){UsageTelemetry.reportFailure(toy.frame,"ant-archives",ex);toy.status.setText("Cannot open local archives: "+ex.getMessage());}
     }
     private void closeColony(){
-        closing=true;
+        if(closing)return;
+        saveSettings();closing=true;
         poll.stop();animation.stop();
         var c=colony;if(c!=null)c.requestClose();
     }
     private void build(){
-        poll.setRepeats(true);
+        restoreSettings();poll.setRepeats(true);
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(Theme.caption("JAVA NATIVE  /  No Python environment or connector required"));
         JPanel config=Theme.row();
         config.add(new JLabel("Inference slots"));config.add(parallel);config.add(new JLabel("Compiler slots"));config.add(compileParallel);
         compileParallel.setToolTipText("Independent compiler processes per Wake; final repository integration is serialized.");
         config.add(new JLabel("Run allowance $"));config.add(budget);
-        config.add(model);config.add(apply);top.add(config);
+        top.add(config);
+        JPanel writing=Theme.row();writing.add(new JLabel("Output tokens / request"));writing.add(outputTokens);
+        outputTokens.setToolTipText("Provider output allowance, including reasoning when counted by the provider. Applied on next Wake; provider limits may be lower.");
+        writing.add(model);writing.add(nativeWriting);writing.add(apply);top.add(writing);
         JPanel actions=Theme.row();
         actions.add(Theme.action("Wake colony",this::begin));actions.add(Theme.action("Pause colony",()->command("ant-pause")));
         actions.add(Theme.action("Resume colony",()->command("ant-resume")));

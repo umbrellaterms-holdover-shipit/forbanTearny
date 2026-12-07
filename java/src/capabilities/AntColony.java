@@ -52,6 +52,8 @@ public final class AntColony {
     private volatile int thinkingSlots;
     private int priorityWaiters;
     private volatile int compilerLimit=4;
+    private int outputTokens=AntInference.DEFAULT_OUTPUT_TOKENS;
+    private boolean nativeWriting=true;
     private volatile Semaphore compilerSlots=new Semaphore(4,true);
     private static final int SLICE_CAP=512;
     private volatile Map<String,Object> admission=Map.of();
@@ -153,6 +155,7 @@ public final class AntColony {
         s.put("state",state);s.put("waiting_reason",waitingReason);s.put("paused",paused);s.put("limit",limit);s.put("revision",revision);
         s.put("inference_active",thinkingSlots);s.put("compiler_limit",compilerLimit);
         s.put("compiler_active",compilerLimit-compilerSlots.availablePermits());
+        s.put("output_tokens",outputTokens);s.put("native_writing",nativeWriting);
         s.put("checkout_status",checkoutStatus);s.put("jobs",jobs);s.put("active",active.values().stream().map(Map::copyOf).toList());
         s.put("events",List.copyOf(events));s.put("model",model);s.put("apply",autoApply);s.put("admission",admission);s.put("management_report",managementStatus);
         var l=inference;s.put("paid_status",l==null||l.available()?"":l.unavailable());s.put("budget",l==null?Map.of("calls",0,"spent",0,"reserved",0,"unknown",0,"cap",0):l.metrics());
@@ -175,13 +178,17 @@ public final class AntColony {
         return start(n,model,budget,apply,javac,4);
     }
     public synchronized Map<String,Object> start(int n,String model,double budget,boolean apply,String javac,int compilers)throws Exception{
+        return start(n,model,budget,apply,javac,compilers,AntInference.DEFAULT_OUTPUT_TOKENS,true);
+    }
+    public synchronized Map<String,Object> start(int n,String model,double budget,boolean apply,String javac,int compilers,int outputTokens,boolean nativeWriting)throws Exception{
         if(closed)throw new IllegalStateException("Colony window closed");
         if(isRunning())throw new IllegalStateException("Colony already running");
-        if(n<1||n>16||compilers<1||compilers>8||!Double.isFinite(budget)||budget<0||budget>10||!model.matches("[A-Za-z0-9._/-]{1,120}"))
+        if(n<1||n>16||compilers<1||compilers>8||outputTokens<512||outputTokens>AntInference.MAX_OUTPUT_TOKENS||!Double.isFinite(budget)||budget<0||budget>10||!model.matches("[A-Za-z0-9._/-]{1,120}"))
             throw new IllegalArgumentException("Invalid run settings");
         if(!javac.isBlank()){
             Path p=Path.of(javac).toAbsolutePath();if(!Files.isRegularFile(p)||!p.getFileName().toString().matches("(?i)javac(?:\\.exe)?"))throw new IllegalArgumentException("Choose installed javac");
         }
+        this.outputTokens=outputTokens;this.nativeWriting=nativeWriting;
         compilerLimit=compilers;compilerSlots=new Semaphore(compilers,true);
         this.waitingReason="Starting";this.admission=Map.of();this.managementLastNanos=0;this.managementStatus="Awaiting first report";this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;retryRequested=false;state="starting";
         // A close can race a queued SwingWorker start. Never clear its stop.
@@ -323,7 +330,7 @@ public final class AntColony {
             try{
                 reportBoard=load();
                 recover();if(stop){state="idle";waitingReason="Drained";publishManagement(reportBoard,true);return;}
-                inference=new AntInference(root,local,model,budget);
+                inference=new AntInference(root,local,model,budget,outputTokens);
                 if(stop){state="idle";waitingReason="Drained";publishManagement(reportBoard,true);return;}
                 reportBoard=load();
             }catch(Exception startup){
@@ -522,7 +529,7 @@ public final class AntColony {
                     AntInference.append(archive,Map.of("event","tool_result","tool","actions","result",out));
                     report.put("summary","Explicit deterministic remodeling");blocked=false;
                 }else{
-                    Map<?,?> outcome=modelJob(j,ws,archive,prior,verification);report.put("summary",outcome.get("summary"));blocked=Boolean.TRUE.equals(outcome.get("blocked"));
+                    Map<?,?> outcome=nativeWriting&&j.kind().equals("code")?nativeSourceJob(j,ws,archive,prior,verification):modelJob(j,ws,archive,prior,verification);report.put("summary",outcome.get("summary"));blocked=Boolean.TRUE.equals(outcome.get("blocked"));
                     if(outcome.containsKey("yield"))report.put("yield",outcome.get("yield"));
                 }
                 if(!blocked&&j.raw().containsKey("required_changed_files")){
@@ -690,6 +697,9 @@ public final class AntColony {
     }
     static String clipped(String s,int max){return s.substring(0,Math.min(s.length(),max));}
     Map<?,?> infer(Job job,Path archive,List<Map<String,String>> messages)throws Exception{
+        return infer(job,archive,messages,false);
+    }
+    Map<?,?> infer(Job job,Path archive,List<Map<String,String>> messages,boolean nativeSource)throws Exception{
         boolean priority=job.id().startsWith("kanban-first-");
         synchronized(inferenceSlots){
             if(priority)priorityWaiters++;
@@ -701,11 +711,72 @@ public final class AntColony {
         }
         try{
             event(job.id(),"thinking","Inference slot acquired");
-            try{return inference.call(job.id(),archive,messages);}
+            try{return inference.call(job.id(),archive,messages,nativeSource);}
             catch(IOException e){if(!inference.available())return null;throw e;}
         }finally{
             synchronized(inferenceSlots){thinkingSlots--;inferenceSlots.notifyAll();}
         }
+    }
+    Map<?,?> nativeSourceJob(Job job,AntWorkspace ws,Path archive,Path prior,Verification verification)throws Exception{
+        List<String> required=strings(job.raw().get("required_files"));
+        List<String> writable=strings(job.raw().get("write_scope"));
+        List<String> mustChange=job.raw().containsKey("required_changed_files")?strings(job.raw().get("required_changed_files")):List.of();
+        if(required.isEmpty()||!writable.containsAll(required)||required.stream().anyMatch(p->!AntNativeSource.supported(p)))
+            return Map.of("summary","Native writing needs exact supported destinations; select legacy tool mode if necessary","blocked",true);
+        for(String path:required)ws.check(path,true);
+        int max=Math.min(12,integer(job.raw(),"max_calls",16)),invalid=0,repairTurn=0,unchanged=0;
+        String start=ws.changeFingerprint();
+        Map<String,Object> feedback=Map.of();
+        // Reuse existing checkpoint files, including candidates from legacy mode.
+        // Compiler feedback is collected before choosing a repair destination.
+        for(int i=0;i<max;i++){
+            if(stop)return Map.of("summary","Stopped; source retained","blocked",true);
+            List<String> missing=AntContinuation.missing(ws,required,mustChange);
+            boolean repairing=missing.isEmpty()&&!ws.manifest().isEmpty();
+            if(repairing){
+                feedback=verifyCached(job,ws,verification,archive);
+                if("passed".equals(feedback.get("status")))return Map.of("summary","Native source compiled; behavioral acceptance pending","blocked",false);
+                if("blocked".equals(feedback.get("status")))return Map.of("summary","Compiler blocked: "+feedback.get("reason"),"blocked",true);
+            }
+            String target=AntNativeSource.destination(required,missing,feedback,repairTurn);
+            if(repairing)repairTurn++;
+            boolean integrating=repairing||job.id().contains("integration")||job.id().contains("assemble")||job.id().contains("wire");
+            byte[] current=ws.current(target);
+            String hash=sha(current);
+            List<Map<String,String>> messages;
+            try{messages=AntNativeSource.messages(job,ws,target,integrating,feedback);}
+            catch(IllegalArgumentException tooLarge){return Map.of("summary",tooLarge.getMessage(),"blocked",true);}
+            AntInference.append(archive,Map.of("event","native_assignment","role",integrating?"integrator":"writer","destination",target,"turn",i+1));
+            event(job.id(),"waiting-slot",(integrating?"Integration":"Writing")+" "+target+"; turn "+(i+1)+" of "+max);
+            synchronized(this){active.get(job.id()).put("calls",i+1);}
+            Map<?,?> response=infer(job,archive,messages,true);
+            if(response==null)return Map.of("summary",stop?"Stopped":inference.unavailable(),"blocked",true);
+            operations.accept("ant-inference",true);
+            String source;
+            try{source=AntNativeSource.source(target,response);}
+            catch(IllegalArgumentException rejected){
+                String message=String.valueOf(rejected.getMessage());
+                AntInference.append(archive,Map.of("event","invalid_native_source","destination",target,"reason",message));
+                metric(job.id(),"tool_rejected");operations.accept("ant-tool-rejected",false);
+                // Full provider reply is already archived. Never replace a file
+                // with a truncated response or execute code from reasoning.
+                if(++invalid>=3)return Map.of("summary","Three unusable native source responses: "+message,"blocked",true);
+                continue;
+            }
+            invalid=0;
+            event(job.id(),"tool","Staging native source: "+target);
+            if(ws.stageNativeSource(target,source,hash)){
+                verification.mutations++;metric(job.id(),"mutation_batches");unchanged=0;
+                AntInference.append(archive,Map.of("event","native_source_staged","destination",target,"sha256",sha(ws.current(target))));
+            }else if(++unchanged>=3)return Map.of("summary","Three unchanged native outputs; checkpoint retained","blocked",true);
+            if(stop)return Map.of("summary","Stopped; source retained","blocked",true);
+        }
+        if(!ws.manifest().isEmpty()&&AntContinuation.missing(ws,required,mustChange).isEmpty()){
+            var check=verifyCached(job,ws,verification,archive);
+            if("passed".equals(check.get("status")))return Map.of("summary","Native source compiled; behavioral acceptance pending","blocked",false);
+        }
+        boolean progress=!start.equals(ws.changeFingerprint());
+        return Map.of("summary",progress?"Native source saved; continuing":"No native source progress; checkpoint retained","blocked",true,"yield",progress);
     }
     Map<?,?> modelJob(Job job,AntWorkspace ws,Path archive,Path prior,Verification verification)throws Exception{
         Map<String,Object> recent=new LinkedHashMap<>();recent.put("paths",ws.names(""));

@@ -24,9 +24,16 @@ final class AntInference {
     private final String arm=UUID.randomUUID().toString();
     private final long cap;
     private final String apiKey,model;
+    static final int DEFAULT_OUTPUT_TOKENS=8192,MAX_OUTPUT_TOKENS=131072;
+    private final int outputTokens;
     private long spent,reserved,callsMade,unknown,priorUnknown,estimated,reconciled;
 
     AntInference(Path root,Path local,String model,double budget)throws Exception{
+        this(root,local,model,budget,DEFAULT_OUTPUT_TOKENS);
+    }
+    AntInference(Path root,Path local,String model,double budget,int outputTokens)throws Exception{
+        if(outputTokens<512||outputTokens>MAX_OUTPUT_TOKENS)throw new IllegalArgumentException("Output token allowance must be 512–131072");
+        this.outputTokens=outputTokens;
         this.model=model;this.cap=Math.round(budget*1_000_000);this.apiKey=key(root);
         calls=local.resolve("calls");archiveRoot=root.resolve("telemetry/conversations");
         Files.createDirectories(calls);Files.createDirectories(archiveRoot);
@@ -129,9 +136,19 @@ final class AntInference {
         byte[] bytes=(Json.write(row)+"\n").getBytes(StandardCharsets.UTF_8);
         try(FileChannel c=FileChannel.open(path,CREATE,WRITE,APPEND)){ByteBuffer b=ByteBuffer.wrap(bytes);while(b.hasRemaining())c.write(b);c.force(true);}
     }
+    static Map<String,Object> requestBody(String model,List<Map<String,String>> messages,int outputTokens,boolean nativeSource){
+        Map<String,Object> request=new LinkedHashMap<>();
+        request.put("model",model);request.put("messages",messages);request.put("max_tokens",outputTokens);
+        request.put("temperature",.2);request.put("reasoning",Map.of("effort","low"));
+        request.put("usage",Map.of("include",true));
+        if(!nativeSource)request.put("response_format",Map.of("type","json_object"));
+        return request;
+    }
     Map<?,?> call(String job,Path archive,List<Map<String,String>> messages)throws Exception{
-        Map<String,Object> request=Map.of("model",model,"messages",messages,"max_tokens",8192,"temperature",.2,"reasoning",Map.of("effort","low"),
-            "usage",Map.of("include",true),"response_format",Map.of("type","json_object"));
+        return call(job,archive,messages,false);
+    }
+    Map<?,?> call(String job,Path archive,List<Map<String,String>> messages,boolean nativeSource)throws Exception{
+        Map<String,Object> request=requestBody(model,messages,outputTokens,nativeSource);
         String name=archive.getFileName().toString();
         String attempt=name.startsWith("native-")&&name.endsWith(".jsonl")?name.substring(7,name.length()-6):"";
         String id=reserve(job,attempt);
@@ -139,7 +156,7 @@ final class AntInference {
         try{
             append(archive,Map.of("event","request","request_id",id,"body",request));
             HttpRequest http=HttpRequest.newBuilder(URI.create("https://openrouter.ai/api/v1/chat/completions"))
-                .timeout(Duration.ofSeconds(90)).header("Authorization","Bearer "+apiKey).header("Content-Type","application/json")
+                .timeout(Duration.ofSeconds(outputTokens>8192?300:90)).header("Authorization","Bearer "+apiKey).header("Content-Type","application/json")
                 .header("X-Title","forbanTearny Worker Ant").POST(HttpRequest.BodyPublishers.ofString(Json.write(request))).build();
             dispatched=true;
             HttpResponse<String> reply=client.send(http,HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
