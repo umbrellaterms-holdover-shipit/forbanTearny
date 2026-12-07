@@ -161,7 +161,7 @@ public final class Genefall {
                 return result;
             }
         }
-        double sample(Column col,double y){Edit e=edits.get(Cell.near(new V(col.x,y,col.z)));return e==null?col.density(y):e.solid?STEP:-STEP;}
+        double sample(Column col,double y){if(edits.isEmpty())return col.density(y);Edit e=edits.get(Cell.near(new V(col.x,y,col.z)));return e==null?col.density(y):e.solid?STEP:-STEP;}
         public double density(double x,double y,double z){
             Column col=new Column(x,z);double d=col.density(y);if(edits.isEmpty())return d;
             long ix=(long)Math.floor(x/STEP),iz=(long)Math.floor(z/STEP);int iy=(int)Math.floor(y/STEP);

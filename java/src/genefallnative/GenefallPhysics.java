@@ -132,10 +132,16 @@ final class GenefallPhysics implements AutoCloseable {
     }
     void tick(){int err=system.update(DT,1,allocator,jobs);if(err!=0)throw new IllegalStateException("Jolt update flags="+err);}
     V advance(double dt,double dx,double dz,boolean press,boolean ready,boolean flying){
-        if(flying){jumpQueued=false;accumulator=0;return playerEye();}
-        if(press)jumpQueued=true;
+        return advance(dt,dx,dz,press,ready,flying,()->{},()->{});
+    }
+    V advance(double dt,double dx,double dz,boolean press,boolean ready,boolean flying,Runnable before,Runnable after){
+        if(flying)jumpQueued=false;else if(press)jumpQueued=true;
         accumulator+=Math.min(.075,Math.max(0,dt));
-        while(accumulator>=DT){tick();if(ready){jump(dx,dz,jumpQueued);jumpQueued=false;}else jumpQueued=false;accumulator-=DT;}
+        while(accumulator>=DT){
+            before.run();tick();after.run();
+            if(!flying&&ready){jump(dx,dz,jumpQueued);jumpQueued=false;}else jumpQueued=false;
+            accumulator-=DT;
+        }
         return playerEye();
     }
     int bone(V pos,V half,double density){
