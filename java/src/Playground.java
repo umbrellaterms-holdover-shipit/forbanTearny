@@ -23,6 +23,9 @@ public final class Playground {
             grid.add(tile("resonance","04 / SOUND GARDEN","Resonance","Grow sound into waveforms, spectra and orbital trails.",ResonancePlayground::show));
             grid.add(tile("germarium","05 / INHERITED GEOMETRY","Germarium","Breed files, touch their bytes, grow word constellations.",GermariumPlayground::show));
             grid.add(tile("corpus","06 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
+            grid.add(tile("ganglion","APPLICATION / NEURAL PATCHWORK","Ganglion","Open the full neural graph editor.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.GANGLION)));
+            grid.add(tile("maritime-age","APPLICATION / OCEAN WORLD","Maritime Age","Open the original world and sailing game.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.MARITIME)));
+            grid.add(tile("chatterbox","APPLICATION / KNOWLEDGE","Chatterbox","Open the complete vault and listening workspace.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.CHATTERBOX)));
             addDiscovery(grid,"discovery-ripple-pond","Ripple Pond","Touch water and watch rings meet.","toys.RipplePond");
             addDiscovery(grid,"discovery-rule-tapestry","Rule Tapestry","Grow a tapestry from a tiny rule.","toys.RuleTapestry");
             addDiscovery(grid,"discovery-magnetic-ink","Magnetic Ink","Move magnets through a field of ink.","toys.MagneticInk");
