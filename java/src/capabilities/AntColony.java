@@ -97,7 +97,7 @@ public final class AntColony {
     }
     static String instructionKey(Map<?,?> job,String revision,boolean mechanical){
         Map<String,Object> instruction=new LinkedHashMap<>();
-        job.forEach((k,v)->{if(!Set.of("plan_ref","admission_after","planner_hint").contains(k))instruction.put(String.valueOf(k),v);});
+        job.forEach((k,v)->{if(!Set.of("plan_ref","admission_after","planner_hint","planner_priority").contains(k))instruction.put(String.valueOf(k),v);});
         return digestText(Json.write(instruction)+"\n"+(mechanical?revision:"instruction"));
     }
     List<Job> board(String rev)throws Exception{
@@ -110,6 +110,8 @@ public final class AntColony {
             Map<?,?> j=map(raw);String id=text(j,"id"),kind=text(j,"kind"),lane=text(j,"lane"),objective=text(j,"objective");
             if(j.containsKey("planner_hint")&&(!(j.get("planner_hint") instanceof String hint)||hint.isBlank()||hint.length()>2400))
                 throw new IllegalArgumentException("Invalid planner_hint");
+            if(j.containsKey("planner_priority")&&!(j.get("planner_priority") instanceof Boolean))
+                throw new IllegalArgumentException("Invalid planner_priority");
             if(j.containsKey("max_calls")&&(!(j.get("max_calls") instanceof Number n)||n.doubleValue()!=n.longValue()||n.longValue()<1||n.longValue()>32))
                 throw new IllegalArgumentException("max_calls must be an integer 1–32");
             if(!id.matches("[a-z0-9][a-z0-9-]{0,63}")||byId.containsKey(id)||objective.isBlank()||
@@ -261,6 +263,7 @@ public final class AntColony {
         }
     }
     static boolean retryable(String status){return AntContinuation.unfinished(status);}
+    static boolean priorityJob(Job j){return j.id().startsWith("kanban-first-")||Boolean.TRUE.equals(j.raw().get("planner_priority"));}
     static boolean freeJob(Job j){return MECHANICAL.contains(j.kind())||j.kind().equals("remodel")||Boolean.TRUE.equals(j.raw().get("recover_only"));}
     // An attempt may end, but the objective remains available to a successor.
     // Do not repeatedly buy inference for a condition no programmer can fix
@@ -408,10 +411,11 @@ public final class AntColony {
                         states.put(j.id(),text(previous,"status"));
                         if(!running.containsValue(j.id())&&inference.available()&&canHandoff(j,previous))handoffs.add(j.id());
                     }
-                    // Prefer assignments that have not had a turn, then the
-                    // least recently dispatched. Board order breaks ties.
+                    // Finish prioritized objectives first, then rotate work fairly within each tier.
+                    // Board order breaks ties; lower priority fills otherwise idle capacity.
                     List<Job> dispatchOrder=new ArrayList<>(board);
-                    dispatchOrder.sort(Comparator.comparingInt(j->lastDispatch.getOrDefault(j.key(),-1)));
+                    dispatchOrder.sort(Comparator.comparingInt((Job j)->priorityJob(j)?0:1)
+                        .thenComparingInt(j->lastDispatch.getOrDefault(j.key(),-1)));
                     if(!paused&&!retryRequested&&submitted<SLICE_CAP){
                         for(Job j:dispatchOrder){
                             if(stop||paused||retryRequested||running.size()>=24||submitted>=SLICE_CAP)break;
@@ -767,7 +771,7 @@ public final class AntColony {
         return infer(job,archive,messages,nativeSource,true);
     }
     Map<?,?> infer(Job job,Path archive,List<Map<String,String>> messages,boolean nativeSource,boolean reasoning)throws Exception{
-        boolean priority=job.id().startsWith("kanban-first-");
+        boolean priority=priorityJob(job);
         synchronized(inferenceSlots){
             if(priority)priorityWaiters++;
             try{
