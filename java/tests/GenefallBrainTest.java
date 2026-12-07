@@ -110,6 +110,13 @@ public final class GenefallBrainTest{
         var reordered=recurrent.edited(bytes,rewired,recurrent.weights);int rs=reordered.regions.get(3).start();
         check(reordered.weights[rs]==.3f&&reordered.weights[rs+1]==.1f&&reordered.weights[rs+2]==.2f,"weights follow cable identity");
         Path feedbackFile=Files.createTempFile("feedback-",".gfl");try{GenefallBrain.save(feedbackFile,bytes,recurrent.weights,links);check(GenefallBrain.load(feedbackFile).graph().equals(links),"feedback archive");}finally{Files.deleteIfExists(feedbackFile);}
+        for(int i=1;i<=24;i++){
+            var generatedGraph=capabilities.GenefallGraph.random(bytes,i);boolean[] reaches=capabilities.GenefallGraph.reachesMotor(generatedGraph);
+            for(boolean node:reaches)check(node,"random graph all nodes contribute structurally");
+            var depths=capabilities.GenefallGraph.layoutDepth(generatedGraph);
+            for(int j=0;j<generatedGraph.size();j++)for(var link:generatedGraph.get(j).wires())if(!link.delayed())check(depths[link.source()]<depths[j],"layout respects cable direction");
+            var generatedPolicy=new GenefallBrain.Policy(bytes,24,3,generatedGraph);check(generatedPolicy.act(new float[24]).length==3,"random graph executable");
+        }
         System.out.println("GenefallBrainTest passed");
     }
 }

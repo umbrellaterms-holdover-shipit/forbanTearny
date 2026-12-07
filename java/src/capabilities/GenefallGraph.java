@@ -112,10 +112,36 @@ public final class GenefallGraph {
             for(int k=0;k<width;k++){next.weights[b.start()+b.inputs()*b.taps()*b.width()+k]=champion[a.start()+a.inputs()*a.taps()*a.width()+k];copied++;}
         }return copied;
     }
+    /** Reachability is structural, not a claim of actual useful activation. */
+    public static boolean[] reachesMotor(List<Spec> graph){
+        boolean[] seen=new boolean[graph.size()];ArrayDeque<Integer> queue=new ArrayDeque<>();
+        for(int i=0;i<graph.size();i++)if(graph.get(i).activation().equals("muscle")){seen[i]=true;queue.add(i);}
+        while(!queue.isEmpty())for(Wire link:graph.get(queue.removeFirst()).wires())if(!seen[link.source()]){seen[link.source()]=true;queue.add(link.source());}
+        return seen;
+    }
+    public static int[] layoutDepth(List<Spec> graph){
+        int[] depth=new int[graph.size()];Arrays.fill(depth,-1);boolean[] visiting=new boolean[graph.size()];
+        int max=0;for(int i=0;i<depth.length;i++)max=Math.max(max,depth(i,graph,depth,visiting));
+        for(int i=0;i<depth.length;i++)if(graph.get(i).activation().equals("muscle"))depth[i]=max+1;
+        return depth;
+    }
+    static int depth(int i,List<Spec> graph,int[] depths,boolean[] visiting){
+        if(depths[i]>=0)return depths[i];if(visiting[i])throw new IllegalArgumentException("Instantaneous cycle");
+        visiting[i]=true;int d=graph.get(i).activation().equals("sensor")?0:1;
+        for(Wire wire:graph.get(i).wires())if(!wire.delayed())d=Math.max(d,depth(wire.source(),graph,depths,visiting)+1);
+        visiting[i]=false;return depths[i]=d;
+    }
     public static List<Spec> random(byte[] bytes,int count){
         var r=new GenefallBrain.Draw(bytes,0);ArrayList<Spec> g=new ArrayList<>();g.add(new Spec(-1,-1,1,"sensor"));g.add(new Spec(-1,-1,1,"sensor"));
         for(int i=0;i<Math.max(1,Math.min(24,count));i++){int parent=r.pick(g.size()),extra=r.pick(3)==0?r.pick(g.size()):-1;if(parent==extra)extra=-1;
             g.add(new Spec(parent,extra,new int[]{4,8,16,32}[r.pick(4)],new String[]{"linear","tanh","relu","sigmoid","sin"}[r.pick(5)],r.pick(2)==0?1:3));}
-        int last=g.size()-1;g.add(new Spec(last,-1,1,"muscle"));g.add(new Spec(Math.max(2,last-1),-1,1,"muscle"));return List.copyOf(g);
+        // Every live branch must feed a physical sink. Cover every leaf of the DAG,
+        // including an unused sensor, rather than choosing only the final nodes.
+        boolean[] used=new boolean[g.size()];for(Spec s:g)for(Wire w:s.wires())used[w.source()]=true;
+        ArrayList<Wire> left=new ArrayList<>(),right=new ArrayList<>();
+        for(int i=0;i<used.length;i++)if(!used[i]){(left.size()<=right.size()?left:right).add(new Wire(i,false));}
+        if(left.isEmpty())left.add(new Wire(g.size()-1,false));if(right.isEmpty())right.add(left.get(0));
+        g.add(new Spec(-1,-1,1,"muscle").withWires(left));g.add(new Spec(-1,-1,1,"muscle").withWires(right));
+        return List.copyOf(g);
     }
 }
