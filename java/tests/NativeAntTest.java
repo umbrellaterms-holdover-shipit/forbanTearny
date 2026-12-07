@@ -105,6 +105,22 @@ public final class NativeAntTest {
             require(AntResume.missing(resumed,List.of("docs/missing.md")).size()==1);
             require(resumed.read("docs/recovered.md",1,500).get("text").equals("paid source"));
             require(resumed.apply()==1);
+            // Recover from successful archived tool results with no prior
+            // workspace, never duplicate the turn_result, verify final pin.
+            String archivedId="00000000-0000-0000-0000-000000000003";
+            Path archived=resumeRoot.resolve("telemetry/conversations/native-"+archivedId+".jsonl");
+            Map<String,Object> create=Map.of("tool","actions","actions",List.of(Map.of("op","create","path","docs/archive.md","text","old old")));
+            Map<String,Object> replace=Map.of("tool","actions","actions",List.of(Map.of("op","replace-all","path","docs/archive.md","old","old","new","new","expected",2,"sha256",digestText("old old"))));
+            AntInference.append(archived,Map.of("event","tool_result","command",create,"result",Map.of("count",1)));
+            AntInference.append(archived,Map.of("event","turn_result","command",create,"result",Map.of("count",1)));
+            AntInference.append(archived,Map.of("event","tool_result","command",replace,"result",Map.of("count",1)));
+            AntWorkspace archivedWs=new AntWorkspace(resumeRoot,"fixture",List.of("docs"),resumeRoot.resolve("archive-current"),Map.of());
+            AntResume.restore(archivedWs,attempts,archivedId,Map.of("docs/archive.md",digestText("new new")));
+            require(archivedWs.read("docs/archive.md",1,10).get("text").equals("new new"));
+            try{AntResume.fromArchive(archived,Map.of("docs/archive.md",digestText("wrong")));throw new AssertionError("Wrong pin accepted");}
+            catch(java.io.IOException expected){}
+            require(AntColony.retryable("blocked")&&AntColony.retryable("candidate")&&!AntColony.retryable("applied")&&!AntColony.retryable("passed"));
+            require(AntColony.blocker(Map.of("status","failed","report",Map.of("message","Compiler missing"))).equals("Compiler missing"));
             require(AntInference.cost(Map.of("usage",Map.of("cost",.001)))==1000L);
             require(AntInference.cost(Map.of("usage",Map.of()))==null);
             Path log=root.resolve("telemetry/conversations/test.jsonl");

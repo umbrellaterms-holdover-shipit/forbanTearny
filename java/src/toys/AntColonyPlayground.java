@@ -22,7 +22,7 @@ public final class AntColonyPlayground {
     private boolean changingCompiler;
     private CompilerDiscovery.Choice lastCompiler=CompilerDiscovery.AUTO;
     private final JLabel summary=Theme.caption("Reading local job board / Java native…");
-    private final DefaultTableModel rows=new DefaultTableModel(new Object[]{"Job","Kind","State","Staged","In checkout","Objective"},0){
+    private final DefaultTableModel rows=new DefaultTableModel(new Object[]{"Job","Kind","State","Staged","In checkout","Blocker / objective"},0){
         @Override public boolean isCellEditable(int r,int c){return false;}
     };
     private final JTable table=new JTable(rows);
@@ -45,7 +45,7 @@ public final class AntColonyPlayground {
             try{
                 var result=switch(operation){
                     case "ant-pause"->c.pause();case "ant-resume"->c.resume();
-                    case "ant-stop"->c.stop();case "ant-limit"->c.limit(((Number)args[0]).intValue());
+                    case "ant-stop"->c.stop();case "ant-retry"->c.retryUnfinished();case "ant-limit"->c.limit(((Number)args[0]).intValue());
                     default->throw new IllegalArgumentException("Unknown colony control");
                 };
                 display(result);ok=true;
@@ -74,6 +74,16 @@ public final class AntColonyPlayground {
                 (op,ok)->UsageTelemetry.nativeOperation(toy.frame,op,true,ok,0));
             return colony.refresh();
         },this::display);
+    }
+    private void retry(){
+        if(closing||colony==null)return;
+        if(!colony.isRunning()){
+            toy.status.setText("Wake colony first; unfinished mechanical jobs retry automatically.");
+            return;
+        }
+        if(JOptionPane.showConfirmDialog(toy.frame,
+            "Retry unfinished jobs? Previous receipts and paid conversations are retained. Existing run allowance still applies; completed jobs are not repeated.",
+            "Retry unfinished jobs",JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION)command("ant-retry");
     }
     private void begin(){
         if(closing||!toy.ready()||colony==null||colony.isRunning())return;
@@ -155,7 +165,7 @@ public final class AntColonyPlayground {
         JPanel actions=Theme.row();
         actions.add(Theme.action("Wake colony",this::begin));actions.add(Theme.action("Pause colony",()->command("ant-pause")));
         actions.add(Theme.action("Resume colony",()->command("ant-resume")));
-        actions.add(Theme.action("Drain colony",()->command("ant-stop")));
+        actions.add(Theme.action("Drain colony",()->command("ant-stop")));actions.add(Theme.action("Retry unfinished",this::retry));
         actions.add(Theme.action("Set parallelism",()->command("ant-limit",parallel.getValue())));
         actions.add(new JLabel("Compiler"));compiler.setPrototypeDisplayValue(new CompilerDiscovery.Choice("Installed JDK / choose file…",""));compiler.addActionListener(e->selectCompiler());actions.add(compiler);
         actions.add(Theme.action("Conversations…",this::openArchives));top.add(actions);
@@ -210,9 +220,14 @@ public final class AntColonyPlayground {
             for(Object o:jobs)if(o instanceof Map<?,?> j){
                 if(Objects.equals(selected,j.get("id")))idx=rows.getRowCount();
                 Map<?,?> d=j.get("delivery") instanceof Map<?,?> map?map:Map.of();
-                rows.addRow(new Object[]{j.get("id"),j.get("kind"),j.get("status"),d.get("staged"),d.get("matching_checkout"),j.get("objective")});
+                rows.addRow(new Object[]{j.get("id"),j.get("kind"),j.get("status"),d.get("staged"),d.get("matching_checkout"),text(j,"blocker").isBlank()?j.get("objective"):j.get("blocker")});
             }
             if(idx>=0)table.setRowSelectionInterval(idx,idx);
+            else if(table.getRowCount()>0){
+                int first=0;for(int i=0;i<jobs.size();i++)if(jobs.get(i) instanceof Map<?,?> j&&!text(j,"blocker").isBlank()){first=i;break;}
+                table.setRowSelectionInterval(first,first);
+            }
+            showReceipt();
         }
         StringBuilder log=new StringBuilder();
         for(Object o:list(m.get("events")))if(o instanceof Map<?,?> e)
@@ -220,6 +235,7 @@ public final class AntColonyPlayground {
         String s=log.toString();if(!s.equals(events.getText())){events.setText(s);events.setCaretPosition(events.getDocument().getLength());}
         field.active=active;field.jobs=jobs;field.waitingReason=text(m,"waiting_reason");field.repaint();
         if(number(b.get("unknown"))>0)toy.status.setText("Unknown charge: paid requests paused. Local mechanics remain available.");
+        else if(state.equals("waiting"))toy.status.setText(text(m,"waiting_reason"));
         else if(m.get("paid_status") instanceof String reason&&!reason.isBlank())toy.status.setText(reason);
     }
     private void showReceipt(){

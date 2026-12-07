@@ -64,3 +64,7 @@ Read docs/IN-FLIGHT-REVIEW.md with the active plans. Count applied source and ch
 ## Worker delivery requirements
 
 Declare exact required_files and write_scope for implementation jobs. Java 17, standalone main regression tests, no JUnit or preview syntax. Do not make a successful compiler-verified delivery depend on an additional paid finish command. Reuse exact hash-pinned locally saved source when prior paid work exists; do not overwrite working files or replay unrelated attempts. Compiler success is not behavioral completion. Closing X must drain and dispose, not minimize.
+
+## Exhausted-board behavior
+
+Never present a generic exhausted-board status without individual blocker evidence. Retry unfinished zero-inference work once on Wake; paid retries require explicit authorization and remain bounded by the current run. Preserve prior receipts and archives. Hash-pinned prior creations may be recovered from successful archived tool results if staging is missing; no arbitrary replay or overwrites.

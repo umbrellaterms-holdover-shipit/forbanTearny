@@ -49,7 +49,7 @@ public final class AntColony {
     private final Map<String,Map<String,Object>> active=new LinkedHashMap<>();
     private final Deque<Map<String,Object>> events=new ArrayDeque<>();
     private List<Map<String,Object>> jobs=List.of();
-    private volatile boolean stop,paused;
+    private volatile boolean stop,paused,retryRequested;
     private volatile int limit=4;
     private volatile String state="idle",waitingReason="Colony not started";
     private String revision="unknown",model=DEFAULT_MODEL,compiler="";
@@ -113,7 +113,7 @@ public final class AntColony {
             Map<?,?> r=result(j);
             Map<String,Object> row=new LinkedHashMap<>();
             row.put("id",j.id());row.put("kind",j.kind());row.put("lane",j.lane());row.put("objective",j.objective());
-            row.put("status",String.valueOf(r.get("status")));row.put("report",String.valueOf(r.get("report")==null?"":r.get("report")));
+            row.put("status",String.valueOf(r.get("status")));row.put("blocker",retryable(String.valueOf(r.get("status")))?blocker(r):"");row.put("report",String.valueOf(r.get("report")==null?"":r.get("report")));
             row.put("depends_on",j.dependencies());row.put("plan_ref",j.raw().get("plan_ref"));
             row.put("delivery",AntDelivery.inspect(root,attempts,r));display.add(row);
         }
@@ -136,6 +136,10 @@ public final class AntColony {
     public Map<String,Object> refresh()throws Exception{if(!isRunning())load();return snapshot();}
     public synchronized boolean isRunning(){return supervisor!=null&&supervisor.isAlive();}
     public Map<String,Object> limit(int n){if(n<1||n>16)throw new IllegalArgumentException("Parallelism 1–16");limit=n;return snapshot();}
+    public Map<String,Object> retryUnfinished(){
+        if(!isRunning())throw new IllegalStateException("Wake colony before retrying unfinished jobs");
+        retryRequested=true;return snapshot();
+    }
     public Map<String,Object> pause(){paused=true;return snapshot();}
     public Map<String,Object> resume(){paused=false;return snapshot();}
     public Map<String,Object> stop(){stop=true;paused=false;if(isRunning())state="draining";return snapshot();}
@@ -146,7 +150,7 @@ public final class AntColony {
         if(!javac.isBlank()){
             Path p=Path.of(javac).toAbsolutePath();if(!Files.isRegularFile(p)||!p.getFileName().toString().matches("(?i)javac(?:\\.exe)?"))throw new IllegalArgumentException("Choose installed javac");
         }
-        this.waitingReason="Starting";this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;state="starting";
+        this.waitingReason="Starting";this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;retryRequested=false;state="starting";
         supervisor=new Thread(()->loop(budget),"native-ant-colony");supervisor.setDaemon(true);supervisor.start();return snapshot();
     }
     synchronized void event(String job,String phase,String detail){
@@ -172,12 +176,45 @@ public final class AntColony {
             }
         }
     }
+    static boolean retryable(String status){return Set.of("blocked","failed","interrupted","candidate").contains(status);}
+    static boolean freeJob(Job j){return MECHANICAL.contains(j.kind())||j.kind().equals("remodel")||Boolean.TRUE.equals(j.raw().get("recover_only"));}
+    static String blocker(Map<?,?> receipt){
+        Object raw=receipt.get("report");
+        if(raw instanceof Map<?,?> m){
+            for(String k:List.of("reason","message","summary","error")){
+                Object value=m.get(k);if(value instanceof String s&&!s.isBlank())return clipped(s,250);
+            }
+            if(m.get("verification") instanceof Map<?,?> v){
+                for(String k:List.of("reason","diagnostics")){
+                    Object value=v.get(k);if(value instanceof String s&&!s.isBlank())return clipped(s.replace('\n',' ').replace('\r',' '),250);
+                }
+            }
+        }
+        return String.valueOf(receipt.get("status"));
+    }
+    int requeue(List<Job> board,boolean includePaid)throws Exception{
+        int count=0;
+        Path history=local.resolve("receipt-history");Files.createDirectories(history);
+        for(Job j:board){
+            Map<?,?> r=result(j);String status=text(r,"status");
+            if(!retryable(status)||(!includePaid&&!freeJob(j)))continue;
+            // Move the current receipt to a unique historical path under the
+            // colony OS lease. The absent current receipt means queued.
+            Path prior=receipt(j);
+            Path destination=history.resolve(j.key()+"-"+UUID.randomUUID()+".json");
+            Files.move(prior,destination,StandardCopyOption.ATOMIC_MOVE);
+            count++;event(j.id(),"queued","Retry authorized; previous "+status+" receipt retained");
+        }
+        return count;
+    }
     void loop(double budget){
         // Same top-level lock path as the retired worker, with OS-held Java lock.
         Path lock=root.resolve(".worker-ants/colony.lock");
         try(FileChannel channel=FileChannel.open(lock,CREATE,WRITE);FileLock held=channel.tryLock()){
             if(held==null)throw new IOException("Another colony is running");
             recover();inference=new AntInference(root,local,model,budget);
+            int freeRetries=requeue(load(),false);
+            if(freeRetries>0)event("colony","retry",freeRetries+" unfinished zero-inference jobs requeued");
             event("colony","ready","Watching local job board (Java native)");
             ExecutorService pool=Executors.newFixedThreadPool(16,r->{Thread t=new Thread(r,"native-ant");t.setDaemon(true);return t;});
             Map<Future<?>,String> running=new LinkedHashMap<>();int submitted=0;
@@ -189,12 +226,19 @@ public final class AntColony {
                         }
                     }
                     if(stop){state="draining";if(!running.isEmpty())Thread.sleep(200);continue;}
-                    List<Job> board=load();String rev; synchronized(this){rev=revision;}
+                    List<Job> board=load();
+                    if(retryRequested&&running.isEmpty()){
+                        retryRequested=false;
+                        int retried=requeue(board,true);
+                        event("colony","retry",retried+" unfinished jobs requeued; paid work still subject to run allowance");
+                        board=load();
+                    }
+                    String rev; synchronized(this){rev=revision;}
                     Map<String,String> states=new HashMap<>();
                     for(Job j:board)states.put(j.id(),text(result(j),"status"));
-                    if(!paused&&submitted<128){
+                    if(!paused&&!retryRequested&&submitted<128){
                         for(Job j:board){
-                            if(stop||paused||running.size()>=limit||submitted>=128)break;
+                            if(stop||paused||retryRequested||running.size()>=limit||submitted>=128)break;
                             if(!"queued".equals(states.get(j.id()))||running.containsValue(j.id())||
                                 j.dependencies().stream().anyMatch(d->!Set.of("passed","applied","reported").contains(states.get(d))))continue;
                             if(Set.of("code","research").contains(j.kind())&&!Boolean.TRUE.equals(j.raw().get("recover_only"))&&!inference.available())continue;
@@ -205,12 +249,14 @@ public final class AntColony {
                     if(running.isEmpty()){
                         state="waiting";
                         long queued=states.values().stream().filter("queued"::equals).count();
-                        long unsuccessful=states.values().stream().filter(s->Set.of("blocked","failed","interrupted","candidate").contains(s)).count();
+                        long unsuccessful=states.values().stream().filter(AntColony::retryable).count();
+                        String firstBlocker="";
+                        for(Job j:board)if(retryable(states.get(j.id()))){firstBlocker=j.id()+": "+blocker(result(j));break;}
                         boolean ready=board.stream().anyMatch(j->"queued".equals(states.get(j.id()))&&
                             j.dependencies().stream().allMatch(d->Set.of("passed","applied","reported").contains(states.get(d))));
                         waitingReason=paused?"Paused":
                             submitted>=128?"Run job allowance exhausted":
-                            queued==0?(unsuccessful>0?"Board exhausted; blocked or unapplied work remains":"Board complete; watching for new instructions"):
+                            queued==0?(unsuccessful>0?unsuccessful+" unfinished; "+firstBlocker+" | Retry unfinished":"Board complete; watching for new instructions"):
                             !ready?"Queued jobs waiting on dependencies":
                             !inference.available()?inference.unavailable():"Waiting for admission";
                     }else{state="running";waitingReason="";}
@@ -343,7 +389,7 @@ public final class AntColony {
                 receipt(j,attempt,rev,status,report);
             }catch(Exception e){error(j.id(),e);stop=true;}
             operations.accept("ant-job",Set.of("applied","passed","reported").contains(status));
-            event(j.id(),status,String.valueOf(report.getOrDefault("reason","")));
+            event(j.id(),status,blocker(Map.of("status",status,"report",report)));
             synchronized(this){active.remove(j.id());}
         }
     }
