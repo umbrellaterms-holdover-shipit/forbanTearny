@@ -90,7 +90,7 @@ public final class IntegratedApplications {
     static List<String> sharedSources(App app){
         return switch(app){
             case GANGLION -> List.of("capabilities/NativeFileChannel.java","capabilities/BodyIpc.java","capabilities/KeflexBits.java","capabilities/NeuralKernels.java","capabilities/GraphTraversal.java","capabilities/NeuralWeights.java","capabilities/Pcm16.java","capabilities/AudioMath.java");
-            case MARITIME -> List.of("capabilities/KeflexBits.java","capabilities/GenomeMaskBlend.java","capabilities/Pcm16.java","capabilities/AudioMath.java");
+            case MARITIME -> List.of("capabilities/KeflexBits.java","capabilities/GenomeMaskBlend.java","capabilities/Pcm16.java","capabilities/AudioMath.java","capabilities/NativeFft.java");
             case CHATTERBOX -> List.of("capabilities/Pcm16.java","capabilities/AudioMath.java");
         };
     }

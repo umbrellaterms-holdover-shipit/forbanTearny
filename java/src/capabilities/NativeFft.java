@@ -3,6 +3,8 @@ package capabilities;
 /** In-place complex radix-2 FFT plus Bluestein for arbitrary sample counts. */
 public final class NativeFft {
     private NativeFft(){}
+    /** Symmetric Hann window, used by both signal analysis and material spectra. */
+    public static double hann(int i,int length){return .5-.5*Math.cos(2*Math.PI*i/(length-1));}
     public static int powerOfTwo(int n){if(n<1||n>1<<27)throw new IllegalArgumentException("FFT length");return n==1?1:Integer.highestOneBit(n-1)<<1;}
     public static void transform(double[] re,double[] im,boolean inverse){
         int n=re.length;if(n!=im.length||n<1)throw new IllegalArgumentException("FFT shape");

@@ -13,6 +13,14 @@ on:
       - 'java/src/capabilities/NeuralWeights.java'
       - 'java/src/capabilities/Pcm16.java'
       - 'java/src/capabilities/AudioMath.java'
+      - 'java/src/capabilities/NativeFft.java'
+      - 'java/src/capabilities/NativeSignal.java'
+      - 'java/src/capabilities/NativeComposition.java'
+      - 'applications/MaritimeAge/src/Material04.java'
+      - 'applications/MaritimeAge/src/MaterialSpectrum.java'
+      - 'java/tests/SharedMaterialSpectrumTest.java'
+      - 'java/tests/NativeSignalTest.java'
+      - 'java/tests/SupervisorNativeFftContractTest.java'
       - 'java/src/capabilities/TerrariumMix.java'
       - 'java/src/capabilities/SoundTerrarium.java'
       - 'applications/MaritimeAge/src/Wind05.java'
@@ -66,11 +74,11 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/playground" "$RUNNER_TEMP/ganglion"
           shared=(java/src/capabilities/NativeFileChannel.java java/src/capabilities/BodyIpc.java java/src/capabilities/KeflexBits.java java/src/capabilities/NeuralKernels.java java/src/capabilities/GraphTraversal.java java/src/capabilities/NeuralWeights.java java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java)
-          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/playground" "${shared[@]}" java/src/shared/IntegratedApplications.java java/tests/IntegratedApplicationsTest.java java/tests/capabilities/BodyIpcTest.java java/tests/BodyIpcLifecycleTest.java java/tests/SharedIpcProcessTest.java java/src/capabilities/NativeKeflex.java java/src/capabilities/FileCreature.java java/tests/SharedKeflexTest.java java/src/capabilities/GenomeMaskBlend.java java/src/capabilities/NativeGenetics.java java/src/capabilities/FilePond.java java/tests/SharedGeneticsTest.java java/tests/SupervisorNativeGeneticsContractTest.java java/src/capabilities/Genefall.java java/src/capabilities/GenefallBrush.java java/src/capabilities/GenefallBrain.java java/src/capabilities/GenefallGraph.java java/tests/GenefallTest.java java/tests/GenefallBrainTest.java java/tests/FileCreatureTest.java java/src/capabilities/PondAudio.java java/tests/SharedNeuralTest.java java/tests/SharedGraphTest.java java/tests/SharedWeightsTest.java java/src/capabilities/NativeAudio.java java/tests/NativeAudioIpcTest.java java/tests/SharedPcmTest.java java/src/capabilities/SoundTerrarium.java java/src/capabilities/TerrariumMix.java java/tests/TerrariumMixTest.java java/tests/SoundTerrariumTest.java java/tests/SharedAudioMathTest.java
+          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/playground" "${shared[@]}" java/src/shared/IntegratedApplications.java java/tests/IntegratedApplicationsTest.java java/tests/capabilities/BodyIpcTest.java java/tests/BodyIpcLifecycleTest.java java/tests/SharedIpcProcessTest.java java/src/capabilities/NativeKeflex.java java/src/capabilities/FileCreature.java java/tests/SharedKeflexTest.java java/src/capabilities/GenomeMaskBlend.java java/src/capabilities/NativeGenetics.java java/src/capabilities/FilePond.java java/tests/SharedGeneticsTest.java java/tests/SupervisorNativeGeneticsContractTest.java java/src/capabilities/Genefall.java java/src/capabilities/GenefallBrush.java java/src/capabilities/GenefallBrain.java java/src/capabilities/GenefallGraph.java java/tests/GenefallTest.java java/tests/GenefallBrainTest.java java/tests/FileCreatureTest.java java/src/capabilities/PondAudio.java java/tests/SharedNeuralTest.java java/tests/SharedGraphTest.java java/tests/SharedWeightsTest.java java/src/capabilities/NativeAudio.java java/tests/NativeAudioIpcTest.java java/tests/SharedPcmTest.java java/src/capabilities/SoundTerrarium.java java/src/capabilities/TerrariumMix.java java/tests/TerrariumMixTest.java java/tests/SoundTerrariumTest.java java/tests/SharedAudioMathTest.java java/src/capabilities/NativeFft.java java/src/capabilities/NativeSignal.java java/src/capabilities/NativeComposition.java java/tests/NativeSignalTest.java java/tests/SupervisorNativeFftContractTest.java
           mkdir -p "$RUNNER_TEMP/portable-pcm"
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/portable-pcm" java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java applications/Chatterbox/oxygen/src/chatterbox/PortablePcm.java java/tests/SharedPortablePcmTest.java
           mkdir -p "$RUNNER_TEMP/wind"
-          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/wind" java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java applications/MaritimeAge/src/Wind05.java java/tests/SharedWindTest.java
+          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/wind" java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java applications/MaritimeAge/src/Wind05.java java/tests/SharedWindTest.java java/src/capabilities/NativeFft.java applications/MaritimeAge/src/MaterialSpectrum.java java/tests/SharedMaterialSpectrumTest.java
           mapfile -t ganglion < <(find applications/Ganglion/src -name '*.java' | sort)
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/ganglion" "${shared[@]}" "${ganglion[@]}" applications/Ganglion/tests/GanglionTest.java java/tests/SharedIpcProcessTest.java
       - name: Shared build and IPC regression
@@ -87,6 +95,9 @@ jobs:
           java -cp "$RUNNER_TEMP/playground" TerrariumMixTest
           java -cp "$RUNNER_TEMP/playground" tests.SoundTerrariumTest
           java -cp "$RUNNER_TEMP/wind" SharedWindTest
+          java -Djava.awt.headless=true -cp "$RUNNER_TEMP/wind" SharedMaterialSpectrumTest
+          java -cp "$RUNNER_TEMP/playground" NativeSignalTest
+          java -cp "$RUNNER_TEMP/playground" tests.SupervisorNativeFftContractTest
           java -cp "$RUNNER_TEMP/playground" NativeAudioIpcTest
           java -cp "$RUNNER_TEMP/portable-pcm" chatterbox.SharedPortablePcmTest
           java -cp "$RUNNER_TEMP/playground" capabilities.SharedGeneticsTest

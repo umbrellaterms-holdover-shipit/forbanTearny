@@ -78,7 +78,7 @@ public final class NativeSignal {
     public static Map<String,Object> spectrum(double[] x,int rate,double maxHz){
         if(maxHz<20)throw new IllegalArgumentException("Maximum frequency must be at least 20 Hz");
         int n=x.length;double[] r=new double[n],im=new double[n];double window=0,sq=0;
-        for(int i=0;i<n;i++){double w=.5-.5*Math.cos(2*Math.PI*i/(n-1));window+=w;r[i]=x[i]*w;sq+=x[i]*x[i];}
+        for(int i=0;i<n;i++){double w=NativeFft.hann(i,n);window+=w;r[i]=x[i]*w;sq+=x[i]*x[i];}
         NativeFft.transform(r,im,false);
         int bins=n/2+1;double[] mag=new double[bins];int peak=1;
         for(int i=0;i<bins;i++){

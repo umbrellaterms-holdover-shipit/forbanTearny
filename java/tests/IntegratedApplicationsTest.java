@@ -24,6 +24,7 @@ public final class IntegratedApplicationsTest {
             write(root,"java/src/capabilities/NeuralWeights.java","package capabilities; public class NeuralWeights {}");
             write(root,"java/src/capabilities/Pcm16.java","package capabilities; public class Pcm16 {}");
             write(root,"java/src/capabilities/AudioMath.java","package capabilities; public class AudioMath {}");
+            write(root,"java/src/capabilities/NativeFft.java","package capabilities; public class NativeFft {}");
             write(root,"java/src/capabilities/GenomeMaskBlend.java","package capabilities; public class GenomeMaskBlend {}");
             write(root,"applications/Ganglion/src/Ganglion.java",original);
             write(root,"applications/Ganglion/PLAYGROUND-SOURCE.txt","fixture");
@@ -82,7 +83,7 @@ public final class IntegratedApplicationsTest {
             String cp=argv.get(argv.indexOf("-classpath")+1);
             check(cp.contains("lwjgl.jar")&&!cp.contains("javafx.controls.jar")&&!cp.contains("jolt-jni.jar"),"Chatterbox classpath isolation");
             check(argv.stream().anyMatch(s->s.startsWith("-Djava.library.path=")&&s.contains(root.resolve("lib/javafx/bin").toString())),"merged native library path");
-            check(IntegratedApplications.sources(m).size()==5&&IntegratedApplications.sources(m).contains(root.resolve("java/src/capabilities/KeflexBits.java"))&&IntegratedApplications.sources(m).contains(root.resolve("java/src/capabilities/GenomeMaskBlend.java")),"Maritime shares Keflex without Ganglion IPC");
+            check(IntegratedApplications.sources(m).size()==6&&IntegratedApplications.sources(m).contains(root.resolve("java/src/capabilities/KeflexBits.java"))&&IntegratedApplications.sources(m).contains(root.resolve("java/src/capabilities/GenomeMaskBlend.java")),"Maritime shares Keflex without Ganglion IPC");
             check(m.original().equals(m.sources()),"no sibling checkout required");
             check(c.original().equals(c.sources()),"no Chatterbox sibling checkout required");
             check(IntegratedApplications.sources(c).contains(root.resolve("java/src/capabilities/Pcm16.java")),"Chatterbox shares PCM source");
