@@ -18,6 +18,7 @@ final class AntManagementReport {
     private AntManagementReport(){}
     static final String FILE="jobs/colony-management.json";
     static final int SCAN_LIMIT=4096, FILE_LIMIT=256*1024, REPORT_LIMIT=2*1024*1024;
+    static final long SCAN_BYTES=16L*1024*1024,SCAN_NANOS=java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
     static final Set<String> STATES=Set.of("queued","running","passed","failed","blocked","applied","reported","already-present","candidate","sleeping","yielded","interrupted");
     static final Set<String> PHASES=Set.of("starting","thinking","waiting-slot","mechanical","tool","verify","integrate","queued","passed","failed","blocked","applied","reported","already-present","candidate","sleeping","yielded","interrupted","error","ready","retry","billing");
     static final Set<String> KINDS=Set.of("code","remodel","research","idea-audit","telemetry-audit","java-compile","reviewed-test");
@@ -164,19 +165,26 @@ final class AntManagementReport {
         return out;
     }
     static final class Scan{
-        int examined,unreadable;boolean truncated;
+        int examined,unreadable;long bytes;boolean truncated;
+        final long started=System.nanoTime();
         void files(Path dir,java.util.function.BiConsumer<Path,Map<?,?>> action)throws IOException{
             if(!Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS))return;
             try(var entries=Files.newDirectoryStream(dir,"*.json")){
                 for(Path p:entries){
-                    if(examined>=SCAN_LIMIT){truncated=true;break;}
+                    if(examined>=SCAN_LIMIT||bytes>=SCAN_BYTES||System.nanoTime()-started>=SCAN_NANOS){truncated=true;break;}
                     examined++;
-                    try{action.accept(p,map(Json.read(utf8(bounded(p,FILE_LIMIT)))));}
-                    catch(Exception e){unreadable++;}
+                    try{
+                        if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)){unreadable++;continue;}
+                        long size=Files.size(p);
+                        if(size>FILE_LIMIT){unreadable++;continue;}
+                        if(size>SCAN_BYTES-bytes){truncated=true;break;}
+                        byte[] data=bounded(p,FILE_LIMIT);bytes+=data.length;
+                        action.accept(p,map(Json.read(utf8(data))));
+                    }catch(Exception e){unreadable++;}
                 }
             }
         }
-        Map<String,Object> info(){return Map.of("files_examined",examined,"unreadable",unreadable,"truncated",truncated);}
+        Map<String,Object> info(){return Map.of("files_examined",examined,"bytes_read",bytes,"unreadable",unreadable,"truncated",truncated); }
     }
     static final class Tally{
         long calls,confirmed,unknown,pending,unpricedReserve,providerRejected;
@@ -191,7 +199,7 @@ final class AntManagementReport {
         }
         Map<String,Object> data(){return Map.of("calls",calls,"confirmed_microdollars",confirmed,"unknown_calls",unknown,"pending_calls",pending,"unknown_reservation_microdollars",unpricedReserve,"provider_http_rejections",providerRejected);}
     }
-    record History(String attempt,long modified,Map<?,?> receipt){}
+    record History(String attempt,long modified,Map<String,Object> projection){}
     static Map<String,Object> project(Path local,List<AntColony.Job> board,Map<?,?> snapshot,String arm,int historyLimit)throws IOException{
         Map<String,AntColony.Job> byId=new LinkedHashMap<>();Set<String> allowed=new TreeSet<>();
         for(var j:board){
@@ -206,7 +214,7 @@ final class AntManagementReport {
             long modified;
             try{modified=Files.getLastModifiedTime(p,LinkOption.NOFOLLOW_LINKS).toMillis();}catch(IOException e){modified=0;}
             Map<String,History> items=histories.computeIfAbsent(id,k->new HashMap<>());
-            var old=items.get(attempt);if(old==null||modified>=old.modified())items.put(attempt,new History(attempt,modified,r));
+            var old=items.get(attempt);if(old==null||modified>=old.modified())items.put(attempt,new History(attempt,modified,outcome(byId.get(id),r,allowed)));
         };
         // Current receipts are read directly, even if the historical scan is capped.
         Map<String,Map<?,?>> current=new HashMap<>();
@@ -258,7 +266,7 @@ final class AntManagementReport {
                 List<History> recent=histories.getOrDefault(j.id(),Map.of()).values().stream().sorted(Comparator.comparingLong(History::modified).reversed().thenComparing(History::attempt)).limit(historyLimit).toList();
                 List<Object> records=new ArrayList<>();
                 for(History h:recent){
-                    Map<String,Object> record=outcome(j,h.receipt(),allowed);
+                    Map<String,Object> record=new LinkedHashMap<>(h.projection());
                     record.put("attempt_ref",digestText(h.attempt()).substring(0,16));
                     record.put("receipt_modified_utc",Instant.ofEpochMilli(h.modified()).toString());
                     Tally cost=attemptCosts.get(j.id()+"/"+h.attempt());if(cost!=null)record.put("observed_attempt_costs",cost.data());
@@ -289,6 +297,8 @@ final class AntManagementReport {
             }
         }
         out.put("recent_event_counts",eventCounts);out.put("recent_exceptions",errors);
+        out.put("ledger_totals_may_be_partial",callScan.truncated||callScan.unreadable>0);
+        out.put("attempt_history_may_be_partial",receiptScan.truncated||receiptScan.unreadable>0);
         out.put("receipt_history_scan",receiptScan.info());out.put("cost_ledger_scan",callScan.info());
         out.put("attempt_history_limit",historyLimit);out.put("jobs",rows);
         return out;

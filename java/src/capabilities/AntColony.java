@@ -300,10 +300,17 @@ public final class AntColony {
         Path lock=root.resolve(".worker-ants/colony.lock");
         try(FileChannel channel=FileChannel.open(lock,CREATE,WRITE);FileLock held=channel.tryLock()){
             if(held==null)throw new IOException("Another colony is running");
-            recover();if(stop){state="idle";waitingReason="Drained";return;}
-            inference=new AntInference(root,local,model,budget);
-            if(stop){state="idle";waitingReason="Drained";return;}
-            List<Job> reportBoard=load();
+            List<Job> reportBoard=List.of();
+            try{
+                reportBoard=load();
+                recover();if(stop){state="idle";waitingReason="Drained";publishManagement(reportBoard,true);return;}
+                inference=new AntInference(root,local,model,budget);
+                if(stop){state="idle";waitingReason="Drained";publishManagement(reportBoard,true);return;}
+                reportBoard=load();
+            }catch(Exception startup){
+                error("colony",startup);state="blocked";waitingReason="Supervisor startup error";
+                publishManagement(reportBoard,true);throw startup;
+            }
             int freeRetries=requeue(reportBoard,true);
             if(freeRetries>0)event("colony","retry",freeRetries+" unfinished objectives resumed");
             var billing=inference.metrics();
