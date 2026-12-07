@@ -297,3 +297,7 @@ Added rooted anatomical correspondence (matched parent, attachment direction, jo
 ## Ant Colony X hotfix
 
 Previous X behavior was still DO_NOTHING_ON_CLOSE and tied disposal to asynchronous drain/readiness. Restore normal immediate Swing disposal, stop timers, signal permanent close without waiting on locks/snapshot, keep non-daemon supervisor alive for in-flight receipts and mark incomplete work interrupted. Cover close-before-start and close-after-start with a zero-inference lifecycle fixture. Source inspection performed; full Windows GUI and regression execution not verified here.
+
+## Evolution history screen
+
+Creature Management now opens Evolution history: accepted specimen vs active candidate, body sizes and inherited muscles/weights, latest 96 real episode returns with invalid trials marked, latest five body experiment outcomes from bounded 32-attempt history, run/pause, speed and body toggle. Isolated training continues on this screen; Escape returns to creature management. Histories are session-local; no new files/dependencies. Native compilation and display unverified. No claimed evolutionary improvement without actual trials.

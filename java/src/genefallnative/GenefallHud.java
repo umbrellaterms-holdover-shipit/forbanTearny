@@ -205,6 +205,7 @@ final class GenefallHud implements AutoCloseable {
             case 3->creature(g);
             case 6->crafting(g);
             case 7->brain.draw(g);
+            case 8->evolution(g);
             case 4->{panel(g,380,245,520,260);center(g,"Leave this world?",640,295,28,WHITE);center(g,"All terrain edits, trees and inhabitants will be lost.",640,334,17,GOLD);
                 center(g,"A world save is not implemented yet.",640,361,15,MUTED);button(g,"Keep playing",410,410,220,50,true);button(g,"Discard world",650,410,220,50,true);}
             case 5->{panel(g,350,180,580,440);center(g,"Controls",640,230,30,WHITE);String[] rows={"WASD / mouse: move and look","Shift / Space: sprint and jump","E: inventory   Esc: pause   Tab: flight","1 Shovel   2 Pitchfork   Ctrl + wheel: tools","Wheel: supplies   M: brush   F: plant   H: collect","J: direct creature   V: follow creature","- / =: mouse sensitivity"};
@@ -227,7 +228,7 @@ final class GenefallHud implements AutoCloseable {
             text(g,state+" · "+String.format(Locale.ROOT,"%+.2f m toward goal",t.progress),615,330,18,MUTED);
             if(training)text(g,"Trials "+game.trial.search.trials+"   Improvements "+game.trial.search.accepted,615,368,18,MUTED);
         }else text(g,"Grow a creature to develop its brain.",615,246,18,MUTED);
-        button(g,"Brain Management",615,420,550,65,training);
+        button(g,"Brain Management",615,420,265,65,training);button(g,"Evolution history",890,420,275,65,training);
         text(g,"Open the neural graph, inspect signals, and edit the brain.",615,510,16,MUTED);
         if(training){button(g,game.trial.evolveBody?"Body evolution: ON":"Body evolution: OFF",615,528,260,45,true);
             text(g,"Accepted bodies: "+game.trial.morphAccepted+" / "+game.trial.morphAttempts,890,546,15,MINT);
@@ -238,6 +239,42 @@ final class GenefallHud implements AutoCloseable {
         button(g,"Replay best",980,620,205,42,training);
         text(g,game.inhabitant==null?"Release places the best brain in your world.":"A released creature is living in your world.",95,698,14,MUTED);
         button(g,"Train here",545,674,150,36,training);button(g,"Speed "+game.speed+"×",705,674,150,36,training);button(g,"Save brain",865,674,150,36,training);button(g,"Load brain",1025,674,160,36,true);
+    }
+    static String scoreLabel(double value){return Double.isFinite(value)?String.format(Locale.ROOT,"%+.3f",value):"not measured";}
+    void evolution(Graphics2D g){
+        panel(g,70,70,1140,660);text(g,"Evolution history",96,112,30,WHITE);
+        GenefallTrial t=game.trial;
+        if(t==null){text(g,"Grow a creature first.",96,150,18,MUTED);button(g,"Back to creature",95,665,240,44,true);return;}
+        var champion=t.champion();
+        panel(g,95,132,530,116);text(g,"Accepted specimen",112,160,19,MINT);
+        text(g,champion.body().bones().size()+" bones · "+champion.body().muscles().size()+" muscles",112,189,17,WHITE);
+        text(g,"Best return: "+scoreLabel(champion.search().best),112,219,16,WHITE);
+        panel(g,640,132,545,116);text(g,t.parent==null?"Current learning":"Anatomical candidate",657,160,19,GOLD);
+        if(t.parent==null)text(g,"Brain training · "+t.brainEpisodes+" / 6 before next body test",657,189,17,WHITE);
+        else text(g,t.body.bones().size()+" bones · "+t.body.muscles().size()+" muscles · episode "+t.morphEpisodes+" / 4",657,189,16,WHITE);
+        text(g,t.parent==null?"Completed episodes: "+t.totalEpisodes:"Inherited "+t.inheritedMuscles+" muscles · "+t.inheritedWeights+" weights",657,219,16,MUTED);
+        panel(g,95,262,1090,178);text(g,"Episode return",112,289,19,MINT);
+        var values=new ArrayList<>(t.returns);double min=0,max=0;
+        for(double v:values)if(Double.isFinite(v)){min=Math.min(min,v);max=Math.max(max,v);}
+        double span=Math.max(.001,max-min);int x=120,y=310,w=1035,h=100;
+        g.setColor(new Color(49,76,85));int zero=y+(int)(max/span*h);g.drawLine(x,zero,x+w,zero);
+        int lastX=-1,lastY=-1;for(int i=0;i<values.size();i++){
+            double v=values.get(i);int px=x+(int)(i*w/(double)Math.max(1,values.size()-1));
+            if(!Double.isFinite(v)){g.setColor(new Color(218,100,105));g.drawLine(px-3,y+h-6,px+3,y+h);g.drawLine(px+3,y+h-6,px-3,y+h);lastX=-1;continue;}
+            int py=y+(int)((max-v)/span*h);g.setColor(v>=0?MINT:GOLD);if(lastX>=0)g.drawLine(lastX,lastY,px,py);g.fillOval(px-2,py-2,4,4);lastX=px;lastY=py;
+        }
+        text(g,values.isEmpty()?"No completed episodes yet.":"Latest "+values.size()+" episodes · range "+scoreLabel(min)+" to "+scoreLabel(max),112,429,13,MUTED);
+        panel(g,95,452,1090,198);text(g,"Anatomical experiments",112,479,19,MINT);
+        String[] headings={"Attempt","Bones / muscles","Parent return","Candidate return","Inherited weights","Result"};
+        int[] columns={112,218,405,582,765,970};for(int i=0;i<headings.length;i++)text(g,headings[i],columns[i],505,14,MUTED);
+        var iterator=t.evolutionHistory.descendingIterator();int row=0;
+        while(iterator.hasNext()&&row<5){var v=iterator.next();int yy=530+row++*23;
+            String[] cells={Long.toString(v.attempt()),v.bones()+" / "+v.muscles(),scoreLabel(v.parentScore()),scoreLabel(v.childScore()),Integer.toString(v.inherited()),v.accepted()?"ACCEPTED":"Rejected"};
+            for(int i=0;i<cells.length;i++)text(g,cells[i],columns[i],yy,15,i==5?(v.accepted()?MINT:GOLD):WHITE);
+        }
+        if(row==0)text(g,"Body experiments appear here after their four evaluation episodes.",112,545,16,MUTED);
+        button(g,"Back to creature",95,665,240,44,true);button(g,t.training&&!t.paused?"Pause learning":"Run learning",345,665,250,44,true);
+        button(g,t.evolveBody?"Body evolution: ON":"Body evolution: OFF",605,665,250,44,true);button(g,"Training speed "+game.speed+"×",865,665,320,44,true);
     }
     double previewYaw=.45,previewPitch=.28,lastOrbit;boolean orbit=true,dragging;
     int dragX,dragY;
@@ -348,12 +385,15 @@ final class GenefallHud implements AutoCloseable {
                 else{bag.click(i,right,shift);game.report("inventory-slot",false,true,0);}
             }else if(!right){if(in(320,420,126,35))bag.page=Math.max(0,bag.page-1);else if(in(834,420,126,35))bag.page=Math.min(bag.pages()-1,bag.page+1);else if(in(320,650,235,48))game.openScreen(3);else if(in(565,650,185,48))game.openScreen(6);else if(in(760,650,200,48))game.openScreen(0);}}
         else if(s==6){craftClick(right);}
+        else if(s==8&&!right){if(in(95,665,240,44))game.openScreen(3);else if(game.trial!=null){if(in(345,665,250,44)){if(game.trial.training&&!game.trial.paused)game.trial.paused=true;else game.trial.train();game.report(game.trial.paused?"trial-pause":"train",false,true,0);}
+            else if(in(605,665,250,44)){game.trial.setEvolveBody(!game.trial.evolveBody);game.report("body-evolution",false,true,0);}else if(in(865,665,320,44)){game.speed=game.speed==1?4:game.speed==4?16:1;game.report("speed",false,true,0);}}}
         else if(s==3&&!right){
             if(in(456,557,100,34)){orbit=!orbit;game.report("preview-orbit",false,true,0);}
             else if(in(95,162,46,44)){game.world.selected--;game.report("select",false,true,0);}
             else if(in(365,162,46,44)){game.world.selected++;game.report("select",false,true,0);}
             else if(in(95,215,316,44)){game.grow(game.world.selected().bytes(),null,false);}
-            else if(in(615,420,550,65)&&game.trial!=null)game.openScreen(7);
+            else if(in(615,420,265,65)&&game.trial!=null)game.openScreen(7);
+            else if(in(890,420,275,65)&&game.trial!=null)game.openScreen(8);
             else if(in(615,528,260,45)&&game.trial!=null){game.trial.setEvolveBody(!game.trial.evolveBody);game.report("body-evolution",false,true,0);}
             else if(in(95,620,200,42)){game.report("inventory-back",false,true,0);game.openScreen(2);}
             else if(in(310,620,220,42)&&game.displayCreature()!=null){game.follow=true;game.report("follow",false,true,0);game.openScreen(0);}
@@ -375,7 +415,7 @@ final class GenefallHud implements AutoCloseable {
             layers.add(new HudDamage06.Layer("crosshair",1,new Rectangle(630,390,20,20),g->{g.setColor(WHITE);g.drawLine(633,400,647,400);g.drawLine(640,393,640,407);}));
         }else{
             // Menu is refreshed at a bounded rate. Inventory/paused panels remain static unless dirty.
-            Object key=game.screen==3||game.screen==6||game.screen==7?++serial:Arrays.asList(game.screen,game.mouseX,game.mouseY,bag.page,bag.cursor,new ArrayList<>(bag.slots),bag.selected,bag.tool);
+            Object key=game.screen==3||game.screen==6||game.screen==7||game.screen==8?++serial:Arrays.asList(game.screen,game.mouseX,game.mouseY,bag.page,bag.cursor,new ArrayList<>(bag.slots),bag.selected,bag.tool);
             layers.add(new HudDamage06.Layer("menu",key,new Rectangle(0,0,HUD_W,HUD_H),this::menu));
         }
         if(!game.message.isEmpty()&&game.screen!=4)layers.add(new HudDamage06.Layer("message",game.message,new Rectangle(190,12,900,48),g->{panel(g,190,12,900,48);center(g,game.message.length()>105?game.message.substring(0,105):game.message,640,42,16,WHITE);}));
