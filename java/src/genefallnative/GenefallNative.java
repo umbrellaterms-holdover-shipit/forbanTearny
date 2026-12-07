@@ -194,7 +194,7 @@ public final class GenefallNative {
                 glfwPollEvents();double now=glfwGetTime(),dt=Math.min(.075,Math.max(0,now-last));last=now;
                 stream();move(dt,now);train(dt);if(!paused){int fruit=world.tick(dt,active);if(fruit>0){report("fruit",true,true,0);dirtyPlants=true;}}
                 if(!headless&&(dirtyPlants||now>=nextPlants)){updateLiving();dirtyPlants=false;nextPlants=now+.22;}
-                if(now>=nextTitle){nextTitle=now+.4;String s=String.format(Locale.ROOT,"Genefall | %d Keflexes | seed %d | %s | %s",world.pool.genes.size(),world.selected().id,fly?"FLY":follow?"FOLLOW":"WALK",trialInfo());glfwSetWindowTitle(window,s);if(trial!=null)status.accept(inspector());}
+                if(now>=nextTitle){nextTitle=now+.4;String s=String.format(Locale.ROOT,"Genefall | %d Keflexes | seed %d | %d fruit / %.2f seeds | %s | %s",world.pool.genes.size(),world.selected().id,world.fruitCount,world.fruitCount==0?0:world.seedCount/(double)world.fruitCount,fly?"FLY":follow?"FOLLOW":"WALK",trialInfo());glfwSetWindowTitle(window,s);if(trial!=null)status.accept(inspector());}
                 if(headless){glfwWaitEventsTimeout(.004);continue;}
                 if(trial!=null&&now>=nextCreature){nextCreature=now+.05;ArrayList<Face> shape=new ArrayList<>();trial.faces(shape);creature.upload(pack(shape,0,0),GL_DYNAMIC_DRAW);}
                 glfwGetFramebufferSize(window,w,h);if(w[0]<=0||h[0]<=0){glfwWaitEventsTimeout(.08);continue;}
