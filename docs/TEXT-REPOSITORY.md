@@ -1,3 +1,9 @@
+# Java desktop text repository
+
+The desktop Corpus Playground and Keflex Embedding Lab now share NativeCorpus, a persistent Java-only index. Open directly in IDEA; no Connect or downloads. Add original folders or archives to build the native index; the old SQLite database is left intact and is still used by Python CLI calls. Search is a disk-backed segmented inverted index with BM25 ranking, AND matching and phrase checking. The native and old Python indexes are currently separate. See docs/JAVA-NATIVE-PLAN.md for migration details.
+
+## Previous Python implementation (still available independently)
+
 # Shared playground text repository
 
 Open Corpus Playground in IDEA, Connect, then Add folder / file. Choose the folders containing your material (Documents, vaults, conversation archives, code). Scans run in a cancellable local worker thread and commit one source at a time. Unchanged files are skipped on rescan; changed files replace their old passages. Search uses SQLite FTS5 BM25, literal terms joined with AND and quoted phrases. Select a passage to see its indexed text and source. Forget source deletes indexed copies, never originals. Missing files are not automatically purged; forget the root and rescan when needed.

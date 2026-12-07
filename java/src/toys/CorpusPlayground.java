@@ -1,6 +1,7 @@
 package toys;
 
-import shared.PythonToy;
+import shared.NativeToy;
+import capabilities.NativeCorpusSession;
 import shared.Theme;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -17,7 +18,8 @@ public final class CorpusPlayground {
             INSET = new Color(20,28,34), BORDER = new Color(48,61,69),
             TEXT = new Color(232,237,235), MUTED = new Color(151,171,173),
             MINT = new Color(159,217,192), GOLD = new Color(224,194,137);
-    private final PythonToy toy = new PythonToy("Corpus | Text Repository", "corpus");
+    private final NativeToy toy = new NativeToy("Corpus / Text Repository");
+    private final NativeCorpusSession corpus = new NativeCorpusSession();
     private final JLabel files = metricValue(), passages = metricValue(), size = metricValue();
     private final JLabel scanState = label("Ready to collect", 13, MINT, true);
     private final JLabel scanDetail = label("Choose a folder or file to begin.", 12, MUTED, false);
@@ -103,7 +105,7 @@ public final class CorpusPlayground {
     private static JPanel metric(String name,JLabel value){
         JPanel p=surface(13);p.add(label(name,11,MUTED,true),BorderLayout.NORTH);p.add(value,BorderLayout.CENTER);return p;
     }
-    private void stats(){toy.use("Inspecting repository…",()->toy.worker().call("toy","stats"),r->showStats((Map<?,?>)r));}
+    private void stats(){toy.use("Inspecting repository…",corpus.repository::stats,r->showStats((Map<?,?>)r));}
     private void showStats(Map<?,?> m){
         files.setText(String.format("%,d",((Number)m.get("files")).longValue()));
         passages.setText(String.format("%,d",((Number)m.get("passages")).longValue()));
@@ -123,22 +125,22 @@ public final class CorpusPlayground {
         source.setEnabled(selectedPath!=null);copy.setEnabled(displayed!=null);
     }
     private void scan(String path){
-        toy.use("Starting scan…",()->toy.worker().call("toy","scan",path),r->{
+        toy.use("Starting scan…",()->corpus.start(path),r->{
             showProgress((Map<?,?>)r);if(scanning)poll.start();
         });
     }
     private void choose(){
-        if(!toy.ready()){toy.status.setText("Connect first");return;}
+        if(!toy.ready())return;
         JFileChooser c=new JFileChooser();c.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
         c.setDialogTitle("Choose a folder, document or conversation export");
         if(c.showOpenDialog(toy.frame)==JFileChooser.APPROVE_OPTION)scan(c.getSelectedFile().getAbsolutePath());
     }
     private void rescan(){String root=roots.getSelectedValue();if(root!=null)scan(root);}
-    private void stopScan(){toy.use("Cancelling…",()->toy.worker().call("toy","stop"),r->scanState.setText("Stopping safely…"));}
+    private void stopScan(){corpus.stop();scanState.setText("Stopping safely…");}
     private void poll(){
         if(!scanning){poll.stop();return;}
         if(!toy.ready())return;
-        toy.use("Reading scan progress…",()->toy.worker().call("toy","progress"),r->showProgress((Map<?,?>)r));
+        toy.use("Reading scan progress…",corpus::progress,r->showProgress((Map<?,?>)r));
     }
     private void showProgress(Map<?,?> m){
         scanning=Boolean.TRUE.equals(m.get("running"));
@@ -154,7 +156,7 @@ public final class CorpusPlayground {
     }
     private void search(){
         String q=query.getText().trim();
-        toy.use("Searching…",()->toy.worker().call("toy","search",q,40),r->{
+        toy.use("Searching…",()->corpus.repository.search(q,40),r->{
             readVersion++;pendingRead=false;selectionTimer.stop();replacingResults=true;
             try{
                 results.clear();for(Object item:(List<?>)r)results.addElement((Map<?,?>)item);
@@ -180,7 +182,7 @@ public final class CorpusPlayground {
         selectionTimer.stop();pendingRead=false;
         Map<?,?> hit=list.getSelectedValue();if(hit==null)return;
         long version=readVersion;Object id=hit.get("id");
-        toy.use("Opening passage…",()->toy.worker().call("toy","passage",id),r->{
+        toy.use("Opening passage…",()->corpus.repository.passage(id),r->{
             if(version!=readVersion)return;
             Map<?,?> m=(Map<?,?>)r;displayed=m;selectedPath=str(m,"source");
             documentTitle.setText(shorten(title(m),72));
@@ -202,7 +204,7 @@ public final class CorpusPlayground {
     }
     private void sample(){
         String q=query.getText();
-        toy.use("Sampling vocabulary…",()->toy.worker().call("toy","words",q,32),r->{
+        toy.use("Sampling vocabulary…",()->corpus.repository.words(q,32),r->{
             StringBuilder out=new StringBuilder();for(Object word:(List<?>)r)out.append(word).append('\n');
             showEmpty(q.isBlank()?"Words from your library":"Words from matching passages",
                 out.length()==0?"No words available. Try a different search.":out.toString());
@@ -212,7 +214,7 @@ public final class CorpusPlayground {
     private void forget(){
         String root=roots.getSelectedValue();if(root==null)return;
         if(JOptionPane.showConfirmDialog(toy.frame,"Remove this source from the index?\nOriginal files are untouched.\n\n"+root,"Forget source",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
-        toy.use("Removing indexed copies…",()->toy.worker().call("toy","forget",root),r->{showStats((Map<?,?>)r);search();});
+        toy.use("Removing indexed copies…",()->corpus.repository.forget(root),r->{showStats((Map<?,?>)r);search();});
     }
     private void openSource(){
         if(selectedPath==null)return;
@@ -227,7 +229,7 @@ public final class CorpusPlayground {
         heading.add(Box.createVerticalStrut(5));heading.add(label("Text Repository",30,TEXT,true));
         heading.add(label("A shared collection of everything you've written, read and kept.",13,MUTED,false));
         header.add(heading,BorderLayout.CENTER);
-        JPanel connection=toy.connectionBar();connection.setOpaque(false);header.add(connection,BorderLayout.EAST);
+        header.add(label("LOCAL  /  JAVA NATIVE",11,MINT,true),BorderLayout.EAST);
         content.add(header,BorderLayout.NORTH);
         JPanel sidebar=surface(14);sidebar.setPreferredSize(new Dimension(280,0));sidebar.setMinimumSize(new Dimension(235,0));
         JPanel top=vertical();top.add(label("COLLECTION",11,MINT,true));top.add(Box.createVerticalStrut(9));top.add(add);
@@ -277,15 +279,13 @@ public final class CorpusPlayground {
         reading.setMinimumSize(new Dimension(300,0));
         JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,resultsPanel,reading);split.setResizeWeight(.38);split.setDividerSize(9);split.setBorder(null);split.setContinuousLayout(true);main.add(split,BorderLayout.CENTER);
         content.add(main,BorderLayout.CENTER);toy.status.setForeground(MUTED);toy.status.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));content.add(toy.status,BorderLayout.SOUTH);
-        toy.frame.setContentPane(content);
-        showEmpty("A place for your words.","Add a folder of notes, documents or ChatGPT and Claude exports. Once indexed, search your own library or let other playgrounds draw from it.\n\nYour collection stays on this computer.");
-        toy.onConnected(()->{scanning=false;poll.stop();stats();});
-        toy.status.addPropertyChangeListener("text",e->{if("Disconnected".equals(e.getNewValue())){scanning=false;poll.stop();selectionTimer.stop();pendingRead=false;scanState.setText("Disconnected");updateActions();}});
-        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){poll.stop();selectionTimer.stop();}});
+        toy.frame.setContentPane(content);shared.UsageTelemetry.register(toy.frame);
+        showEmpty("A place for your words.","Add a folder of notes, documents or ChatGPT and Claude exports. Once indexed, search your own library or let other playgrounds draw from it.\n\nYour collection stays on this computer.\n\nIf you used the previous SQLite index, add the original sources again. The old database is preserved.");
+        toy.frame.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){poll.stop();selectionTimer.stop();corpus.close();}});
         toy.frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F,InputEvent.CTRL_DOWN_MASK),"find");
         toy.frame.getRootPane().getActionMap().put("find",new AbstractAction(){public void actionPerformed(ActionEvent e){query.requestFocusInWindow();query.selectAll();}});
         toy.frame.setSize(1350,850);toy.frame.setMinimumSize(new Dimension(950,650));toy.frame.setLocationByPlatform(true);toy.frame.setVisible(true);
-        query.requestFocusInWindow();updateActions();
+        query.requestFocusInWindow();updateActions();stats();
     }
     private static final class ResultRenderer implements ListCellRenderer<Map<?,?>>{
         public Component getListCellRendererComponent(JList<? extends Map<?,?>> list,Map<?,?> m,int index,boolean selected,boolean focus){

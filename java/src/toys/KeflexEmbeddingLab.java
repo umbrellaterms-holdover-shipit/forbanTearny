@@ -1,7 +1,7 @@
 package toys;
 
 import shared.NativeToy;
-import shared.PythonWorker;
+import capabilities.NativeCorpus;
 import capabilities.NativeKeflex;
 import capabilities.NativeEmbeddings;
 import java.nio.file.Path;
@@ -56,14 +56,7 @@ public final class KeflexEmbeddingLab {
     private void corpusWords() {
         String q=JOptionPane.showInputDialog(toy.frame,"Find words in passages about what? Leave blank for random corpus words.","");
         if(q==null)return;
-        toy.use("Sampling the text repository...",()->{
-            // Temporary compatibility path only for access to the existing SQLite FTS5 corpus.
-            Path root=PythonWorker.projectRoot();
-            try(PythonWorker worker=new PythonWorker(root,PythonWorker.discover(root))){
-                worker.open("corpus","corpus");
-                return worker.call("corpus","words",q,24);
-            }
-        },r->{
+        toy.use("Sampling the text repository...",()->new NativeCorpus().words(q,24),r->{
             List<?> found=(List<?>)r;
             if(found.isEmpty()){toy.status.setText("No words found. Index text in the Corpus Playground first, or change the search.");return;}
             StringBuilder input=new StringBuilder();
@@ -136,7 +129,7 @@ public final class KeflexEmbeddingLab {
         JPanel left=Theme.card();left.add(Theme.caption("One word or phrase per line (max 32)"),BorderLayout.NORTH);
         words.setLineWrap(true);words.setWrapStyleWord(true);
         left.add(new JScrollPane(words),BorderLayout.CENTER);
-        left.add(Theme.action("Words from corpus (Python)...",this::corpusWords),BorderLayout.SOUTH);
+        left.add(Theme.action("Words from your corpus...",this::corpusWords),BorderLayout.SOUTH);
         JPanel inspect=Theme.card();
         inspect.add(Theme.caption("Select a word / inspect its nearest neighbors"),BorderLayout.NORTH);
         selection.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
