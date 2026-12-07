@@ -188,7 +188,10 @@
       "depends_on": [
         "kanban-first-store",
         "kanban-first-canvas",
-        "kanban-first-card-editor"
+        "kanban-first-card-editor",
+        "kanban-first-repair-grid",
+        "kanban-first-repair-store",
+        "kanban-first-repair-editor"
       ],
       "scope": [
         "java/src/toys/KanbanPlayground.java",
@@ -3850,7 +3853,8 @@
         "c03-dashboard-trends",
         "c03-dashboard-activity",
         "c03-dashboard-workgraph",
-        "c03-dashboard-job-inspector"
+        "c03-dashboard-job-inspector",
+        "c03-dashboard-slot-labels"
       ],
       "scope": [
         "java/src/toys/AntColonyPlayground.java",
@@ -4061,6 +4065,443 @@
         }
       ],
       "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-repair-model",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Replace inert KanbanBoard with the actual editable model required by Trello-style workspace.",
+      "acceptance": [
+        "Existing model has no public mutation methods or explicit card location, immutable title/description, no accessible dependencies or checklist/comments and no default board. Implement actual public stable-ID create/edit/delete/move/reorder APIs for cards and lanes/columns. Card location must be independent of card ID. Provide immutable snapshot and stable public accessors for all fields including ordered cell membership, labels, description, checklist, comments and dependencies; no reflective mutation.",
+        "Support multiple boards at workspace/store level, default Backlog/Ready/In progress/Done and General lane via explicit factory, validate IDs, lengths, bounds and cycles. Reject invalid destination atomically; deleting occupied lane/column requires explicit destination, deleting card removes dependency references. Keep existing public constructors/getters used by delivered code compiling while adapters are repaired.",
+        "Test real editing, cross-lane move and within-cell order, stable card ID, rename, label/checklist/comment changes, dependency/cycle handling, deletion, snapshot isolation. Explicitly assert state after each mutation, not just presence of UI components. No fake callbacks or reflection.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-model",
+        "kanban-first-store",
+        "kanban-first-card-editor",
+        "kanban-first-canvas"
+      ],
+      "scope": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java",
+        "java/src/capabilities/KanbanStore.java",
+        "java/src/toys/KanbanGrid.java",
+        "java/src/toys/KanbanCardEditor.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/KanbanBoard.java",
+        "java/tests/KanbanBoardTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/KanbanBoardTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/KanbanStore.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/toys/KanbanGrid.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 32,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-repair-grid",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Make the existing Kanban UI invoke real model editing operations.",
+      "acceptance": [
+        "Remove ID substring membership heuristics, global collapse boolean, placeholder add/rename/edit and no-op drop/moveCard. Use actual model card lane/column IDs and ordered cell membership. All visible add, rename, delete, drop and menu move actions must mutate authoritative model or report validation failure. Provide editor callback and per-lane collapse; actual add/reorder/delete lanes/columns, search/filter and drop mapping preserve hidden card order.",
+        "Render titles as plain text, not unescaped HTML. Drop indicator must be drawn in actual target cell coordinates without out-of-bounds component indices. Use Swing TransferHandler or headless-safe conditional native DnD. Align row labels and column headers when scrolling/resizing. Tests must instantiate in headless mode without reflection, exercise public move/add/rename operations and assert actual post-edit model state, cross-lane, invalid moves, hidden ordering and independent collapse. Manual Windows drag/drop remains separate.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-repair-model"
+      ],
+      "scope": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/toys/KanbanCardEditor.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/KanbanGrid.java",
+        "java/tests/KanbanGridTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/KanbanGrid.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/KanbanGridTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/toys/KanbanCardEditor.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 32,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-repair-store",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Ensure Kanban persistence uses real public model snapshots rather than invented/reflection storage.",
+      "acceptance": [
+        "Use public API, no reflective field writes. Roundtrip all actual boards, IDs, ordered lane/column/card placement, title, Markdown, labels, checklist, comments and dependencies. Maintain compatibility with any existing valid schema where possible; reject ambiguous placement instead of guessing from ID. Atomic bounded writes, preserve prior valid files. Explicit assertions on all restored fields and ordering after reopen.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-repair-model"
+      ],
+      "scope": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/shared/Json.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/KanbanStore.java",
+        "java/tests/KanbanStoreTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/KanbanStore.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/KanbanStoreTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/shared/Json.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "kanban-first-repair-editor",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Wire card details to the authoritative editable board.",
+      "acceptance": [
+        "Every edit, checkbox, label, comment and dependency action must use the public model or a validated draft committed atomically via it. Preserve save/cancel distinction and stable card ID. Remove reflection and placeholders; errors visible. Test actual changed model after save, no change after cancel, validation/cycle rejection, checklist and dependency changes.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "kanban-first-repair-model"
+      ],
+      "scope": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java",
+        "java/src/capabilities/KanbanBoard.java",
+        "java/src/shared/Theme.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/KanbanCardEditor.java",
+        "java/tests/KanbanCardEditorTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/KanbanCardEditor.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/KanbanCardEditorTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/KanbanBoard.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/shared/Theme.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "review-latest-work-bounded",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Correct NativeLatestWork queue bounds and stale dispatch race.",
+      "acceptance": [
+        "Executors.newSingleThreadExecutor uses an unbounded queue; Future.cancel does not remove queued tasks. Implement one running and at most one pending request, atomic submit/close and version updates, cancellation of superseded work. Preserve existing submit signatures; add dispatcher API allowing final generation check on target EDT/dispatcher before callback. No stale callbacks after newer submission or close. Tests use latches including an interrupt-ignoring running task with many submissions, pending cap, stale posted callback, concurrent submit/close.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "c02-latest-work-queue"
+      ],
+      "scope": [
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/tests/NativeLatestWorkTest.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/tests/NativeLatestWorkTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/tests/NativeLatestWorkTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/NativeLatestWork.java",
+        "java/tests/NativeLatestWorkTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeLatestWork.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/NativeLatestWorkTest.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "review-genome-tone-recipe",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Make GenomeTone recipes genuinely immutable and bounded.",
+      "acceptance": [
+        "Recipe constructor and genome accessor defensive copies, immutable parameter map, finite validated parameters and genome size. Provide exact deterministic recipe replay with startOffset semantics or explicitly restrict supported offset to zero. Test mutation of input/accessor/map, replay same PCM, finite and bounded synthesis, no playback.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "c05-genome-tone"
+      ],
+      "scope": [
+        "java/src/capabilities/GenomeTone.java",
+        "java/tests/GenomeToneTest.java",
+        "java/src/capabilities/NativeTones.java",
+        "java/src/capabilities/NativeKeflex.java",
+        "java/src/capabilities/NativeAudio.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/GenomeTone.java",
+        "java/tests/GenomeToneTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeTone.java",
+        "java/tests/GenomeToneTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeTone.java",
+        "java/tests/GenomeToneTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/GenomeTone.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/GenomeToneTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/NativeTones.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/NativeKeflex.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "review-acoustic-observation-bounds",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Make acoustic observations finite and bounded for all permitted clip inputs.",
+      "acceptance": [
+        "Reject or explicitly normalize nonfinite/out-of-range samples; empty clip gives finite silence or explicit documented rejection. Use bounded valid analysis windows, avoid full-clip FFT allocation; current spectrum request with frames>32768 fails silently. Use reliable finite pitch, actual documented spectral estimate and meaningful unavailable status; finite normalized RMS and enforced control ranges. Tests for empty/nonfinite, silence, short and long clips, known tones, valid spectrum/pitch and direct constructor range checks.",
+        "Java 17, no new dependencies, no paid runtime calls. Explicit throw-on-failure tests, not merely compilation or successful-looking placeholders. Preserve public compatibility where practical; no private data in telemetry."
+      ],
+      "depends_on": [
+        "c11-acoustic-observation"
+      ],
+      "scope": [
+        "java/src/capabilities/AcousticObservation.java",
+        "java/tests/AcousticObservationTest.java",
+        "java/src/capabilities/NativeAudio.java",
+        "java/src/capabilities/NativeSignal.java",
+        "java/src/capabilities/NativeFft.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/AcousticObservation.java",
+        "java/tests/AcousticObservationTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/AcousticObservation.java",
+        "java/tests/AcousticObservationTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/AcousticObservation.java",
+        "java/tests/AcousticObservationTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/AcousticObservation.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/tests/AcousticObservationTest.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 160
+        },
+        {
+          "path": "java/src/capabilities/NativeSignal.java",
+          "start": 1,
+          "count": 160
+        }
+      ],
+      "max_calls": 24,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "c03-dashboard-slot-labels",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Clarify inference slot waiting versus work-slice turn counters in the new colony activity monitor.",
+      "acceptance": [
+        "Translate the known native event detail 'Waiting for inference slot 2/4' into 'Waiting for inference slot · Work slice turn 2 of 4' (parse the complete anchored event pattern only, positive integers with turn <= total). Do not present 4 as the configured slot count. Preserve original event sequence/job and raw details where useful; malformed or unrelated events fall back without inventing values.",
+        "Show configured inference slot capacity independently (e.g. 16); show occupied slots only if the snapshot provides a measured slot counter. Otherwise label actual observed thinking work slices as thinking, not exact occupancy. Unknown remains unknown. Explain work-slice turns vs concurrency in tooltip or legend.",
+        "Use existing ColonyDashboardActivity and its actual metrics/snapshot APIs. No scheduler, inference, authorization, telemetry archive or job lifecycle changes. Java 17 Swing, no extra dependencies, no paid calls. Explicit regression checks for 2/4 with 16 configured slots, altered slice length, missing metrics and malformed detail; preserve existing activity filtering and selection."
+      ],
+      "depends_on": [
+        "c03-dashboard-activity"
+      ],
+      "scope": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java",
+        "java/src/toys/ColonyDashboardMetrics.java",
+        "java/src/capabilities/AntColony.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java"
+      ],
+      "write_scope": [
+        "java/src/toys/ColonyDashboardActivity.java",
+        "java/tests/ColonyDashboardActivityTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/toys/ColonyDashboardActivity.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/tests/ColonyDashboardActivityTest.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 8,
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     }
   ]
