@@ -372,3 +372,8 @@ Draw mode clones the current line or scalar grid as an editable specimen output;
 ## Keflex Atlas — launch compilation fix
 
 User reported show-method bug. JPanel inherits instance Component.show(), so static KeflexAtlas.show() is illegal. Renamed static entry point to openWindow and updated standalone main and Playground method reference together. Reproduced original diagnostic with javac --release 17 on a minimal JPanel subclass; renamed entry point and Runnable/SwingUtilities method references compiled successfully. Full repository build and Windows launch not executed. No telemetry behavior changes.
+
+
+## Keflex Atlas — Overtone workspace polish
+
+Compared actual Overtone Chrome/Overtone source and FileCreaturePlayground. Replaced generic header and wrapping rows with local midnight chrome, serif heading and mark, compact grouped scrollable command dock, searchable lens chooser, drag-to-create palette, tab insertion/reordering and edge dock previews, flat tabs and subtle split dividers. Narrow windows keep commands reachable. Retain Settings and explicit telemetry registration; use existing atlas-add/dock/close and command operation IDs. Source authored and inspected; full compilation/interactive Windows appearance not verified. No new dependencies or shared UI defaults changed.
