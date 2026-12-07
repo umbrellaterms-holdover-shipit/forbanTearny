@@ -233,6 +233,56 @@ The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable 
 | `repair-quote-anchor-contract` | C03/C14 reviewed repair | Correct delivered production contract and behavioral regression together |
 | `repair-error-summary-contract` | C03/C14 reviewed repair | Correct delivered production contract and behavioral regression together |
 
+| `c01-corpus-cancellation-fixture` | C01 | Add a synthetic cancellation and concurrent-reader regression for NativeCorpus. |
+| `c01-corpus-ranking-fixture` | C01 | Protect exact current BM25 and phrase/provenance semantics before optimization. |
+| `c01-benchmark-measurement-quality` | C01 | Improve existing benchmark instrumentation without changing the corpus engine. |
+| `c01-corpus-query-io` | C01 | Optimize a measured/structurally evidenced NativeCorpus query I/O bottleneck, preserving all results and disk compatibility. |
+| `c01-corpus-index-io` | C01 | Improve corpus indexing I/O after query optimization without reimporting old data. |
+| `c02-latest-work-queue` | C02 | Implement a reusable cancellable latest-request-wins background queue for text UI consumers. |
+| `c02-index-session-lifecycle` | C02 | Give NativeCorpusSession precise progress, cancellation and lifetime behavior. |
+| `c04-body-protocol-v2` | C04 | Implement a versioned body-control wire codec independent of the running v1 BodyIpc. |
+| `c04-body-episode-state` | C04 | Implement body episode/control-state rules for the proposed v2 protocol. |
+| `c04-body-ipc-v1-regression` | C04 | Exercise current BodyIpc client/server on disposable local queues. |
+| `c05-passage-material` | C05 | Introduce a bounded immutable provenance-bearing passage value with exact original text and derived byte material. |
+| `c05-genome-tone` | C05 | Implement a playable deterministic genome-to-tone operation using real native synthesis. |
+| `c05-signal-value` | C05 | Implement a bounded immutable tensor/sample value for cross-capability operations, without a new framework. |
+| `c06-genome-neighborhood` | C06 | Build deterministic genome-driven lexical neighborhood exploration over the shared corpus. |
+| `c06-specimen-lineage` | C06 | Implement bounded document/genome specimen ancestry and reversible navigation. |
+| `c07-sound-terrarium-core` | C07 | Port actual sound-creature ecology from the archived Python Sound Terrarium into native Java. |
+| `c07-acoustic-field` | C07 | Implement bounded stereo distance/pan mixing for nearby sound creatures. |
+| `c07-clip-lineage` | C07 | Expose immutable captured sound specimens and actual clip inheritance recipes. |
+| `c08-genome-specimen-store` | C08 | Save and reopen the actual genome lineage collection via explicit local paths. |
+| `c08-sound-world-store` | C08 | Save/reopen a sound terrarium snapshot with clips and lineage. |
+| `c09-association-collisions` | C09 | Recover the association/collision prompt machinery as an inspectable offline request builder and lineage contract. |
+| `c09-novelty-ledger` | C09 | Implement local novelty and ancestry tracking for thought breeding. |
+| `c09-offline-thought-exploration` | C09 | Compose document neighborhoods, source-backed association fragments and novelty into an offline exploration operation. |
+| `c10-episode-population` | C10 | Build a pure population/episode ledger for accepted versus candidate body/brain pairs. |
+| `c10-body-session-directory` | C10 | Implement bounded registry of independent body sessions for future external controller multiplexing. |
+| `c11-acoustic-observation` | C11 | Turn actual audio clips into bounded controller observations and controllable synthesis inputs. |
+| `c11-acoustic-controller` | C11 | Connect acoustic observations and per-creature controller actions through an explicit testable interface. |
+| `c12-operation-contract` | C12 | Define only the typed operation descriptors and value contracts consumed by the upcoming patch graph. |
+| `c12-patch-executor` | C12 | Implement a small typed patch executor using Flowtext's named port and ordered-contribution semantics. |
+| `c12-patch-recipes` | C12 | Deliver real built-in recipes and persistence for the patch graph. |
+| `c13-word-learning` | C13 | Port the original Word Garden selection mechanic, not a generic random-word generator. |
+| `c13-language-inspection` | C13 | Assemble token and sentence spans into a comparison model for a real language instrument. |
+| `c14-corpus-boolean-adapter` | C14 | Bridge the existing Boolean evaluator to explicitly selected actual corpus passages without inventing a second index. |
+| `c14-anchored-passage` | C14 | Compose quote anchoring and shared corpus provenance into a usable exact evidence object. |
+| `c14-document-neighborhood` | C14 | Build graph neighborhoods of actual linked document references and lexical search results. |
+| `c15-sparse-evidence` | C15 | Recover Dumb Machine's known/unknown evidence partition and active experiment scoring as a tiny native capability. |
+| `c15-experiment-game` | C15 | Implement offline experiment selection and observable learning steps over sparse evidence. |
+| `c15-assertion-sandbox` | C15 | Expose a strictly limited offline propositional assertion experiment inspired by Meaning Interrogator. |
+| `c02-corpus-ui-queue` | C02 | Integrate latest-work cancellation into existing Corpus Playground. |
+| `c02-germarium-library-queue` | C02 | Make Germarium's existing reading room use cancellable latest-work requests. |
+| `c02-embedding-query-queue` | C02 | Keep Keflex Embedding Lab responsive during corpus word sampling. |
+| `c06-germarium-lineage-ui` | C06 | Extend actual Germarium with seeded passage exploration and reversible specimen lineage. |
+| `c07-resonance-terrarium-ui` | C07/C08 | Integrate actual Sound Terrarium into Resonance, preserving analysis and audio controls. |
+| `c09-thought-breeder-ui` | C09 | Add source-backed offline thought breeding to Germarium, not a separate monolith. |
+| `c11-acoustic-ecology-ui` | C11 | Extend Resonance terrarium with visible acoustic observation and controller response. |
+| `c12-patch-laboratory-ui` | C12 | Deliver standalone native visual patch laboratory using real patch recipes. |
+| `c13-language-garden-ui` | C13 | Deliver standalone language garden with real invented-word feedback and span inspection. |
+| `c14-corpus-evidence-ui` | C14 | Extend Corpus Playground with Boolean comparison, quote anchors and interactive document neighborhoods. |
+| `c15-experiment-garden-ui` | C15 | Make sparse learning and assertion reasoning playable in a standalone instrument. |
+
 ### Development work, not colony busywork
 
 The five new milestone work packages above implement actual reusable capabilities and regression sources. These are first increments, not completed numbered builds: later instrument assembly must provide standalone themed GUI/IDEA launch, meaningful interaction, telemetry and catalogue coverage under the original completion rule. Build 11 still needs recognition and streaming; Build 12 still needs a tokenizer/sentence instrument and optional model support; Build 14 still needs the existing BM25/Boolean comparison UI and postings; Build 15 still needs archive and code-window interaction; Build 22 still needs graph layout and draggable visualization. Keep these remaining acceptance items on the plan. No artificial research job should replace an implementable milestone merely because an LLM is available.
@@ -313,3 +363,7 @@ First assign `c01-corpus-benchmark-delivery` as an exact deterministic delivery,
 ### Colony review of Ant commit 3
 
 Committed source f66dd7da2aefb96904360f3e549571bbc80a7e5d delivers the exact C01 benchmark and two partial native helpers. Retire their original three delivery assignments from active scheduling (keep historical rows and all receipts); no repurchase. Reissue only the specific quote-anchor and safe-error-summary repairs above. Require actual changes in both deliverables; mere file presence is insufficient. Keep all unrelated paid definitions intact. A reviewed-test job is zero-inference execution of explicit committed revision and exact Git blob pins, never staged or arbitrary code. Planner must review the source dependency closure before adding pins. Fixed profiles, no external jars or ambient sourcepath, bounded output/time/heap, minimal environment and temporary working directory. This is NOT a security sandbox. Wake authorizes explicitly listed reviewed synthetic fixtures; no model-chosen execution. Actual output stays in local Selected job receipt. No Kit Bridge, automatic Git writes or upload of logs. C01 optimization awaits baseline. New repair results require review and new pins before behavioral acceptance. Ant code and plans/board only in planner changes; product implementation belongs to ants.
+
+### Expanded colony development pipeline
+
+User explicitly requested substantially more real assignments after actual source delivery. This supersedes the previous restriction against expanding the board; no additional spending authority beyond the user-selected Wake budget is granted. Preserve all existing job definitions, local receipts and paid archives. The added work packages are executable plan projections for C01–C15, with independent native foundations, real fixture code and dependent user-facing integration. Jobs retain narrow exact write scope, explicit actual changed deliverables, and dependency edges for shared writers. UI packages serialize UsageTelemetry and launcher ownership; their core capabilities can be delivered independently. Dependencies currently gate on delivered/compiled receipt, NOT behavioral acceptance; planner reviews and pins resulting fixture source before execution. No automatic arbitrary generated-code execution. C01 performance optimization specifically waits for pinned benchmark pass; only fixed numeric synthetic receipt metrics may enter the dependent worker context. No claims of measured improvement until after actual runs. Scratch experiment sources may be read only within explicit job scope; no scratch mutation. Genefall/Ganglion v2 work here is local protocol, state and fixtures only; cross-repository counterpart and live tests remain planner coordination, not hidden claims of compatibility. C09 paid runtime integration, C04/C10 live native physics/Ganglion integration, remaining full milestone acceptance, hardware tests, catalogue/progress integration and C16 release are not silently completed by these jobs. Retain previous toy entry points, no downloads, no new infrastructure framework. Review pushed code in batches and reassign corrections rather than forcing user to direct each ant. No Kit Bridge.

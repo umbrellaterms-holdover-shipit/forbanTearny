@@ -544,6 +544,18 @@ public final class AntColony {
     }
     Map<?,?> modelJob(Job job,AntWorkspace ws,Path archive,Path prior)throws Exception{
         Map<String,Object> recent=new LinkedHashMap<>();recent.put("paths",ws.names(""));
+        // Only fixed numeric synthetic metrics from the planner-pinned benchmark,
+        // never private telemetry or arbitrary receipt text, enter model context.
+        if(job.dependencies().contains("reviewed-corpus-benchmark-baseline")){
+            for(Job prerequisite:board(revision(root)))if(prerequisite.id().equals("reviewed-corpus-benchmark-baseline")){
+                var receipt=result(prerequisite);
+                if("passed".equals(receipt.get("status"))&&receipt.get("report") instanceof Map<?,?> report&&report.get("output") instanceof String output){
+                    List<String> metrics=output.lines().filter(line->line.matches("(?:[a-z_]+=-?[0-9]+(?:\\.[0-9]+)? ?){1,12}"))
+                        .limit(8).toList();
+                    recent.put("reviewed_synthetic_benchmark_metrics",metrics);
+                }
+            }
+        }
         if(job.scope().contains("telemetry/sessions"))recent.put("local_telemetry",auditTelemetry());
         // Optional trusted board-selected source ranges are mechanically preloaded
         // before the first paid request. No model call is needed to locate them.
