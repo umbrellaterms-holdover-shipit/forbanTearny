@@ -618,3 +618,6 @@ Desktop.ini
 
 # Machine-local copied Java runtime (user supplies this directory).
 /[Ll]ib/
+
+# Shared Playground OpenRouter credential (never commit)
+/.local-secrets/

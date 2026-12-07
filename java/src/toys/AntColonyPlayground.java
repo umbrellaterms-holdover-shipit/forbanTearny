@@ -72,6 +72,14 @@ public final class AntColonyPlayground {
         // The initial arm is explicit. No paid calls merely by opening the toy.
         double cap=((Number)budget.getValue()).doubleValue();
         int workers=((Number)parallel.getValue()).intValue();
+        if(cap>0){
+            try{
+                if(PlaygroundCredentials.source(RepositoryRoot.find())==PlaygroundCredentials.Source.MISSING){
+                    PlaygroundSettings.show(toy.frame);
+                    if(PlaygroundCredentials.source(RepositoryRoot.find())==PlaygroundCredentials.Source.MISSING){toy.status.setText("Set OpenRouter key in Settings, or use a $0 mechanical-only run.");return;}
+                }
+            }catch(Exception e){UsageTelemetry.reportFailure(toy.frame,"settings-read",e);toy.status.setText("Credential configuration unavailable. Open Settings.");return;}
+        }
         if(cap>0 && JOptionPane.showConfirmDialog(toy.frame,
             "Run the local job board using OpenRouter? Scoped committed source and job instructions will be sent to the configured model. Full conversations stay in local telemetry. The USD allowance is an estimate, not a guaranteed provider limit.",
             "Authorize this run",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;

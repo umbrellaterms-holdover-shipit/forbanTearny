@@ -64,29 +64,11 @@ final class AntInference {
             }
         }
     }
-    static String key(Path root)throws IOException{
-        String env=System.getenv("OPENROUTER_API_KEY");if(env!=null&&!env.isBlank())return env.strip();
-        // Read the existing [llm] key_file setting, with the repo's default.
-        // No general TOML parser needed for the supported simple string setting.
-        String filename="openrouter.key";Path cfg=root.resolve("config.toml");
-        if(Files.isRegularFile(cfg)){
-            boolean section=false;
-            for(String line:utf8(bounded(cfg,256000)).split("\\R")){
-                line=line.strip();if(line.startsWith("[")){section=line.equals("[llm]");continue;}
-                if(section&&line.matches("key_file\\s*=.*")){
-                    var matcher=java.util.regex.Pattern.compile("key_file\\s*=\\s*(['\"])(.*?)\\1\\s*(?:#.*)?").matcher(line);
-                    if(!matcher.matches())throw new IOException("Unsupported llm.key_file syntax");
-                    filename=matcher.group(2);break;
-                }
-            }
-        }
-        Path file=root.resolve(filename).normalize();
-        return Files.isRegularFile(file)?utf8(bounded(file,8192)).strip():"";
-    }
+    static String key(Path root)throws IOException{return shared.PlaygroundCredentials.openRouterKey(root);}
     synchronized Map<String,Object> metrics(){return Map.of("calls",callsMade,"spent",spent,"reserved",reserved,"unknown",unknown,"cap",cap);}
     synchronized boolean available(){return !apiKey.isBlank()&&unknown==0&&callsMade<128&&spent+reserved+RESERVE<=cap;}
     String unavailable(){
-        synchronized(this){if(apiKey.isBlank())return "Configure existing OpenRouter key";if(unknown>0)return "Unknown charge; paid work paused";return "Estimated run allowance exhausted";}
+        synchronized(this){if(apiKey.isBlank())return "Set your OpenRouter key in Playground Settings, then Drain and Wake again";if(unknown>0)return "Unknown charge; paid work paused";return "Estimated run allowance exhausted";}
     }
     synchronized String reserve(String job)throws Exception{
         if(!available())throw new IOException(unavailable());

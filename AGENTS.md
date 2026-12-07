@@ -36,3 +36,7 @@ The user's latest instruction supersedes earlier tracked-telemetry rules. All ge
 ## Native colony requirement
 
 Ant Colony must remain runnable without Python or a bridge process. Keep native inference, mechanical tools, local private telemetry/conversation archives, and bounded job authority. Do not reintroduce Python as a launch prerequisite.
+
+## Shared Playground credentials
+
+Use the common Playground Settings / PlaygroundCredentials service for OpenRouter. Do not add per-instrument key entry or log keys, authorization headers, or raw credential values. Java and the existing Python config resolve environment first, then .local-secrets/openrouter.key, then the configured legacy key file. Keep all credential data Git-ignored and outside ant workspaces and model prompts. Explicit caller-provided Python keys retain priority.

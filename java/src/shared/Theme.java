@@ -64,7 +64,11 @@ public final class Theme {
         if(old!=null)root.remove(old);
         JPanel header=new JPanel(new BorderLayout(0,9));header.setOpaque(false);
         JPanel labels=new JPanel(new GridLayout(0,1,0,3));labels.setOpaque(false);
-        labels.add(title(heading));labels.add(caption(subtitle));header.add(labels,BorderLayout.NORTH);
+        labels.add(title(heading));labels.add(caption(subtitle));
+        JPanel headingRow=new JPanel(new BorderLayout(10,0));headingRow.setOpaque(false);
+        headingRow.add(labels,BorderLayout.CENTER);
+        headingRow.add(action("Settings",()->PlaygroundSettings.show(f)),BorderLayout.EAST);
+        header.add(headingRow,BorderLayout.NORTH);
         if(old!=null)header.add(old,BorderLayout.CENTER);
         root.add(header,BorderLayout.NORTH);root.setBackground(BG);root.setBorder(inset(16));
         Component bottom=layout.getLayoutComponent(BorderLayout.SOUTH);

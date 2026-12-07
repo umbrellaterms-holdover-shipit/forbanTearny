@@ -173,3 +173,5 @@ User explicitly directs copying code into forbanTearny, assuming the local lib d
 - Worker Ant Colony: `java/src/toys/AntColonyPlayground.java`, `ant_colony.py`, `ant_tools.py`, `playground/ant_adapter.py`, jobs/board.json. Real mechanical audits, bounded model tools, local candidate manifests and guarded authorized integration, compiler verification, configurable concurrency and live activity field. Telemetry ID ant-colony and fixed operations, background errors, private full conversation archive. Runtime verification pending.
 
 - Ant Colony native replacement: capabilities/AntColony.java, AntWorkspace.java, AntInference.java, shared/RepositoryRoot.java. Existing GUI uses NativeToy, no Python bridge. Native receipts, compiler, full ignored archives. Native regression test added.
+
+- Shared Playground settings: java/src/shared/PlaygroundSettings.java and PlaygroundCredentials.java, common Theme.frame Settings header button, shared OpenRouter key precedence for Java/Python, fixed telemetry settings operations, local ignored credential storage. Native credential test and Python precedence tests.

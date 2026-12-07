@@ -108,3 +108,7 @@ The user's latest instruction supersedes earlier tracked-telemetry rules. All ge
 ## Ant Colony
 
 Launch directly in IDEA, no Connect or Python required. Wake starts the local job board. OpenRouter uses the existing key; Git and an installed JDK supply snapshots/compiler. See docs/WORKER-ANTS.md for the current native contract.
+
+## Shared settings
+
+Use **Settings** in the launcher or any themed instrument. Enter the OpenRouter API key once and click Save key. It persists locally between application launches, is Git-ignored, and is shared with the native colony and Python config. An existing OPENROUTER_API_KEY environment variable takes precedence; the old openrouter.key / config.toml key_file remains a fallback. Saved keys are not displayed or included in telemetry. Drain and Wake an already-running colony to read a changed key.

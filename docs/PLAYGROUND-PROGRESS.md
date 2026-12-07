@@ -157,3 +157,9 @@ User clarified they must be able to run around the world. Added required Jolt Ch
 ## Stabilization: native Ant Colony
 
 User reported Python connector broken and requested no Python dependency. Replaced the GUI bridge with a native Java job supervisor, HTTP inference, persistent receipts, source workspace, guarded journals, compiler and full conversation retention. Existing telemetry ID and controls retained; background native failures and job outcomes added. Existing Python implementation preserved for archival compatibility, registry start disabled. No live paid calls or Windows verification performed. Native tests authored; local full repo checkout unavailable in development environment.
+
+## Stabilization: shared OpenRouter configuration
+
+Added Settings in the shared themed window header and a masked shared credential dialog. Save once, persist atomically in ignored .local-secrets/openrouter.key, with POSIX owner-only permissions where supported. Native AntInference and Python read_api_key share precedence (environment, local saved, legacy configured key file; explicit Python argument first). Ant Colony opens settings when a paid run lacks a key; no Python connector or request on save. Settings telemetry only tracks fixed operations and errors, not dialog contents. Existing active runs use their start-time credential. Tests authored; verification status recorded below.
+
+Verification: source changes and test fixtures authored. Java/Windows UI and Python tests not executed here; no paid calls made. No real credentials read or written by this development operation.

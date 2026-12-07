@@ -202,3 +202,7 @@ Every new or modified instrument, CLI and worker error path must include structu
 ## Current policy: private local telemetry and paid conversation retention
 
 The user's latest instruction supersedes earlier tracked-telemetry rules. All generated usage JSONL and full paid inference archives are local-only under `telemetry/` and ignored by Git. Preserve existing data; do not delete or rewrite historical tracked sessions, force-add new records, or automatically upload them. Local workers read usage data directly; remote planning can use user-provided summaries, not assume new logs arrive in Git. Full paid conversations are retained without pruning, including exact messages/request options, provider replies (all fields returned, including reasoning if provided), tool commands/results and failures. Never include authorization headers or keys. Logs can contain source text and are not public telemetry.
+
+### Shared credential acceptance
+
+All new OpenRouter-powered instruments must resolve credentials using PlaygroundCredentials (Java) or read_api_key (Python) rather than their own key entry/storage. Common Settings in the shared header is the only interactive credential entry. Keep credential files ignored and separate from telemetry, and do not transmit them in model context or include raw values in diagnostic logs. Track only fixed settings action IDs and safe error metadata.

@@ -19,7 +19,7 @@ public final class AntWorkspace {
     static final List<String> PREFIX=List.of("src/","java/src/","java/tests/","tests/","docs/",".run/","scripts/");
     static final Set<String> PROTECTED=Set.of("src/forbantearny/ant_tools.py","src/forbantearny/ant_colony.py",
         "src/forbantearny/worker_ants.py","src/forbantearny/playground/ant_adapter.py","java/src/toys/AntColonyPlayground.java",
-        "java/src/shared/RepositoryRoot.java");
+        "java/src/shared/RepositoryRoot.java","java/src/shared/PlaygroundCredentials.java","java/src/shared/PlaygroundSettings.java");
     final Path root,folder;
     final String revision;
     final List<String> scope;

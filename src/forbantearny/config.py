@@ -59,11 +59,22 @@ def resource_path(name, *, root=None, override=None):
 
 
 def read_api_key(*, root=None, explicit=None):
-    """Explicit key > OPENROUTER_API_KEY > configured key file; never print or write it."""
-    value = explicit if explicit is not None else os.environ.get('OPENROUTER_API_KEY')
-    if value is not None:
-        return value.strip() or None
+    """Explicit key > environment > shared Playground key > configured legacy file."""
+    if explicit is not None:
+        return explicit.strip() or None
+    value = os.environ.get('OPENROUTER_API_KEY')
+    if value and value.strip():
+        return value.strip()
     root = project_root(root)
+    shared = root / '.local-secrets' / 'openrouter.key'
+    try:
+        if shared.is_symlink() or shared.stat().st_size > 8192:
+            raise OSError('Invalid local OpenRouter credential file')
+        value = shared.read_text(encoding='utf-8').strip()
+        if value:
+            return value
+    except FileNotFoundError:
+        pass
     filename = load_config(root).get('llm', {}).get('key_file', 'openrouter.key')
     try:
         return (root / Path(filename).expanduser()).read_text(encoding='utf-8').strip() or None
