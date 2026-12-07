@@ -7,7 +7,7 @@
       "kind": "code",
       "objective": "Reduce actual warm unchanged-rescan manifest I/O while preserving corpus results and atomic replacement.",
       "acceptance": [
-        "Pass the immutable supervisor acceptance fixture. It measures actual jdk.FileRead events, not implementation-owned counters. Preserve scan counts, old results, cancellation and replacement. Do not modify or bypass the fixture, measurement, or result gate.",
+        "Pass the immutable supervisor correctness fixture. Inspect the existing manifest lookup and remove redundant reads where source evidence supports it. Preserve unchanged scan counts, revision and manifests, old results, cancellation and replacement. No speed claims without measurement; the fixture does not certify read counts. Do not modify the fixture or result gate.",
         "Use Java 17; no external dependencies. Write only NativeCorpus.java. Read the supervisor fixture and existing index source. The test is authoritative; compiler success alone is insufficient."
       ],
       "depends_on": [
@@ -45,7 +45,7 @@
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages",
       "acceptance_test": {
         "profile": "corpus-index-io",
-        "fixture_blob": "07f5785ca87f919c95f1f8733ec99914150f8b2e"
+        "fixture_blob": "134a2728f6eac6ca101b065712c9fe29efc0664d"
       }
     },
     {

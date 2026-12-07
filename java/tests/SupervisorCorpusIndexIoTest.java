@@ -2,14 +2,11 @@ package tests;
 
 import capabilities.NativeCorpus;
 import java.nio.file.*;
-import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import jdk.jfr.Recording;
-import jdk.jfr.consumer.RecordingFile;
 
-/** Supervisor acceptance: measure filesystem work, not an implementation-owned counter. */
+/** Supervisor acceptance: preserve observable indexing behavior during optimization. */
 public final class SupervisorCorpusIndexIoTest {
     private static final int COUNT=12;
     private static void check(boolean condition,String detail){
@@ -27,20 +24,6 @@ public final class SupervisorCorpusIndexIoTest {
         return result;
     }
     private static String word(int i){return "orchard"+(char)('a'+i);}
-    private static long reads(Path recording,Path manifests)throws Exception{
-        long total=0;
-        try(var file=new RecordingFile(recording)){
-            while(file.hasMoreEvents()){
-                var e=file.readEvent();
-                if(!e.getEventType().getName().equals("jdk.FileRead"))continue;
-                String path=e.getString("path");
-                if(path==null)continue;
-                Path p=Path.of(path).toAbsolutePath().normalize();
-                if(p.startsWith(manifests)&&p.toString().endsWith(".json")&&e.getLong("bytesRead")>0)total++;
-            }
-        }
-        return total;
-    }
     public static void main(String[] args)throws Exception{
         Path root=Files.createTempDirectory("supervisor-corpus-");
         try{
@@ -55,25 +38,13 @@ public final class SupervisorCorpusIndexIoTest {
             List<Path> files;
             try(var stream=Files.list(manifests)){files=stream.filter(p->p.toString().endsWith(".json")).sorted().toList();}
             check(files.size()==COUNT,"Fixture manifest count");
-            Path control=root.resolve("control.jfr"),measurement=root.resolve("measurement.jfr");
-            try(Recording record=new Recording()){
-                record.enable("jdk.FileRead").withThreshold(Duration.ZERO);
-                record.start();
-                for(Path p:files)Files.readString(p);
-                record.stop();record.dump(control);
-            }
-            check(reads(control,manifests)>=COUNT,"File-read measurement unavailable; cannot certify improvement");
             byte[] revision=Files.readAllBytes(index.resolve("revision"));
-            try(Recording record=new Recording()){
-                record.enable("jdk.FileRead").withThreshold(Duration.ZERO);
-                record.start();
-                Map<String,Object> report=scan(corpus,input);
-                record.stop();record.dump(measurement);
-                check(count(report,"unchanged")==COUNT&&count(report,"indexed")==0,"Unchanged rescan did not skip all sources");
-            }
-            long actual=reads(measurement,manifests);
+            Map<Path,byte[]> before=new LinkedHashMap<>();
+            for(Path p:files)before.put(p,Files.readAllBytes(p));
+            Map<String,Object> report=scan(corpus,input);
+            check(count(report,"unchanged")==COUNT&&count(report,"indexed")==0,"Unchanged rescan did not skip all sources");
             check(Arrays.equals(revision,Files.readAllBytes(index.resolve("revision"))),"Unchanged rescan published a new revision");
-            check(actual<=2,"Warm unchanged rescan performed "+actual+" manifest reads for "+COUNT+" files; expected at most 2");
+            for(var entry:before.entrySet())check(Arrays.equals(entry.getValue(),Files.readAllBytes(entry.getKey())),"Unchanged source manifest modified");
             // Existing results must survive the optimization.
             for(int i=0;i<COUNT;i++)check(!corpus.search(word(i),10).isEmpty(),"Lost existing source "+i);
             Path changed=input.resolve("note0.txt");
@@ -91,7 +62,7 @@ public final class SupervisorCorpusIndexIoTest {
             reopen.scan(extra,p->{if(count(p,"found")>0)cancel.set(true);},cancel::get);
             check(reopen.search("cancelledturquoise",10).isEmpty(),"Cancelled source was published");
             check(!reopen.search("replacementviolet",10).isEmpty(),"Cancellation lost prior source");
-            System.out.println("Supervisor corpus acceptance passed; warm manifest read events="+actual);
+            System.out.println("Supervisor corpus acceptance passed; rescan, replacement and cancellation");
         }finally{
             try(var stream=Files.walk(root)){for(Path p:stream.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}
         }

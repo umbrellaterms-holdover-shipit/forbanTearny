@@ -821,11 +821,14 @@ public final class AntColony {
             if(response==null)return Map.of("summary",stop?"Stopped":inference.unavailable(),"blocked",true);
             operations.accept("ant-inference",true);
             String source;
-            try{source=AntNativeSource.source(target,response);}
+            try{
+                String reply=AntNativeSource.source(target,response);
+                source=current==null?reply:AntNativeEdit.apply(utf8(current),reply);
+            }
             catch(IllegalArgumentException rejected){
                 String message=String.valueOf(rejected.getMessage());
                 history.response(target,response,"output_rejection",message,outputTokens);
-                rejection=AntNativeSource.retryFeedback(target,response,message,outputTokens);retryTarget=target;
+                rejection=AntNativeSource.retryFeedback(target,response,message,outputTokens,current!=null);retryTarget=target;
                 AntInference.append(archive,Map.of("event","invalid_native_source","destination",target,"reason",message,"feedback",rejection));
                 event(job.id(),"tool","Output rejected: "+message);
                 metric(job.id(),"tool_rejected");operations.accept("ant-tool-rejected",false);
@@ -839,7 +842,12 @@ public final class AntColony {
             event(job.id(),"tool","Staging native source: "+target);
             // Capture every provider response, even unchanged or successful
             // output, before trying to stage it. Full raw reply is archived.
-            history.response(target,response,"source_response","Native source accepted by parser; not yet verified",outputTokens);
+            boolean changed=meaningfulChange(target,current,source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            history.response(target,response,changed?"source_response":"no_change",changed?"Native edit accepted by parser; not yet verified":"No substantive change; objective remains unfinished",outputTokens);
+            if(!changed){
+                event(job.id(),"tool","No substantive edit; relinquishing objective to another ant");
+                return Map.of("summary","No substantive edit; previous attempt retained for successor","blocked",true);
+            }
             if(ws.stageNativeSource(target,source,hash)){
                 verification.mutations++;metric(job.id(),"mutation_batches");unchanged=0;
                 AntInference.append(archive,Map.of("event","native_source_staged","destination",target,"sha256",sha(ws.current(target))));

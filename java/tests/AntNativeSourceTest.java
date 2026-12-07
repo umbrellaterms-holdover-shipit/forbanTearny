@@ -76,6 +76,16 @@ public final class AntNativeSourceTest {
             try{work.check(passage,true);throw new AssertionError("Lookup granted write access");}catch(IllegalArgumentException expected){}
             try{work.current(passage);throw new AssertionError("Lookup widened model read tool scope");}catch(IllegalArgumentException expected){}
         }finally{AntWorkspace.removeTree(checkout);}
+        String original="class A {\n    int x=1;\n    int y=2;\n}\n";
+        check(AntNativeEdit.apply(original,"@@ REPLACE 2 3 @@\n    int x=7;\n@@ END @@").equals("class A {\n    int x=7;\n    int y=2;\n}\n"),"Single native edit corrupted untouched lines");
+        check(AntNativeEdit.apply(original,"@@ REPLACE 2 2 @@\n    int z=3;\n@@ END @@\n@@ REPLACE 3 4 @@\n@@ END @@").equals("class A {\n    int z=3;\n    int x=1;\n}\n"),"Insertion/deletion or snapshot line coordinates wrong");
+        check(AntNativeEdit.apply(original,"NO_CHANGE").equals(original),"No-change modified source");
+        check(AntNativeEdit.apply("a\r\nb\r\n","@@ REPLACE 2 3 @@\nc\n@@ END @@").equals("a\r\nc\r\n"),"CRLF preservation");
+        check(AntNativeEdit.apply("a","@@ REPLACE 2 2 @@\nb\n@@ END @@").equals("a\nb\n"),"EOF insertion");
+        check(AntNativeEdit.numbered(original).contains("5 | [EOF"),"Wrong EOF line");
+        for(String bad:List.of(original,"@@ REPLACE 2 9 @@\nx\n@@ END @@","@@ REPLACE 2 3 @@\nx","@@ REPLACE 2 4 @@\nx\n@@ END @@\n@@ REPLACE 3 4 @@\ny\n@@ END @@")){
+            try{AntNativeEdit.apply(original,bad);throw new AssertionError("Invalid edit accepted");}catch(IllegalArgumentException expected){}
+        }
         System.out.println("AntNativeSourceTest passed");
     }
 }
