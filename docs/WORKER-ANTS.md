@@ -104,3 +104,7 @@ By explicit user request, jobs/colony-management.json is a Git-trackable sanitiz
 ## Assignment integrity (conversation audit)
 
 The supplied 222-attempt archive revealed a concrete prompt construction bug: the former 14,000-character clip of a map combining job and preloaded source could remove the job objective, scope and acceptance entirely. Always serialize the complete assignment separately from bounded evidence, every turn and resumed slice. Reject an oversized assignment before inference rather than silently cutting it. Only recent evidence/history may be clipped. AntPromptIntegrityTest exercises large evidence and resumed memory; runtime execution pending. Full private logs stay local. No change to request cap, spending allowance, assignment definitions or model configuration in this correction.
+
+## Monetary allowance is the inference admission limit
+
+Per explicit user authorization, remove the fixed 128-request-per-Wake ceiling. Calls remain counted and reported but no longer block admission. Existing confirmed and estimated cost, in-flight reservation, credential, concurrency, pause/stop and per-slice protections remain. The 512-work-slice guard is separate and unchanged; Resume unfinished resets that guard without expanding monetary allowance. Older request-limit receipts remain valid historical evidence. No automatic Wake, spending increase, Git operation or provider configuration change. NativeAntTest now includes a zero-network 160-request synthetic accounting fixture and exhaustion check. Runtime verification pending.

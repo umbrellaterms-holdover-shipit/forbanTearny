@@ -221,7 +221,7 @@ public final class AntColonyPlayground {
         if(!admission.isEmpty()){
             summary.setText(summary.getText()+" | "+number(admission.get("ready"))+" ready / "+number(admission.get("dependencies"))+
                 " dependency-wait / "+number(admission.get("unfinished"))+" unfinished / "+number(admission.get("write_wait"))+" writer-wait");
-            billingSummary.setText(billingSummary.getText()+" | "+number(b.get("calls"))+"/"+number(admission.get("request_cap"))+
+            billingSummary.setText(billingSummary.getText()+" | "+number(b.get("calls"))+
                 " requests; "+number(admission.get("slices"))+"/"+number(admission.get("slice_cap"))+" slices");
         }
         summary.setToolTipText(text(m,"checkout_status")+"; ants never commit or push. Ready excludes active and blocked work. Unfinished jobs require Resume unfinished or Wake.");

@@ -93,9 +93,9 @@ final class AntInference {
     }
     static String key(Path root)throws IOException{return shared.PlaygroundCredentials.openRouterKey(root);}
     synchronized Map<String,Object> metrics(){return Map.of("calls",callsMade,"spent",spent,"reserved",reserved,"unknown",unknown,"prior_unknown",priorUnknown,"estimated",estimated,"reconciled",reconciled,"cap",cap);}
-    synchronized boolean available(){return !apiKey.isBlank()&&callsMade<128&&spent+estimated+reserved+RESERVE<=cap;}
+    synchronized boolean available(){return !apiKey.isBlank()&&spent+estimated+reserved+RESERVE<=cap;}
     String unavailable(){
-        synchronized(this){if(apiKey.isBlank())return "Set your OpenRouter key in Playground Settings, then Drain and Wake again";if(callsMade>=128)return "Run request limit reached";return "Estimated run allowance exhausted (including unpriced requests)";}
+        synchronized(this){if(apiKey.isBlank())return "Set your OpenRouter key in Playground Settings, then Drain and Wake again";return "Estimated run allowance exhausted (including unpriced requests)";}
     }
     String reportArm(){return arm;}
     synchronized String reserve(String job)throws Exception{return reserve(job,"");}

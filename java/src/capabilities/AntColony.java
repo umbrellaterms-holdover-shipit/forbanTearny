@@ -293,7 +293,7 @@ public final class AntColony {
         Map<String,Object> m=new LinkedHashMap<>();
         m.put("ready",ready);m.put("dependencies",dependencies);m.put("unfinished",sleeping);m.put("done",done);m.put("write_wait",conflicts);
         m.put("attempted",attemptedCount);m.put("other",other);m.put("running",running.size());
-        m.put("slices",submitted);m.put("slice_cap",SLICE_CAP);m.put("request_cap",128);m.put("reasons",Map.copyOf(reasons));return Map.copyOf(m);
+        m.put("slices",submitted);m.put("slice_cap",SLICE_CAP);m.put("reasons",Map.copyOf(reasons));return Map.copyOf(m);
     }
     void loop(double budget){
         // Same top-level lock path as the retired worker, with OS-held Java lock.

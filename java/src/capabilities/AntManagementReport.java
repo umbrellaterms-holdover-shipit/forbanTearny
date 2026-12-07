@@ -284,7 +284,7 @@ final class AntManagementReport {
         out.put("inference_slots",count(snapshot.get("limit")));out.put("active_work_slices",active.size());
         out.put("thinking_work_slices",active.values().stream().filter(a->"thinking".equals(a.get("phase"))).count());
         out.put("job_count",board.size());out.put("status_counts",stateCounts);
-        out.put("admission",nums(obj(snapshot.get("admission")),List.of("ready","dependencies","unfinished","done","write_wait","attempted","other","running","slices","slice_cap","request_cap")));
+        out.put("admission",nums(obj(snapshot.get("admission")),List.of("ready","dependencies","unfinished","done","write_wait","attempted","other","running","slices","slice_cap")));
         out.put("budget_microdollars",nums(obj(snapshot.get("budget")),List.of("calls","spent","reserved","estimated","cap","unknown","prior_unknown","reconciled")));
         String budgetReason=category(str(snapshot.get("paid_status")));if(!budgetReason.equals("unspecified"))out.put("paid_blocker",budgetReason);
         Map<String,Object> eventCounts=new TreeMap<>();List<Object> errors=new ArrayList<>();

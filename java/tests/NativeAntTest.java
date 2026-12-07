@@ -143,6 +143,19 @@ public final class NativeAntTest {
             require(num(bill.metrics().get("estimated"))==AntInference.RESERVE&&bill.available());
             String secondCall=bill.reserve("fixture");bill.settle(secondCall,null);
             require(!bill.available()&&num(bill.metrics().get("unknown"))==2);
+            // Request count is telemetry, not a second authorization ceiling.
+            // Synthetic settled requests only: no network or real provider cost.
+            var many=new AntInference(billRoot,ledger,AntInference.DEFAULT_MODEL,.05);
+            for(int i=0;i<160;i++){
+                require(many.available());
+                String id=many.reserve("request-count-fixture");many.settle(id,100L);
+            }
+            require(num(many.metrics().get("calls"))==160&&num(many.metrics().get("spent"))==16000&&many.available());
+            // Keep the exact reservation and spending guard after >128 calls.
+            while(many.available()){String id=many.reserve("request-count-fixture");many.settle(id,1000L);}
+            require(num(many.metrics().get("spent"))+AntInference.RESERVE>50000);
+            try{many.reserve("request-count-fixture");throw new AssertionError("Budget guard bypassed");}
+            catch(java.io.IOException expected){require(expected.getMessage().contains("allowance exhausted"));}
             // Lifecycle regression: close before a queued start, and close
             // immediately after starting a zero-inference supervisor.
             Path life=root.resolve("lifecycle");Files.createDirectories(life);
