@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class GenefallPlayground{
     final JFrame frame=new JFrame("Genefall");
     final JTextArea inspector=new JTextArea();
-    final JLabel status=Theme.caption(""),help=Theme.caption("WASD walk · Shift sprint · Space jump · Tab flight · F plant · H harvest · G scatter · Q/E select seed · Esc close");
+    final JLabel status=Theme.caption(""),help=Theme.caption("WASD walk · Shift sprint · Space jump · Tab flight · F plant · H harvest · G scatter · Q/E select seed · F1 release mouse · Esc close");
     final AtomicBoolean stop=new AtomicBoolean();
     static final AtomicBoolean runtimeBusy=new AtomicBoolean();
     byte[] seed=Genefall.starter();
@@ -29,7 +29,7 @@ public final class GenefallPlayground{
         tools.add(Theme.action("Explore Genefall",this::launch));tools.add(Theme.action("World seed…",this::chooseSeed));
         tools.add(Theme.action("Close world",()->stop.set(true)));
         content.add(tools,BorderLayout.NORTH);JPanel panel=Theme.card();panel.add(help,BorderLayout.NORTH);
-        JTextArea info=new JTextArea("A living world, beginning with one Keflex.\n\nB grow creature · V follow · T train · Y replay · U pause · I step · O reset\nJ set goal · 1 normal · 2 accelerated · 3 rendering off · K save · L load\n\nHarvest fallen fruit to collect new genetic material. Plant it anywhere dry. New regions inherit from the growing gene pool.\n\nUses the LWJGL/JOML/Jolt runtime in forbanTearny/lib. No external checkout or downloads. This first world is session-only.");
+        JTextArea info=new JTextArea("A living world, beginning with one Keflex.\n\nF1 release/capture mouse · - / = sensitivity\nB grow creature · V follow · T train · Y replay · U pause · I step · O reset\nJ set goal · 1 normal · 2 accelerated · 3 rendering off · K save · L load\n\nHarvest fallen fruit to collect new genetic material. Plant it anywhere dry. New regions inherit from the growing gene pool.\n\nUses the LWJGL/JOML/Jolt runtime in forbanTearny/lib. No external checkout or downloads. This first world is session-only.");
         info.setEditable(false);info.setLineWrap(true);info.setWrapStyleWord(true);panel.add(info,BorderLayout.CENTER);
         inspector.setEditable(false);inspector.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));inspector.setRows(12);JPanel center=new JPanel(new BorderLayout(6,6));center.add(panel,BorderLayout.NORTH);center.add(new JScrollPane(inspector),BorderLayout.CENTER);content.add(center,BorderLayout.CENTER);content.add(status,BorderLayout.SOUTH);
         frame.setContentPane(content);Theme.frame(frame,"Genefall","Build 2 · First Steps");

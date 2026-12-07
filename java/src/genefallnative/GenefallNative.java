@@ -10,6 +10,7 @@ import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.opengl.GL;
 import java.util.*;
 import java.util.function.*;
+import java.util.concurrent.*;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33.*;
 
@@ -128,7 +129,12 @@ public final class GenefallNative {
 
     final World world;final BooleanSupplier stop;final Consumer<String> status;final Events events;
     final Map<Key,GpuMesh> meshes=new LinkedHashMap<>();final ArrayList<Key> active=new ArrayList<>();
-    final ArrayDeque<Key> pending=new ArrayDeque<>();final Render06.Frustum frustum=new Render06.Frustum();
+    record Prepared(Chunk chunk,Render06.Packed packed,long ms){}
+    record Spawn(byte[] bytes,double x,double z,V direction,float[] weights,boolean automatic){}
+    final ExecutorService terrainWorkers=Executors.newFixedThreadPool(2,r->{Thread t=new Thread(r,"genefall-terrain");t.setDaemon(true);return t;});
+    final Map<Key,Future<Prepared>> pending=new LinkedHashMap<>();
+    Spawn requestedSpawn;final Render06.Frustum frustum=new Render06.Frustum();
+    double sensitivity=.0025;boolean cursorFree;double frameMs;
     final Set<Integer> down=new HashSet<>();
     long window;int program;GpuMesh living;GenefallPhysics physics;V safeEye;boolean jumpPress;
     GenefallTrial trial;GpuMesh creature;boolean follow,headless;int speed=1;double trialClock,nextCreature;boolean singleStep;
@@ -153,14 +159,17 @@ public final class GenefallNative {
             y=world.surface(x,z)+GenefallPhysics.EYE+2;safeEye=new V(x,y,z);physics=new GenefallPhysics(safeEye,true);
             world.plant(x+7,z+14,world.pool.root());
             var starter=world.forests.get(World.key(x+7,z+14));if(starter!=null&&!starter.isEmpty()){Tree t=starter.get(starter.size()-1);t.age=18;t.nextFruit=19;}
-            grow(world.pool.root().bytes());
+            grow(world.pool.root().bytes(),null,true);
             glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
-            glfwSetCursorPosCallback(window,(w,mx,my)->{if(mouseReady){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw=Genefall.mouseYaw(yaw,mx-lastX,.0025);pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*.0025));}lastX=mx;lastY=my;mouseReady=true;});
+            glfwSetCursorPosCallback(window,(w,mx,my)->{if(mouseReady&&!cursorFree){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw=Genefall.mouseYaw(yaw,mx-lastX,sensitivity);pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*sensitivity));}lastX=mx;lastY=my;mouseReady=true;});
             glfwSetWindowFocusCallback(window,(w,focused)->{events.event("native-focus",true,focused,0);if(!focused){down.clear();mouseReady=false;}});
             glfwSetKeyCallback(window,(w,key,scan,action,mods)->{
                 if(action==GLFW_RELEASE){down.remove(key);return;}if(action!=GLFW_PRESS)return;down.add(key);
                 switch(key){
-                    case GLFW_KEY_ESCAPE->glfwSetWindowShouldClose(window,true);
+                    case GLFW_KEY_ESCAPE->{if(cursorFree)setCursor(false);else glfwSetWindowShouldClose(window,true);}
+                    case GLFW_KEY_F1->{setCursor(!cursorFree);report("controls",false,true,0);}
+                    case GLFW_KEY_MINUS->{sensitivity=Math.max(.0005,sensitivity/1.2);report("sensitivity",false,true,0);}
+                    case GLFW_KEY_EQUAL->{sensitivity=Math.min(.012,sensitivity*1.2);report("sensitivity",false,true,0);}
                     case GLFW_KEY_F->plant();
                     case GLFW_KEY_H->harvest(false);
                     case GLFW_KEY_G->harvest(true);
@@ -170,7 +179,7 @@ public final class GenefallNative {
                     case GLFW_KEY_SPACE->{if(!fly){jumpPress=true;report("jump",false,true,0);}}
                     case GLFW_KEY_R->{recover();}
                     case GLFW_KEY_P->{paused=!paused;report("pause",false,true,0);}
-                    case GLFW_KEY_B->grow(world.selected().bytes());
+                    case GLFW_KEY_B->grow(world.selected().bytes(),null,false);
                     case GLFW_KEY_V->{follow=!follow;report("follow",false,true,0);}
                     case GLFW_KEY_T->{if(trial!=null){trial.train();trialClock=0;report("train",false,true,0);}}
                     case GLFW_KEY_Y->{if(trial!=null){trial.replay();trialClock=0;report("replay",false,true,0);}}
@@ -191,10 +200,10 @@ public final class GenefallNative {
             Matrix4f matrix=new Matrix4f();float[] values=new float[16];int[] w={0},h={0};
             double last=glfwGetTime();
             while(!stop.getAsBoolean()&&!glfwWindowShouldClose(window)){
-                glfwPollEvents();double now=glfwGetTime(),dt=Math.min(.075,Math.max(0,now-last));last=now;
-                stream();move(dt,now);train(dt);if(!paused){int fruit=world.tick(dt,active);if(fruit>0){report("fruit",true,true,0);dirtyPlants=true;}}
+                glfwPollEvents();double now=glfwGetTime(),elapsed=Math.max(0,now-last),dt=Math.min(.075,elapsed);last=now;frameMs=frameMs==0?elapsed*1000:frameMs*.94+elapsed*60;
+                stream();finishSpawn();move(dt,now);train(dt);if(!paused){int fruit=world.tick(dt,active);if(fruit>0){report("fruit",true,true,0);dirtyPlants=true;}}
                 if(!headless&&(dirtyPlants||now>=nextPlants)){updateLiving();dirtyPlants=false;nextPlants=now+.22;}
-                if(now>=nextTitle){nextTitle=now+.4;String s=String.format(Locale.ROOT,"Genefall | %d Keflexes | seed %d | %d fruit / %.2f seeds | %s | %s",world.pool.genes.size(),world.selected().id,world.fruitCount,world.fruitCount==0?0:world.seedCount/(double)world.fruitCount,fly?"FLY":follow?"FOLLOW":"WALK",trialInfo());glfwSetWindowTitle(window,s);if(trial!=null)status.accept(inspector());}
+                if(now>=nextTitle){nextTitle=now+.4;String s=String.format(Locale.ROOT,"Genefall | %d Keflexes | seed %d | %d fruit / %.2f seeds | %s | %s",world.pool.genes.size(),world.selected().id,world.fruitCount,world.fruitCount==0?0:world.seedCount/(double)world.fruitCount,fly?"FLY":follow?"FOLLOW":"WALK",trialInfo());glfwSetWindowTitle(window,s);status.accept(inspector());}
                 if(headless){glfwWaitEventsTimeout(.004);continue;}
                 if(trial!=null&&now>=nextCreature){nextCreature=now+.05;ArrayList<Face> shape=new ArrayList<>();trial.faces(shape);creature.upload(pack(shape,0,0),GL_DYNAMIC_DRAW);}
                 glfwGetFramebufferSize(window,w,h);if(w[0]<=0||h[0]<=0){glfwWaitEventsTimeout(.08);continue;}
@@ -215,6 +224,7 @@ public final class GenefallNative {
             report("close",false,true,0);events.event("native-focus",true,false,0);
             status.accept("World closed. Explore Genefall to start a new session.");
         }finally{
+            for(var job:pending.values())job.cancel(true);terrainWorkers.shutdownNow();
             if(trial!=null)trial.close();if(physics!=null)physics.close();
             if(context){for(GpuMesh m:meshes.values())m.close();if(living!=null)living.close();if(creature!=null)creature.close();if(program!=0)glDeleteProgram(program);GL.setCapabilities(null);}
             if(window!=0){org.lwjgl.glfw.Callbacks.glfwFreeCallbacks(window);glfwDestroyWindow(window);}
@@ -222,7 +232,8 @@ public final class GenefallNative {
         }
     }
     V aim(){return new V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));}
-    boolean key(int key){return down.contains(key);}
+    boolean key(int key){return !cursorFree&&down.contains(key);}
+    void setCursor(boolean free){cursorFree=free;down.clear();jumpPress=false;mouseReady=false;glfwSetInputMode(window,GLFW_CURSOR,free?GLFW_CURSOR_NORMAL:GLFW_CURSOR_DISABLED);status.accept(free?"Cursor released. F1 to return to movement. See controls in the Genefall panel.":"Mouse captured.");}
     boolean collisionReady(double x,double z){
         for(double dx:new double[]{-2,0,2})for(double dz:new double[]{-2,0,2})if(!physics.ready(World.key(x+dx,z+dz)))return false;
         return true;
@@ -253,29 +264,76 @@ public final class GenefallNative {
         }
         if((a!=0||b!=0||fly&&vertical!=0)&&now>=nextMove){nextMove=now+.5;report(sprint?"sprint":"move",false,true,0);}
     }
+    Set<Key> spawnKeys(){
+        Set<Key> keys=new LinkedHashSet<>();if(requestedSpawn==null)return keys;
+        Key k=World.key(requestedSpawn.x,requestedSpawn.z);for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++)keys.add(new Key(k.x()+dx,k.z()+dz));return keys;
+    }
     void stream(){
         Key k=World.key(x,z);
-        if(!k.equals(center)){center=k;active.clear();pending.clear();
-            for(int r=0;r<=2;r++)for(int dz=-r;dz<=r;dz++)for(int dx=-r;dx<=r;dx++){
-                if(Math.max(Math.abs(dx),Math.abs(dz))!=r)continue;Key q=new Key(k.x()+dx,k.z()+dz);active.add(q);if(!meshes.containsKey(q))pending.add(q);}
+        if(!k.equals(center)){center=k;active.clear();
+            for(int r=0;r<=2;r++)for(int dz=-r;dz<=r;dz++)for(int dx=-r;dx<=r;dx++)
+                if(Math.max(Math.abs(dx),Math.abs(dz))==r)active.add(new Key(k.x()+dx,k.z()+dz));
             var it=meshes.entrySet().iterator();while(it.hasNext()){var e=it.next();if(!active.contains(e.getKey())){physics.removeTerrain(e.getKey());e.getValue().close();it.remove();}}dirtyPlants=true;
         }
-        if(!pending.isEmpty()){Key q=pending.remove();long t=System.nanoTime();Chunk chunk=world.chunk(q);physics.terrain(chunk);
-            GpuMesh mesh=new GpuMesh();mesh.upload(pack(chunk.faces(),q.x()*Genefall.CHUNK,q.z()*Genefall.CHUNK),GL_STATIC_DRAW);meshes.put(q,mesh);dirtyPlants=true;report("chunk",true,true,(System.nanoTime()-t)/1_000_000);}
+        Set<Key> wanted=new LinkedHashSet<>(active);wanted.addAll(spawnKeys());
+        // Two bounded CPU-only jobs; no GL or Jolt calls on worker threads.
+        // Obsolete jobs may complete, but are discarded rather than installed.
+        var it=pending.entrySet().iterator();boolean installed=false;
+        while(it.hasNext()&&!installed){
+            var e=it.next();if(!e.getValue().isDone())continue;Key q=e.getKey();
+            try{
+                Prepared p=e.getValue().get();it.remove();
+                if(!wanted.contains(q))continue;
+                world.accept(p.chunk());
+                if(active.contains(q)&&!meshes.containsKey(q)){
+                    physics.terrain(p.chunk());GpuMesh mesh=new GpuMesh();mesh.upload(p.packed(),GL_STATIC_DRAW);meshes.put(q,mesh);dirtyPlants=true;installed=true;
+                }
+                report("chunk",true,true,p.ms());
+            }catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException("Terrain interrupted",ex);}
+            catch(ExecutionException ex){report("chunk",true,false,0);throw new IllegalStateException("Terrain preparation failed",ex.getCause());}
+        }
+        // Prioritize the immediate collision neighborhood, then the pending specimen,
+        // then the outer view radius.
+        Set<Key> order=new LinkedHashSet<>();for(Key q:active)if(Math.abs(q.x()-k.x())<=1&&Math.abs(q.z()-k.z())<=1)order.add(q);
+        order.addAll(spawnKeys());order.addAll(active);
+        for(Key q:order){
+            if(pending.size()>=2)break;
+            if(pending.containsKey(q)||meshes.containsKey(q))continue;
+            Chunk cached=world.cached(q);if(cached!=null&&!active.contains(q))continue;
+            World.TerrainSnapshot snapshot=cached==null?world.prepare(q):null;
+            pending.put(q,terrainWorkers.submit(()->{
+                long start=System.nanoTime();Chunk chunk=cached!=null?cached:snapshot.mesh();
+                var packed=Render06.pack(pack(chunk.faces(),q.x()*Genefall.CHUNK,q.z()*Genefall.CHUNK));
+                return new Prepared(chunk,packed,(System.nanoTime()-start)/1_000_000);
+            }));
+        }
     }
-    void grow(byte[] bytes){
+    void grow(byte[] bytes,float[] weights,boolean automatic){
         try{
-            // Find a dry local slope with room for the generated body.
             double bx=x,bz=z,best=Double.POSITIVE_INFINITY;V direction=aim();
             for(int i=0;i<24;i++){double a=i*2.399963,rad=9+i*.7,px=x+Math.cos(a)*rad,pz=z+Math.sin(a)*rad;
                 if(Math.abs(px-world.river(pz))<16)continue;
                 double y0=world.surface(px,pz),grade=Math.abs(world.surface(px+3,pz)-y0)+Math.abs(world.surface(px,pz+3)-y0);
                 double cost=grade+Math.abs(y0-y)*.08;if(cost<best){best=cost;bx=px;bz=pz;}}
             if(!Double.isFinite(best))throw new IllegalStateException("No dry spawn nearby");
-            GenefallTrial next=new GenefallTrial(world,bytes,bx,bz);if(trial!=null)trial.close();trial=next;
-            trial.goal=trial.spawn.add(new V(direction.x(),0,direction.z()).unit().mul(20));trialClock=0;nextCreature=0;
-            report("grow",false,true,0);status.accept("Creature grown. V follow · U pause · T train · Y replay.");
-        }catch(RuntimeException ex){report("grow",false,false,0);status.accept("Cannot grow creature: "+ex.getMessage());}
+            requestedSpawn=new Spawn(bytes.clone(),bx,bz,direction,weights==null?null:weights.clone(),automatic);
+            status.accept("Preparing terrain for the next creature…");
+        }catch(RuntimeException ex){report(weights==null?"grow":"load",automatic,false,0);status.accept("Cannot grow creature: "+ex.getMessage());}
+    }
+    void finishSpawn(){
+        Spawn request=requestedSpawn;if(request==null)return;
+        ArrayList<Chunk> terrain=new ArrayList<>();
+        for(Key q:spawnKeys()){Chunk c=world.cached(q);if(c==null)return;terrain.add(c);}
+        requestedSpawn=null;
+        try{
+            GenefallTrial next=new GenefallTrial(world,request.bytes,request.x,request.z,terrain);
+            if(trial!=null)trial.close();trial=next;V d=request.direction;
+            trial.goal=trial.spawn.add(new V(d.x(),0,d.z()).unit().mul(20));
+            if(request.weights!=null){trial.search.champion=request.weights.clone();trial.replay();}
+            trialClock=0;nextCreature=0;
+            report(request.weights==null?"grow":"load",request.automatic,true,0);
+            status.accept("Creature ready. V follow · U pause · T train · Y replay.");
+        }catch(RuntimeException ex){report(request.weights==null?"grow":"load",request.automatic,false,0);status.accept("Cannot grow creature: "+ex.getMessage());}
     }
     void train(double dt){
         if(trial==null)return;if(trial.paused&&!singleStep){trialClock=0;return;}
@@ -290,11 +348,11 @@ public final class GenefallNative {
         singleStep=false;
     }
     String trialInfo(){
-        if(trial==null)return "B grow creature";
+        if(requestedSpawn!=null)return "Preparing creature terrain…";if(trial==null)return "B grow creature";
         return String.format(Locale.ROOT,"%s %s | trial %d / %d accepted | %.2f m | best %.3f | %s",headless?"HEADLESS":speed+"x",trial.paused?"PAUSED":trial.training?"TRAIN":"REPLAY",trial.search.trials,trial.search.accepted,trial.progress,trial.search.best, "V follow B grow");
     }
     String inspector(){
-        StringBuilder b=new StringBuilder("INSPECTOR\n").append(trialInfo()).append("\n\nSensors (normalized)\n");
+        StringBuilder b=new StringBuilder("INSPECTOR\n").append(trialInfo()).append(String.format(Locale.ROOT,"\nFrame %.1f ms | chunks %d/%d | CPU jobs %d | mouse %.2fx\n",frameMs,meshes.size(),active.size(),pending.size(),sensitivity/.0025));if(trial==null)return b.toString();b.append("\nSensors (normalized)\n");
         String[] names={"forward v","vertical v","lateral v","up X","up Y","up Z","angular X","angular Y","angular Z"};
         for(int i=0;i<trial.sensors.length;i++){String name=i<9?names[i]:i<9+2*(trial.ids.length-1)?"joint "+((i-9)/2+1)+((i-9)%2==0?" angle":" rate"):"stretch "+(i-9-2*(trial.ids.length-1)+1);
             b.append(String.format(Locale.ROOT,"%-16s %+.2f%n",name,trial.sensors[i]));}
@@ -322,8 +380,7 @@ public final class GenefallNative {
     void loadChampion(){
         try{var saved=GenefallBrain.load(championPath());var body=GenefallBrain.grow(saved.genome());int count=body.bones().size(),m=body.muscles().size();
             var check=new GenefallBrain.Policy(saved.genome(),9+2*(count-1)+m,m);if(check.weights.length!=saved.weights().length)throw new java.io.IOException("Champion anatomy mismatch");
-            GenefallTrial old=trial;grow(saved.genome());if(trial==null||trial==old)throw new java.io.IOException("Creature spawn failed");
-            trial.search.champion=saved.weights().clone();trial.replay();report("load",false,true,0);
+            grow(saved.genome(),saved.weights(),false);
         }catch(java.io.IOException|RuntimeException ex){report("load",false,false,0);status.accept("Champion load failed: "+ex.getMessage());}
     }
     void plant(){

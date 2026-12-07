@@ -17,9 +17,13 @@ public final class GenefallTest {
         var w=new Genefall.World(Genefall.starter());
         check(w.pool.genes.size()==1,"one founder");
         var c=w.chunk(new Genefall.Key(1,0));check(!c.faces().isEmpty(),"surface nets");
+        var snapshot=w.prepare(new Genefall.Key(5,-2));var before=snapshot.mesh();
         double d=w.density(63,19,4);var a=w.pool.root();var b=w.pool.breed(a,a,a,7);
         check(b!=null&&!Arrays.equals(a.bytes(),b.bytes()),"founder mutation");
         check(w.density(63,19,4)==d,"frozen geography");
+        check(before.equals(snapshot.mesh()),"snapshot independent of live gene pool");
+        check(before.equals(w.prepare(before.key()).mesh()),"pinned provinces");
+        w.accept(before);check(w.cached(before.key()).equals(before),"owner accepts snapshot");
         var k=new Genefall.Key(1,0);check(w.plant(100,10,b),"plant");
         var t=w.forests.get(k).get(w.forests.get(k).size()-1);t.age=40;t.nextFruit=0;
         w.tick(1,List.of(k));check(!w.fruits.get(k).isEmpty()&&w.seedCount>0,"fruit and genetic activity");

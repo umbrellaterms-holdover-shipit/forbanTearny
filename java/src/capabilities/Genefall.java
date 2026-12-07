@@ -83,11 +83,14 @@ public final class Genefall {
         public final ArrayList<Gene> seeds=new ArrayList<>();
         public int selected;public long serial,fruitCount,seedCount;
         public double time;
+        private boolean frozen;
         public World(byte[] data){pool=new Pool(data);seeds.add(pool.root());}
         public static Key key(double x,double z){return new Key((long)Math.floor(x/CHUNK),(long)Math.floor(z/CHUNK));}
         public int provinceCount(){return provinces.size();}
         Province province(long x,long z){
-            return provinces.computeIfAbsent(new Key(x,z),k->{
+            Key key=new Key(x,z);Province existing=provinces.get(key);if(existing!=null)return existing;
+            if(frozen)throw new IllegalStateException("Terrain snapshot missing province");
+            return provinces.computeIfAbsent(key,k->{
                 long a=address(x,z);Gene g=pool.choose(a);var r=g.read(a);
                 ArrayList<Lobe> lobes=new ArrayList<>();
                 for(int i=0;i<3;i++){
@@ -149,8 +152,30 @@ public final class Genefall {
         Gene soil(double x,double z){return province((long)Math.floor(x/192),(long)Math.floor(z/192)).gene;}
         public Chunk chunk(Key k){
             Chunk cached=meshes.get(k);if(cached!=null)return cached;
-            Chunk c=mesh(k);meshes.put(k,c);if(meshes.size()>49)meshes.remove(meshes.keySet().iterator().next());
-            forests.computeIfAbsent(k,this::found);fruits.computeIfAbsent(k,q->new ArrayList<>());return c;
+            Chunk c=prepare(k).mesh();accept(c);return c;
+        }
+        /** Maritime Age MeshPrep06 pattern: owner pins immutable generation inputs,
+         * worker owns a bounded snapshot and never accesses the live world. */
+        public static final class TerrainSnapshot{
+            private final World copy;private final Key key;
+            private TerrainSnapshot(World copy,Key key){this.copy=copy;this.key=key;}
+            public Chunk mesh(){return copy.mesh(key);}
+        }
+        public TerrainSnapshot prepare(Key k){
+            World copy=new World(pool.root().bytes());
+            double ox=k.x*CHUNK,oz=k.z*CHUNK;
+            long minX=(long)Math.floor((ox-STEP)/192)-1,maxX=(long)Math.floor((ox+CHUNK+STEP)/192)+1;
+            long minZ=(long)Math.floor((oz-STEP)/192)-1,maxZ=(long)Math.floor((oz+CHUNK+STEP)/192)+1;
+            for(long z=minZ;z<=maxZ;z++)for(long x=minX;x<=maxX;x++)copy.provinces.put(new Key(x,z),province(x,z));
+            copy.frozen=true;return new TerrainSnapshot(copy,k);
+        }
+        public Chunk cached(Key k){return meshes.get(k);}
+        public void accept(Chunk c){
+            Key k=c.key;meshes.put(k,c);if(meshes.size()>49)meshes.remove(meshes.keySet().iterator().next());
+            ensureEcology(k);
+        }
+        void ensureEcology(Key k){
+            forests.computeIfAbsent(k,this::found);fruits.computeIfAbsent(k,q->new ArrayList<>());
         }
         ArrayList<Tree> found(Key k){
             ArrayList<Tree> out=new ArrayList<>();Gene g=soil(k.x*CHUNK+32,k.z*CHUNK+32);var r=g.read(address(k.x,k.z));
@@ -161,7 +186,7 @@ public final class Genefall {
         }
         public boolean plant(double x,double z,Gene g){
             if(Math.abs(x-river(z))<10)return false;
-            Key k=key(x,z);chunk(k);var trees=forests.get(k);if(trees.size()>=40)return false;
+            Key k=key(x,z);ensureEcology(k);var trees=forests.get(k);if(trees.size()>=40)return false;
             for(Tree t:trees)if(Math.hypot(t.x-x,t.z-z)<2)return false;
             trees.add(new Tree(g,x,surface(x,z),z,++serial));return true;
         }
@@ -205,7 +230,7 @@ public final class Genefall {
         Chunk mesh(Key k){
             int size=N+3,sy=NY+3;double[][][] d=new double[size][sy][size];V[][][] v=new V[size-1][sy-1][size-1];
             double ox=k.x*CHUNK,oz=k.z*CHUNK;
-            for(int x=0;x<size;x++)for(int z=0;z<size;z++){Column col=new Column(ox+(x-1)*STEP,oz+(z-1)*STEP);
+            for(int x=0;x<size;x++)for(int z=0;z<size;z++){if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();Column col=new Column(ox+(x-1)*STEP,oz+(z-1)*STEP);
                 for(int y=0;y<sy;y++)d[x][y][z]=col.density(LOW+(y-1)*STEP);}
             for(int x=0;x<size-1;x++)for(int z=0;z<size-1;z++)for(int y=0;y<sy-1;y++){
                 double[] a=new double[8];int bits=0;

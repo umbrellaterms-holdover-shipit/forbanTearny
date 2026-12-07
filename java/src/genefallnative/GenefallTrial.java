@@ -13,7 +13,7 @@ final class GenefallTrial implements AutoCloseable {
     final GenefallPhysics physics;final byte[] genome;final Body body;final Policy policy;final Search search;
     final V spawn;V goal;final int[] ids;final HingeConstraint[] joints;
     float[] outputs,sensors;int ticks;double effort,progress,score;boolean training=true,paused;
-    GenefallTrial(World world,byte[] bytes,double x,double z){
+    GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain){
         genome=bytes.clone();body=GenefallBrain.grow(bytes);
         int n=body.bones().size(),m=body.muscles().size();
         policy=new Policy(bytes,9+(n-1)*2+m,m);search=new Search(bytes,policy);
@@ -21,7 +21,7 @@ final class GenefallTrial implements AutoCloseable {
         double lowest=0;for(Bone b:body.bones())lowest=Math.min(lowest,b.center().y()-b.half().y());
         spawn=new V(x,world.surface(x,z)-lowest+1.2,z);goal=spawn.add(new V(0,0,20));
         physics=new GenefallPhysics(spawn,false);
-        try{Key k=World.key(x,z);for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++)physics.terrain(world.chunk(new Key(k.x()+dx,k.z()+dz)));reset();}
+        try{for(Chunk chunk:terrain)physics.terrain(chunk);reset();}
         catch(RuntimeException|Error e){physics.close();throw e;}
     }
     V direction(){V d=goal.sub(spawn);V h=new V(d.x(),0,d.z());return h.length()<.01?new V(0,0,1):h.unit();}
