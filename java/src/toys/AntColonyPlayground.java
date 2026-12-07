@@ -86,10 +86,10 @@ public final class AntColonyPlayground {
     private void retry(){
         if(closing||colony==null)return;
         if(!colony.isRunning()){
-            toy.status.setText("Wake colony first; unfinished mechanical jobs retry automatically.");
+            toy.status.setText("Wake colony first; unfinished objectives resume automatically.");
             return;
         }
-        if(confirm("Retry unfinished jobs","Retry unfinished jobs? Previous receipts and paid conversations are retained. Existing run allowance still applies; completed jobs are not repeated."))command("ant-retry");
+        if(confirm("Retry unfinished jobs","Resume unfinished objectives from saved files and context? Existing run allowance still applies; completed objectives are not repeated."))command("ant-retry");
     }
     private void begin(){
         if(closing||!toy.ready()||colony==null||colony.isRunning())return;
@@ -105,7 +105,7 @@ public final class AntColonyPlayground {
             }catch(Exception e){UsageTelemetry.reportFailure(toy.frame,"settings-read",e);toy.status.setText("Credential configuration unavailable. Open Settings.");return;}
         }
         if(cap>0 && !confirm("Authorize this run",
-            String.format(Locale.ROOT,"Wake colony with up to %d parallel workers and a $%.2f estimated allowance?\n\nScoped source and instructions go to OpenRouter. Full conversations remain local. Interrupted jobs may retry. Historical unknown charges are separate; new unpriced requests are estimated at $0.01 each. The allowance is not a guaranteed provider limit.",workers,cap)))return;
+            String.format(Locale.ROOT,"Wake colony with up to %d parallel inference calls and a $%.2f estimated allowance?\n\nScoped local source and instructions go to OpenRouter. Full conversations remain local. Unfinished objectives resume from saved work. Historical unknown charges are separate; new unpriced requests are estimated at $0.01 each. The allowance is not a guaranteed provider limit.",workers,cap)))return;
         command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac);
     }
     private void discoverCompilers(){
@@ -170,12 +170,12 @@ public final class AntColonyPlayground {
         poll.setRepeats(true);
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(Theme.caption("JAVA NATIVE  /  No Python environment or connector required"));
         JPanel config=Theme.row();
-        config.add(new JLabel("Parallel"));config.add(parallel);config.add(new JLabel("Run allowance $"));config.add(budget);
+        config.add(new JLabel("Inference slots"));config.add(parallel);config.add(new JLabel("Run allowance $"));config.add(budget);
         config.add(model);config.add(apply);top.add(config);
         JPanel actions=Theme.row();
         actions.add(Theme.action("Wake colony",this::begin));actions.add(Theme.action("Pause colony",()->command("ant-pause")));
         actions.add(Theme.action("Resume colony",()->command("ant-resume")));
-        actions.add(Theme.action("Drain colony",()->command("ant-stop")));actions.add(Theme.action("Retry unfinished",this::retry));
+        actions.add(Theme.action("Drain colony",()->command("ant-stop")));actions.add(Theme.action("Resume unfinished",this::retry));
         actions.add(Theme.action("Set parallelism",()->command("ant-limit",parallel.getValue())));
         actions.add(new JLabel("Compiler"));compiler.setPrototypeDisplayValue(new CompilerDiscovery.Choice("Installed JDK / choose file…",""));compiler.addActionListener(e->selectCompiler());actions.add(compiler);
         actions.add(Theme.action("Conversations…",this::openArchives));top.add(actions);
@@ -205,7 +205,7 @@ public final class AntColonyPlayground {
         String state=text(m,"state");armed=!(state.equals("idle")||state.equals("blocked"));
         Map<?,?> b=m.get("budget") instanceof Map<?,?> map?map:Map.of();
         List<?> active=list(m.get("active"));long thinking=active.stream().filter(x->x instanceof Map<?,?> a&&"thinking".equals(a.get("phase"))).count();
-        summary.setText(String.format(Locale.ROOT,"%s%s | %d workers / %d thinking | limit %s",
+        summary.setText(String.format(Locale.ROOT,"%s%s | %d workers / %d thinking | inference slots %s",
             state.toUpperCase(Locale.ROOT),Boolean.TRUE.equals(m.get("paused"))?" (paused)":"",active.size(),thinking,m.get("limit")));
         billingSummary.setText(String.format(Locale.ROOT,"$%.4f confirmed + $%.4f estimated + $%.4f reserved / $%.2f new-run allowance | %d historical unresolved | %d new unpriced",
             number(b.get("spent"))/1e6,number(b.get("estimated"))/1e6,number(b.get("reserved"))/1e6,number(b.get("cap"))/1e6,
@@ -248,7 +248,7 @@ public final class AntColonyPlayground {
         if(jobs.get(i) instanceof Map<?,?> j)receipt.setText("Plan: "+text(j,"plan_ref")+"\n\n"+text(j,"objective")+"\n\n"+text(j,"status")+"\n\nDelivery: "+text(j,"delivery")+"\n\n"+text(j,"report"));
     }
     private static Color phase(String p){return switch(p){
-        case "thinking"->Theme.VIOLET;case "verify"->new Color(244,188,92);
+        case "thinking"->Theme.VIOLET;case "waiting-slot"->Theme.MUTED;case "verify"->new Color(244,188,92);
         case "integrate"->new Color(113,224,138);case "mechanical","tool"->Theme.ACCENT;
         default->Theme.MUTED;
     };}
@@ -282,10 +282,10 @@ public final class AntColonyPlayground {
                 g.setFont(getFont().deriveFont(11f));g.drawString(id,(int)x-40,(int)y-16);g.setColor(Theme.MUTED);g.drawString(p,(int)x-23,(int)y+20);
             }
             if(n==0){
-                long done=jobs.stream().filter(o->o instanceof Map<?,?> j&&Set.of("passed","applied","reported").contains(j.get("status"))).count();
-                long blocked=jobs.stream().filter(o->o instanceof Map<?,?> j&&Set.of("blocked","failed","interrupted","candidate").contains(j.get("status"))).count();
-                long queued=jobs.stream().filter(o->o instanceof Map<?,?> j&&"queued".equals(j.get("status"))).count();
-                g.setColor(Theme.MUTED);String totals=done+" finished  /  "+blocked+" blocked or unapplied  /  "+queued+" queued";
+                long done=jobs.stream().filter(o->o instanceof Map<?,?> j&&Set.of("passed","applied","reported","already-present").contains(j.get("status"))).count();
+                long blocked=jobs.stream().filter(o->o instanceof Map<?,?> j&&Set.of("blocked","failed","interrupted","candidate","sleeping").contains(j.get("status"))).count();
+                long queued=jobs.stream().filter(o->o instanceof Map<?,?> j&&Set.of("queued","yielded").contains(j.get("status"))).count();
+                g.setColor(Theme.MUTED);String totals=done+" finished  /  "+blocked+" sleeping or blocked  /  "+queued+" queued";
                 g.drawString(totals,(w-g.getFontMetrics().stringWidth(totals))/2,(int)(cy+r*.48));
                 g.setColor(blocked>0?new Color(244,188,92):Theme.ACCENT);
                 String reason=waitingReason.isBlank()?"No active ants":waitingReason;

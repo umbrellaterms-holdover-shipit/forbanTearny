@@ -68,3 +68,7 @@ Declare exact required_files and write_scope for implementation jobs. Java 17, s
 ## Exhausted-board behavior
 
 Never present a generic exhausted-board status without individual blocker evidence. Retry unfinished zero-inference work once on Wake; paid retries require explicit authorization and remain bounded by the current run. Preserve prior receipts and archives. Hash-pinned prior creations may be recovered from successful archived tool results if staging is missing; no arbitrary replay or overwrites.
+
+## Persistent development objectives
+
+Do not make the model session the lifetime of development. Resume saved work and context from immutable prior attempt checkpoints. Work slices may yield, sleep or wait for funding; incomplete is not finished. Scope source access to the evolving local checkout; protect credentials and worker infrastructure. Verify touched files before journaled application, not global HEAD equality. Inference slots limit concurrent paid requests, not all mechanical activity. Targeted compilation for independent additions; full integration checks for existing source changes/deletions. Preserve full archives and separate compilation from behavioral acceptance.

@@ -25,6 +25,7 @@ public final class AntWorkspace {
     final List<String> scope;
     private List<String> writeScope;
     final Map<String,String> files;
+    boolean live;
     final Map<String,byte[]> originals=new HashMap<>(),changes=new LinkedHashMap<>();
     final Set<String> evidence=new TreeSet<>();
 
@@ -34,6 +35,33 @@ public final class AntWorkspace {
     AntWorkspace(Path root,String revision,List<String> scope,Path folder,Map<String,String> files)throws IOException{
         this.root=root.toRealPath();this.revision=revision;this.scope=List.copyOf(scope);this.writeScope=this.scope;this.folder=folder;this.files=Map.copyOf(files);
         Files.createDirectories(folder);
+    }
+    /** Capture the scoped evolving checkout, including newly delivered sources.
+     * Only tracked or non-ignored source files, and exact explicitly scoped new files. */
+    static AntWorkspace live(Path root,String revision,List<String> scope,Path folder)throws Exception{
+        root=root.toRealPath();
+        Map<String,String> inventory=new TreeMap<>();
+        Map<String,byte[]> captured=new HashMap<>();
+        long size=0;
+        for(String name:utf8(git(root,"ls-files","-z","--cached","--others","--exclude-standard","--","java/src","java/tests","src","tests","docs",".run","scripts")).split("\\x00")){
+            if(inventory.containsKey(name)||scope.stream().noneMatch(s->name.equals(s)||name.startsWith(s.endsWith("/")?s:s+"/")))continue;
+            try{safe(name);}catch(IllegalArgumentException denied){continue;}
+            byte[] data=working(path(root,name));if(data==null)continue;
+            utf8(data);size+=data.length;if(size>MAX_STAGE)throw new IOException("Scoped workspace snapshot cap");
+            inventory.put(name,sha(data));captured.put(name,data);
+        }
+        // Capture absent explicit targets as well, so a concurrent creation
+        // is detected rather than read as our original during a later turn.
+        for(String name:scope){
+            try{safe(name);}catch(IllegalArgumentException denied){continue;}
+            if(!captured.containsKey(name)){
+                byte[] data=working(path(root,name));
+                if(data!=null)throw new IOException("Explicit source is ignored or outside checkout inventory: "+name);
+                captured.put(name,null);
+            }
+        }
+        AntWorkspace ws=new AntWorkspace(root,revision,scope,folder,inventory);
+        ws.live=true;ws.originals.putAll(captured);return ws;
     }
     static Map<?,?> map(Object o){if(o instanceof Map<?,?> m)return m;throw new IllegalArgumentException("Expected JSON object");}
     static List<?> list(Object o){if(o instanceof List<?> l)return l;throw new IllegalArgumentException("Expected JSON array");}
@@ -170,7 +198,7 @@ public final class AntWorkspace {
     byte[] original(String name)throws Exception{
         if(!originals.containsKey(name)){
             String hash=files.get(name);
-            originals.put(name,hash==null?null:committedBytes(root,hash));
+            originals.put(name,live||hash==null?null:committedBytes(root,hash));
         }
         return originals.get(name);
     }
@@ -246,8 +274,9 @@ public final class AntWorkspace {
             Map<?,?> a=map(obj);String op=text(a,"op"),name=check(text(a,"path"),true);
             byte[] before=pending.containsKey(name)?pending.get(name):original(name);
             if(Set.of("copy","move","replace","replace-all").contains(op)){
-                if(before==null||!(trusted&&"auto".equals(a.get("sha256")))&&!Objects.equals(sha(before),a.get("sha256")))
+                if(before==null||!(trusted&&"auto".equals(a.get("sha256")))&&a.containsKey("sha256")&&!Objects.equals(sha(before),a.get("sha256")))
                     throw new IllegalArgumentException("Source hash mismatch for "+name+"; current SHA-256: "+sha(before));
+                if(!trusted&&Set.of("copy","move").contains(op)&&!a.containsKey("sha256"))throw new IllegalArgumentException("Read source before moving or copying");
                 evidence.add(name);
             }
             switch(op){
@@ -342,7 +371,8 @@ public final class AntWorkspace {
         Path java=Path.of(System.getProperty("java.home"),"bin",System.getProperty("os.name").startsWith("Windows")?"javac.exe":"javac");
         return Files.isRegularFile(java)?java.toString():"javac";
     }
-    static Map<String,Object> compile(Path source,Path lib,Path diagnostics,String compiler)throws Exception{
+    static Map<String,Object> compile(Path source,Path lib,Path diagnostics,String compiler)throws Exception{return compile(source,lib,diagnostics,compiler,List.of());}
+    static Map<String,Object> compile(Path source,Path lib,Path diagnostics,String compiler,List<String> targets)throws Exception{
         Path stage=Files.createTempDirectory("ant-javac-");
         try{
             List<Path> sources=new ArrayList<>();
@@ -350,8 +380,9 @@ public final class AntWorkspace {
                 Path p=source.resolve(dir);
                 if(Files.isDirectory(p))try(var paths=Files.walk(p)){sources.addAll(paths.filter(x->Files.isRegularFile(x,LinkOption.NOFOLLOW_LINKS)&&x.toString().endsWith(".java")).sorted().toList());}
             }
+            if(!targets.isEmpty())sources.removeIf(p->!targets.contains(source.relativize(p).toString().replace('\\','/')));
             if(sources.isEmpty())return Map.of("status","blocked","check","javac","reason","No Java sources");
-            if(Files.isRegularFile(source.resolve("java/src/genefallnative/GenefallNative.java"))&&
+            if(targets.isEmpty()&&Files.isRegularFile(source.resolve("java/src/genefallnative/GenefallNative.java"))&&
                 !Files.isRegularFile(lib.resolve("lwjgl.jar")))return Map.of("status","blocked","check","javac","reason","Local graphics jars missing");
             List<String> lines=new ArrayList<>();
             for(Path p:sources)lines.add("\""+p.toAbsolutePath().toString().replace('\\','/').replace("\"","\\\"")+"\"");
@@ -359,11 +390,11 @@ public final class AntWorkspace {
             Path classes=stage.resolve("classes");Files.createDirectories(classes);
             Command result;
             try{result=command(source,List.of(compiler(compiler),"--release","17","-proc:none","-encoding","UTF-8",
-                "-classpath",lib.toAbsolutePath()+File.separator+"*","-d",classes.toString(),"@"+args),120,2*1024*1024);}
+                "-classpath",lib.toAbsolutePath()+File.separator+"*","-sourcepath",source.resolve("java/src")+File.pathSeparator+source.resolve("java/tests"),"-d",classes.toString(),"@"+args),120,2*1024*1024);}
             catch(IOException e){return Map.of("status","blocked","check","javac","reason","Compiler unavailable, output limit, or timeout");}
             atomic(diagnostics,result.output());
             String detail=new String(result.output(),StandardCharsets.UTF_8).replace(source.toString(),"<source>");
-            return Map.of("status",result.code()==0?"passed":"failed","check","javac","sources",sources.size(),"diagnostics",detail.substring(0,Math.min(12000,detail.length())));
+            return Map.of("status",result.code()==0?"passed":"failed","check","javac","mode",targets.isEmpty()?"full":"targeted","sources",sources.size(),"diagnostics",detail.substring(0,Math.min(12000,detail.length())));
         }finally{removeTree(stage);}
     }
     public Map<String,Object> verify(String compiler)throws Exception{
@@ -377,6 +408,7 @@ public final class AntWorkspace {
             }
         }
         if(changes.keySet().stream().noneMatch(p->p.endsWith(".java")))return Map.of("status","passed","check","structural-only");
+        if(live)return verifyLive(compiler);
         Path stage=Files.createTempDirectory(folder,"compile-");
         try{
             Map<String,String> all=compilerInventory(root,revision);
@@ -430,10 +462,39 @@ public final class AntWorkspace {
         Path stage=Files.createTempDirectory(folder,"integration-");
         try{
             for(var e:combined.entrySet())atomic(stage.resolve(compilerName(e.getKey())),e.getValue());
-            Map<String,Object> check=compile(stage,root.resolve("lib"),folder.resolve("integration-javac.txt"),compiler);
+            Map<String,Object> check=compile(stage,root.resolve("lib"),folder.resolve("integration-javac.txt"),compiler,live?compileTargets():List.of());
             if(!"passed".equals(check.get("status")))return Map.of("status","candidate","reason","Combined local source did not compile","verification",check);
             if(!before.equals(hashes(workingJava(root))))return Map.of("status","candidate","reason","Local Java changed during verification");
             return Map.of("status","applied","applied",apply(),"verification",check);
+        }finally{removeTree(stage);}
+    }
+
+    // Independent new classes compile against the current source tree without
+    // requiring unrelated modules to compile. Changes to existing classes or
+    // deletions retain the full integration check to catch broken callers.
+    List<String> compileTargets()throws Exception{
+        List<String> targets=new ArrayList<>();
+        for(var row:manifest()){
+            String p=text(row,"path");if(!javaSource(p))continue;
+            if(row.get("before")!=null||row.get("after")==null)return List.of();
+            targets.add(p);
+        }
+        return targets;
+    }
+    Map<String,Object> verifyExisting(String compiler,List<String> required)throws Exception{
+        return verifyLive(compiler,required.stream().filter(AntWorkspace::javaSource).toList());
+    }
+    Map<String,Object> verifyLive(String compiler)throws Exception{return verifyLive(compiler,compileTargets());}
+    Map<String,Object> verifyLive(String compiler,List<String> targets)throws Exception{
+        Map<String,byte[]> combined=workingJava(root);
+        for(var e:changes.entrySet())if(javaSource(e.getKey())){
+            if(e.getValue()==null)combined.remove(e.getKey());else combined.put(e.getKey(),e.getValue());
+        }
+        Path stage=Files.createTempDirectory(folder,"targeted-");
+        try{
+            if(combined.values().stream().mapToLong(b->b.length).sum()>MAX_STAGE)throw new IOException("Compiler snapshot cap");
+            for(var e:combined.entrySet())atomic(stage.resolve(compilerName(e.getKey())),e.getValue());
+            return compile(stage,root.resolve("lib"),folder.resolve("javac.txt"),compiler,targets);
         }finally{removeTree(stage);}
     }
 

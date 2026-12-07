@@ -10,6 +10,7 @@ final class AntWorkingMemory {
     private final String system,task;
     private final Deque<Turn> turns=new ArrayDeque<>();
     private final Deque<String> notes=new ArrayDeque<>();
+    private final Set<String> seenEvidence=new LinkedHashSet<>();
     private final Map<String,Map<String,Object>> observations=new LinkedHashMap<>();
     AntWorkingMemory(String system,Object task){this.system=system;this.task=clip(Json.write(task),14000);}
     static String clip(String s,int cap){return s.substring(0,Math.min(cap,s.length()));}
@@ -19,6 +20,26 @@ final class AntWorkingMemory {
     void record(Object command,Object result){
         turns.addLast(new Turn(clip(Json.write(command),5000),clip(Json.write(result),18000)));
         while(turns.size()>12)turns.removeFirst();
+    }
+    boolean markNew(String observation,Object result){
+        String key=AntWorkspace.digestText(observation+"\n"+Json.write(result));
+        if(seenEvidence.size()>=512&&!seenEvidence.contains(key))return false;
+        return seenEvidence.add(key);
+    }
+    Map<String,Object> checkpoint(Object latest){
+        return Map.of("turns",turns.stream().map(t->Map.of("command",t.command(),"result",t.result())).toList(),
+            "notes",List.copyOf(notes),"seen",List.copyOf(seenEvidence),"latest",clip(Json.write(latest),18000));
+    }
+    void restore(Map<?,?> snapshot){
+        for(Object item:AntWorkspace.list(snapshot.get("turns"))){
+            Map<?,?> row=AntWorkspace.map(item);
+            turns.addLast(new Turn(clip(AntWorkspace.text(row,"command"),5000),clip(AntWorkspace.text(row,"result"),18000)));
+            while(turns.size()>12)turns.removeFirst();
+        }
+        for(Object item:AntWorkspace.list(snapshot.get("notes")))note(item);
+        if(snapshot.get("seen") instanceof List<?> list)for(Object item:list)if(item instanceof String key&&key.matches("[0-9a-f]{64}")&&seenEvidence.size()<512)seenEvidence.add(key);
+        // Old observation cache is deliberately not restored: the shared
+        // checkout can have changed between slices.
     }
     Map<String,Object> observation(String key){return observations.get(key);}
     void observed(String key,Map<String,Object> value){

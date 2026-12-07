@@ -38,6 +38,8 @@ public final class AntColony {
         Code jobs require actual staged changes, not an essay. Prefer the smallest change satisfying acceptance. If blocked, give the exact blocker.
         Target Java 17 exactly: no pattern-switch or preview features. Tests are plain Java main methods with explicit AssertionError checks, NOT JUnit, no new libraries.
         Java test files are directly in java/tests/ as specified, not package subdirectories. Respect write_scope and required_files exactly.
+        The host manages source preconditions: exact unique replacement or exact occurrence-count replacement may omit SHA-256; a supplied hash is still checked.
+        Your objective survives work slices. Do not repeat completed work; use restored files and current evidence. A compiler diagnostic is a repair task.
         Read counts above 240 and search limits above 80 are clamped; use next_start/next_after for pagination. Source mutations return the new hashes.
         When required files are present, the host automatically compiles and delivers a passing candidate. Do not waste turns rereading your own generated code; use compiler diagnostics to repair.
         Emit JSON promptly; spend tokens on the requested action, not long deliberation.
@@ -45,7 +47,8 @@ public final class AntColony {
     private final Path root,local,receipts,attempts;
     private final Consumer<Throwable> errors;
     private final BiConsumer<String,Boolean> operations;
-    private final Object integration=new Object(),compilerLock=new Object();
+    private final Object integration=new Object(),compilerLock=new Object(),inferenceSlots=new Object();
+    private int thinkingSlots;
     private final Map<String,Map<String,Object>> active=new LinkedHashMap<>();
     private final Deque<Map<String,Object>> events=new ArrayDeque<>();
     private List<Map<String,Object>> jobs=List.of();
@@ -179,13 +182,15 @@ public final class AntColony {
             for(Path p:paths.filter(x->x.getFileName().toString().endsWith(".json")).toList()){
                 Map<?,?> old=readJson(p);if("running".equals(old.get("status"))){
                     Map<String,Object> row=new LinkedHashMap<>();old.forEach((k,v)->row.put(String.valueOf(k),v));row.put("status","interrupted");
-                    row.put("report",Map.of("reason","Previous process ended before job completed; saved files and paid archives retained"));
+                    Map<String,Object> report=new LinkedHashMap<>();
+                    if(old.get("report") instanceof Map<?,?> previous)previous.forEach((k,v)->report.put(String.valueOf(k),v));
+                    report.put("reason","Previous process ended before job completed; saved files and paid archives retained");row.put("report",report);
                     json(p,row);
                 }
             }
         }
     }
-    static boolean retryable(String status){return Set.of("blocked","failed","interrupted","candidate").contains(status);}
+    static boolean retryable(String status){return AntContinuation.unfinished(status);}
     static boolean freeJob(Job j){return MECHANICAL.contains(j.kind())||j.kind().equals("remodel")||Boolean.TRUE.equals(j.raw().get("recover_only"));}
     static String blocker(Map<?,?> receipt){
         Object raw=receipt.get("report");
@@ -208,12 +213,13 @@ public final class AntColony {
         for(Job j:board){
             Map<?,?> r=result(j);String status=text(r,"status");
             if(!retryable(status)||(!includePaid&&!freeJob(j)&&!(interruptedOnly&&"interrupted".equals(status))))continue;
-            // Move the current receipt to a unique historical path under the
-            // colony OS lease. The absent current receipt means queued.
+            // Preserve history AND the prior workspace pointer. A retry is a continuation.
             Path prior=receipt(j);
             Path destination=history.resolve(j.key()+"-"+UUID.randomUUID()+".json");
-            Files.move(prior,destination,StandardCopyOption.ATOMIC_MOVE);
-            count++;event(j.id(),"queued","Retry authorized; previous "+status+" receipt retained");
+            json(destination,r);
+            Map<String,Object> next=new LinkedHashMap<>();r.forEach((k,v)->next.put(String.valueOf(k),v));
+            next.put("status","queued");json(prior,next);
+            count++;event(j.id(),"queued","Resuming objective; previous "+status+" receipt retained");
         }
         return count;
     }
@@ -225,13 +231,14 @@ public final class AntColony {
             recover();if(stop){state="idle";waitingReason="Drained";return;}
             inference=new AntInference(root,local,model,budget);
             if(stop){state="idle";waitingReason="Drained";return;}
-            int freeRetries=requeue(load(),false,budget>0);
-            if(freeRetries>0)event("colony","retry",freeRetries+" unfinished mechanical or interrupted jobs requeued");
+            int freeRetries=requeue(load(),true);
+            if(freeRetries>0)event("colony","retry",freeRetries+" unfinished objectives resumed");
             var billing=inference.metrics();
             event("colony","billing",billing.get("reconciled")+" historical charges recovered; "+billing.get("prior_unknown")+" unresolved historical charges retained separately");
             event("colony","ready","Watching local job board (Java native)");
-            ExecutorService pool=Executors.newFixedThreadPool(16,r->{Thread t=new Thread(r,"native-ant");t.setDaemon(true);return t;});
+            ExecutorService pool=Executors.newFixedThreadPool(24,r->{Thread t=new Thread(r,"native-ant");t.setDaemon(true);return t;});
             Map<Future<?>,String> running=new LinkedHashMap<>();int submitted=0;
+            Set<String> attemptedThisArm=new HashSet<>();
             try{
                 while(!stop||!running.isEmpty()){
                     for(var it=running.entrySet().iterator();it.hasNext();){
@@ -245,32 +252,44 @@ public final class AntColony {
                         retryRequested=false;
                         int retried=requeue(board,true);
                         event("colony","retry",retried+" unfinished jobs requeued; paid work still subject to run allowance");
-                        board=load();
+                        attemptedThisArm.clear();board=load();
                     }
                     String rev; synchronized(this){rev=revision;}
                     Map<String,String> states=new HashMap<>();
                     for(Job j:board)states.put(j.id(),text(result(j),"status"));
                     if(!paused&&!retryRequested&&submitted<128){
                         for(Job j:board){
-                            if(stop||paused||retryRequested||running.size()>=limit||submitted>=128)break;
-                            if(!"queued".equals(states.get(j.id()))||running.containsValue(j.id())||
-                                j.dependencies().stream().anyMatch(d->!Set.of("passed","applied","reported").contains(states.get(d))))continue;
-                            if(Set.of("code","research").contains(j.kind())&&!Boolean.TRUE.equals(j.raw().get("recover_only"))&&!inference.available())continue;
-                            String attempt=UUID.randomUUID().toString();receipt(j,attempt,rev,"running",Map.of());
-                            submitted++;running.put(pool.submit(()->execute(j,rev,attempt)),j.id());
+                            if(stop||paused||retryRequested||running.size()>=24||submitted>=128)break;
+                            if(!Set.of("queued","yielded").contains(states.get(j.id()))||running.containsValue(j.id())||attemptedThisArm.contains(j.key())&&!"yielded".equals(states.get(j.id()))||
+                                j.dependencies().stream().anyMatch(d->!AntContinuation.complete(states.get(d))))continue;
+                            Map<?,?> previous=result(j);
+                            String prior=previous.get("attempt") instanceof String s?s:"";
+                            // A restored or already-present candidate gets a mechanical
+                            // verification opportunity even without paid allowance.
+                            if(!freeJob(j)&&!inference.available()&&attemptedThisArm.contains(j.key()))continue;
+                            String attempt=UUID.randomUUID().toString();
+                            if("yielded".equals(previous.get("status"))){
+                                Path history=local.resolve("receipt-history");Files.createDirectories(history);
+                                json(history.resolve(j.key()+"-"+UUID.randomUUID()+".json"),previous);
+                            }
+                            Path folder=attempts.resolve(attempt);Files.createDirectories(folder);
+                            json(folder.resolve("continuation.json"),Map.of("previous_attempt",prior));
+                            receipt(j,attempt,rev,"running",Map.of("previous_attempt",prior));
+                            attemptedThisArm.add(j.key());submitted++;
+                            running.put(pool.submit(()->execute(j,rev,attempt,prior)),j.id());
                         }
                     }
                     if(running.isEmpty()){
                         state="waiting";
-                        long queued=states.values().stream().filter("queued"::equals).count();
+                        long queued=states.values().stream().filter(s->Set.of("queued","yielded").contains(s)).count();
                         long unsuccessful=states.values().stream().filter(AntColony::retryable).count();
                         String firstBlocker="";
                         for(Job j:board)if(retryable(states.get(j.id()))){firstBlocker=j.id()+": "+blocker(result(j));break;}
-                        boolean ready=board.stream().anyMatch(j->"queued".equals(states.get(j.id()))&&
-                            j.dependencies().stream().allMatch(d->Set.of("passed","applied","reported").contains(states.get(d))));
+                        boolean ready=board.stream().anyMatch(j->Set.of("queued","yielded").contains(states.get(j.id()))&&
+                            j.dependencies().stream().allMatch(d->AntContinuation.complete(states.get(d))));
                         waitingReason=paused?"Paused":
-                            submitted>=128?"Run job allowance exhausted":
-                            queued==0?(unsuccessful>0?unsuccessful+" unfinished; "+firstBlocker+" | Retry unfinished":"Board complete; watching for new instructions"):
+                            submitted>=128?"Work-slice allowance reached; objectives preserved for next Wake":
+                            queued==0?(unsuccessful>0?unsuccessful+" sleeping or blocked objectives; "+firstBlocker+" | Wake/Resume unfinished":"Board complete; watching for new instructions"):
                             !ready?"Queued jobs waiting on dependencies":
                             !inference.available()?inference.unavailable():"Waiting for admission";
                     }else{state="running";waitingReason="";}
@@ -318,14 +337,14 @@ public final class AntColony {
         return Map.of("status","passed","sessions",history.sessions(),"unreadable",history.unreadable(),
             "usage",usage,"error_records",errorEvents,"error_occurrences",errorOccurrences);
     }
-    void execute(Job j,String rev,String attempt){
+    void execute(Job j,String rev,String attempt,String previous){
         Path folder=attempts.resolve(attempt),archive=inference.archive(attempt);
         synchronized(this){active.put(j.id(),new LinkedHashMap<>(Map.of("id",j.id(),"kind",j.kind(),"phase","starting","calls",0)));}
         String status="failed";Map<String,Object> report=new LinkedHashMap<>();
-        AntWorkspace workspace=null;
+        AntWorkspace workspace=null;Path prior=null;
         try{
             Files.createDirectories(folder);
-            AntInference.append(archive,Map.of("event","job_start","job",j.raw(),"revision",rev));
+            AntInference.append(archive,Map.of("event","job_start","job",j.raw(),"revision",rev,"previous_attempt",previous));
             if(MECHANICAL.contains(j.kind())){
                 event(j.id(),"mechanical",j.kind());
                 Map<String,Object> r=switch(j.kind()){
@@ -334,16 +353,38 @@ public final class AntColony {
                 };
                 status=text(r,"status");report.putAll(r);
             }else{
-                AntWorkspace ws=new AntWorkspace(root,rev,j.scope(),folder);workspace=ws;
+                AntWorkspace ws=AntWorkspace.live(root,rev,j.scope(),folder);workspace=ws;
                 if(j.raw().containsKey("write_scope"))ws.restrictWrites(strings(j.raw().get("write_scope")));
-                if(j.raw().containsKey("resume_attempt")){
+                List<String> required=j.raw().containsKey("required_files")?strings(j.raw().get("required_files")):List.of();
+                if(!previous.isBlank()){
+                    prior=AntContinuation.latest(attempts,previous);
+                    int restored=prior==null?0:AntContinuation.restore(ws,prior);
+                    event(j.id(),"mechanical","Resumed "+restored+" saved files");
+                }
+                if(ws.manifest().isEmpty()&&j.raw().containsKey("resume_attempt")&&AntContinuation.present(ws,required)){
+                    // Existing delivered files must not be recreated or paid for.
+                    // Their acceptance is not inferred; report existence only.
+                    event(j.id(),"verify","Checking existing deliverables");
+                    Map<String,Object> existing;
+                    synchronized(compilerLock){existing=ws.verifyExisting(compiler,required);}
+                    report.put("verification",existing);
+                    if("passed".equals(existing.get("status"))){
+                        status="already-present";report.put("reason","Required files already in checkout and compile; behavioral acceptance pending");return;
+                    }
+                    report.put("reason","Existing required files did not compile; retained for repair");
+                    if(Boolean.TRUE.equals(j.raw().get("recover_only"))){status="sleeping";return;}
+                }
+                if(ws.manifest().isEmpty()&&j.raw().containsKey("resume_attempt")&&!AntContinuation.present(ws,required)){
                     event(j.id(),"mechanical","Restoring pinned paid source");
-                    AntResume.restore(ws,attempts,text(j.raw(),"resume_attempt"),map(j.raw().get("resume_files")));
+                    Map<String,Object> pins=new LinkedHashMap<>();
+                    for(var e:map(j.raw().get("resume_files")).entrySet())if(ws.current(text(e.getKey()))==null)pins.put(text(e.getKey()),e.getValue());
+                    if(!pins.isEmpty())AntResume.restore(ws,attempts,text(j.raw(),"resume_attempt"),pins);
                     AntInference.append(archive,Map.of("event","resumed_candidate","attempt",j.raw().get("resume_attempt"),"files",ws.manifest()));
                 }
+                ws.save();
                 boolean blocked;
                 if(Boolean.TRUE.equals(j.raw().get("recover_only"))){
-                    blocked=!AntResume.missing(ws,strings(j.raw().get("required_files"))).isEmpty();
+                    blocked=!AntContinuation.present(ws,strings(j.raw().get("required_files")));
                     report.put("summary","Recovered exact previously paid source; no inference");
                 }else if(j.kind().equals("remodel")){
                     event(j.id(),"mechanical","Explicit board actions");
@@ -351,9 +392,10 @@ public final class AntColony {
                     AntInference.append(archive,Map.of("event","tool_result","tool","actions","result",out));
                     report.put("summary","Explicit deterministic remodeling");blocked=false;
                 }else{
-                    Map<?,?> outcome=modelJob(j,ws,archive);report.put("summary",outcome.get("summary"));blocked=Boolean.TRUE.equals(outcome.get("blocked"));
+                    Map<?,?> outcome=modelJob(j,ws,archive,prior);report.put("summary",outcome.get("summary"));blocked=Boolean.TRUE.equals(outcome.get("blocked"));
+                    if(outcome.containsKey("yield"))report.put("yield",outcome.get("yield"));
                 }
-                if(blocked||stop){var saved=ws.save();status="blocked";report.put("changed",saved.size());report.put("reason",stop?"Stopped; candidate retained":String.valueOf(report.getOrDefault("summary","Blocked; candidate retained")));}
+                if(blocked||stop){var saved=ws.save();status=stop?"interrupted":Boolean.TRUE.equals(report.get("yield"))?"yielded":"sleeping";report.put("changed",saved.size());report.put("reason",stop?"Stopped; candidate retained":String.valueOf(report.getOrDefault("summary","Blocked; candidate retained")));}
                 else if(j.kind().equals("research")){status="reported";report.put("evidence",ws.evidence);}
                 else{
                     var manifest=ws.save();
@@ -369,15 +411,15 @@ public final class AntColony {
                             if(autoApply&&Boolean.TRUE.equals(j.raw().get("apply"))&&(j.kind().equals("remodel")||"javac".equals(check.get("check")))){
                                 synchronized(integration){
                                     // Re-read board and HEAD before local writes.
-                                    boolean current=board(rev).stream().anyMatch(k->k.key().equals(j.key()));
-                                    if(!stop&&current&&revision(root).equals(rev)){
+                                    boolean current=board(revision(root)).stream().anyMatch(k->k.key().equals(j.key()));
+                                    if(!stop&&current){
                                         event(j.id(),"integrate","Verifying combined working tree");
                                         Map<String,Object> integrated;
                                         synchronized(compilerLock){integrated=ws.applyVerified(compiler);}
                                         report.put("integration",integrated);status=text(integrated,"status");
                                         if(integrated.containsKey("applied"))report.put("applied",integrated.get("applied"));
                                         if(integrated.containsKey("reason"))report.put("reason",integrated.get("reason"));
-                                    }else report.put("reason","Board or revision changed; candidate retained");
+                                    }else report.put("reason","Assignment changed; candidate retained");
                                 }
                             }else report.put("reason",!autoApply?"Run application disabled":!Boolean.TRUE.equals(j.raw().get("apply"))?"Job application not authorized":"Verification is structural only");
                         }
@@ -389,7 +431,7 @@ public final class AntColony {
             try{synchronized(integration){if(!AntWorkspace.recover(root,folder))report.put("recovery","conflict");}}
             catch(Exception recovery){error(j.id(),recovery);report.put("recovery","failed");}
         }finally{
-            if(stop&&!Set.of("applied","passed","reported").contains(status)){
+            if(stop&&!AntContinuation.complete(status)){
                 status="interrupted";report.putIfAbsent("reason","Stopped; saved work retained");
             }
             try{
@@ -405,7 +447,7 @@ public final class AntColony {
                 AntInference.append(archive,Map.of("event","job_result","status",status,"report",report));
                 receipt(j,attempt,rev,status,report);
             }catch(Exception e){error(j.id(),e);stop=true;}
-            operations.accept("ant-job",Set.of("applied","passed","reported").contains(status));
+            operations.accept("ant-job",AntContinuation.complete(status));
             event(j.id(),status,blocker(Map.of("status",status,"report",report)));
             synchronized(this){active.remove(j.id());}
         }
@@ -463,7 +505,7 @@ public final class AntColony {
             return Map.of("error","Tool rejected: "+e.getClass().getSimpleName(),"message",e instanceof IllegalArgumentException?
                 String.valueOf(e.getMessage()):"I/O or verification unavailable; check scope or finish blocked");
         }
-        if(readOnly){cached.memory.observed(observation,result);cached.newObservations++;}
+        if(readOnly){cached.memory.observed(observation,result);if(cached.memory.markNew(observation,result))cached.newObservations++;}
         if(!tool.equals("verify"))operations.accept("ant-"+tool,true);
         AntInference.append(archive,Map.of("event","tool_result","command",cmd,"result",result));
         return result;
@@ -475,7 +517,21 @@ public final class AntColony {
         return Math.toIntExact(n.longValue());
     }
     static String clipped(String s,int max){return s.substring(0,Math.min(s.length(),max));}
-    Map<?,?> modelJob(Job job,AntWorkspace ws,Path archive)throws Exception{
+    Map<?,?> infer(Job job,Path archive,List<Map<String,String>> messages)throws Exception{
+        synchronized(inferenceSlots){
+            while((thinkingSlots>=limit||paused)&&!stop)inferenceSlots.wait(200);
+            if(stop||!inference.available())return null;
+            thinkingSlots++;
+        }
+        try{
+            event(job.id(),"thinking","Inference slot acquired");
+            try{return inference.call(job.id(),archive,messages);}
+            catch(IOException e){if(!inference.available())return null;throw e;}
+        }finally{
+            synchronized(inferenceSlots){thinkingSlots--;inferenceSlots.notifyAll();}
+        }
+    }
+    Map<?,?> modelJob(Job job,AntWorkspace ws,Path archive,Path prior)throws Exception{
         Map<String,Object> recent=new LinkedHashMap<>();recent.put("paths",ws.names(""));
         if(job.scope().contains("telemetry/sessions"))recent.put("local_telemetry",auditTelemetry());
         // Optional trusted board-selected source ranges are mechanically preloaded
@@ -486,18 +542,23 @@ public final class AntColony {
             List<Object> evidence=new ArrayList<>();
             for(Object o:requested){
                 Map<?,?> range=map(o);
-                evidence.add(ws.read(text(range,"path"),integer(range,"start",1),integer(range,"count",100)));
+                String name=text(range,"path");
+                if(ws.current(name)!=null)evidence.add(ws.read(name,integer(range,"start",1),integer(range,"count",100)));
             }
             recent.put("preloaded",evidence);
             AntInference.append(archive,Map.of("event","preloaded_evidence","result",evidence));
         }
         AntWorkingMemory memory=new AntWorkingMemory(SYSTEM,Map.of("job",job.raw(),"initial",recent));
+        if(prior!=null){var saved=AntContinuation.memory(prior);if(!saved.isEmpty()){
+            memory.restore(saved);recent.put("previous_result",saved.get("latest"));
+        }}
         Verification verification=new Verification();verification.memory=memory;
-        int maxCalls=integer(job.raw(),"max_calls",16),stalled=0,invalid=0;
+        int maxCalls=Math.min(4,integer(job.raw(),"max_calls",16)),stalled=0,invalid=0;
+        String sliceStart=ws.changeFingerprint();
         List<String> required=job.raw().containsKey("required_files")?strings(job.raw().get("required_files")):List.of();
         if(!ws.manifest().isEmpty()){
             recent.put("restored_files",ws.manifest());
-            if(!required.isEmpty()&&AntResume.missing(ws,required).isEmpty()){
+            if(!required.isEmpty()&&AntContinuation.missing(ws,required).isEmpty()){
                 var check=verifyCached(job,ws,verification,archive);recent.put("verification",check);
                 if("passed".equals(check.get("status")))return Map.of("summary","Restored complete candidate compiled; behavioral acceptance pending","blocked",false);
             }
@@ -505,15 +566,17 @@ public final class AntColony {
         for(int i=0;i<maxCalls;i++){
             while(paused&&!stop)Thread.sleep(250);
             if(stop)return Map.of("summary","Stopped","blocked",true);
-            if(!inference.available())return Map.of("summary",inference.unavailable(),"blocked",true);
+            if(!inference.available()){AntContinuation.checkpoint(ws.folder,memory,recent);return Map.of("summary",inference.unavailable(),"blocked",true); }
             String before=ws.changeFingerprint();
             int observations=verification.newObservations;
             Map<String,Object> progress=Map.of("staged",ws.manifest(),"new_observations",observations,
                 "duplicate_observations",verification.duplicates,"successful_mutation_batches",verification.mutations,
                 "instruction",stalled>=2?"Stop rereading unchanged evidence. Make a concrete scoped edit, verify, or finish with the exact blocker.":"Advance the objective.");
-            event(job.id(),"thinking","DeepSeek request "+(i+1)+"/"+maxCalls);
+            event(job.id(),"waiting-slot","Waiting for inference slot "+(i+1)+"/"+maxCalls);
             synchronized(this){active.get(job.id()).put("calls",i+1);}
-            Map<?,?> response=inference.call(job.id(),archive,memory.messages(i+1,maxCalls,progress,recent));
+            AntContinuation.checkpoint(ws.folder,memory,recent);
+            Map<?,?> response=infer(job,archive,memory.messages(i+1,maxCalls,progress,recent));
+            if(response==null)return Map.of("summary",stop?"Stopped":paused?"Paused":inference.unavailable(),"blocked",true);
             operations.accept("ant-inference",true);
             if(stop)return Map.of("summary","Stopped after paid request","blocked",true);
             Map<?,?> cmd;
@@ -524,7 +587,7 @@ public final class AntColony {
             }catch(IllegalArgumentException e){
                 recent=Map.of("error","length".equals(AntInference.finishReason(response))?"Output limit exhausted. Emit a short JSON action immediately.":"Return one valid JSON tool object, without Markdown");
                 AntInference.append(archive,Map.of("event","invalid_model_command","result",recent));
-                operations.accept("ant-tool-rejected",false);memory.record(Map.of("invalid_command",true),recent);
+                operations.accept("ant-tool-rejected",false);memory.record(Map.of("invalid_command",true),recent);AntContinuation.checkpoint(ws.folder,memory,recent);
                 if(++invalid>=3)return Map.of("summary","Three consecutive unusable model commands","blocked",true);continue;
             }
             String tool=text(cmd,"tool");event(job.id(),"tool",TOOL_NAMES.contains(tool)?tool:"invalid");
@@ -534,8 +597,8 @@ public final class AntColony {
                     boolean blocked=Boolean.TRUE.equals(cmd.get("blocked"));
                     String summary=clipped(String.valueOf(cmd.get("summary")),1500);
                     if(!blocked&&!job.kind().equals("research")){
-                        if(!required.isEmpty()&&!AntResume.missing(ws,required).isEmpty()){
-                            recent=Map.of("error","Required deliverables incomplete","missing",AntResume.missing(ws,required));memory.record(cmd,recent);continue;
+                        if(!required.isEmpty()&&!AntContinuation.missing(ws,required).isEmpty()){
+                            recent=Map.of("error","Required deliverables incomplete","missing",AntContinuation.missing(ws,required));memory.record(cmd,recent);AntContinuation.checkpoint(ws.folder,memory,recent);continue;
                         }
                         if(ws.manifest().isEmpty()){
                             recent=Map.of("error","No staged changes. Apply the requested changes or finish blocked.");
@@ -572,7 +635,7 @@ public final class AntColony {
             }catch(IllegalArgumentException e){recent=Map.of("error","Invalid tool arguments","message",String.valueOf(e.getMessage()));operations.accept("ant-tool-rejected",false);}
             AntInference.append(archive,Map.of("event","turn_result","command",cmd,"result",recent));
             if(!required.isEmpty()&&!before.equals(ws.changeFingerprint())&&!stop){
-                var missing=AntResume.missing(ws,required);
+                var missing=AntContinuation.missing(ws,required);
                 if(missing.isEmpty()){
                     var check=verifyCached(job,ws,verification,archive);
                     if("passed".equals(check.get("status"))){
@@ -583,11 +646,13 @@ public final class AntColony {
                     recent=Map.of("tool_result",recent,"verification",check,"instruction","Repair compiler errors; no need to reread unchanged files");
                 }else recent=Map.of("tool_result",recent,"missing_deliverables",missing);
             }
-            memory.record(cmd,recent);
+            memory.record(cmd,recent);AntContinuation.checkpoint(ws.folder,memory,recent);
             boolean advanced=!before.equals(ws.changeFingerprint())||verification.newObservations>observations;
             stalled=advanced?0:stalled+1;
             if(stalled>=3)return Map.of("summary","Three turns without new evidence or edits; checkpoint retained","blocked",true);
         }
-        return Map.of("summary","Step allowance exhausted; checkpoints retained","blocked",true);
+        AntContinuation.checkpoint(ws.folder,memory,recent);
+        boolean progress=!sliceStart.equals(ws.changeFingerprint())||verification.newObservations>0;
+        return Map.of("summary",progress?"Work slice yielded; continuing saved objective":"No progress in slice; sleeping until next Wake","blocked",true,"yield",progress);
     }
 }

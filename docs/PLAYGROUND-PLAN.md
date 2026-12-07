@@ -245,3 +245,7 @@ Priority sequence:
 ### Delivery recovery checkpoint
 
 Use the current board's pinned existing candidate recovery instructions before paying for more implementation. Graph traversal exact recovered code passed 23 standalone fixture checks; no new paid call for that work. Repair token spans, Boolean search and speech from saved source. Distinguish compiled delivery from complete instrument acceptance. Required deliverables and write scope are executable constraints. No new paid packages until applied changes observed.
+
+### Persistent colony implementation sequence
+
+Phase 1: persistent objectives and resumable work slices, scoped evolving local snapshots, mechanical/inference concurrency separation and targeted compile feedback. Implemented in native colony. Phase 2: use shared compiler diagnostics to create repair tasks, conflict-aware continuation with current dependency evidence, reusable semantic rename/move/reference tools and durable objective completion evidence. Phase 3: prove actual successive plan-derived source deliveries and assemble the playable instruments. Preserve all prior paid source, receipts and conversations. Do not expand the board until delivery reliability is demonstrated.
