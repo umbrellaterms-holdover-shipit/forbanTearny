@@ -247,3 +247,7 @@ No new gameplay. Reused fixed-size neural buffers and direct weight offsets with
 ## Stabilization: exhausted board recovery
 
 User reported only Board exhausted / blocked or unapplied work remains. Confirmed terminal receipts permanently excluded jobs from admission even across Wake. Added once-per-Wake zero-inference retry, explicit bounded Retry unfinished with historical receipt preservation, per-job blocker display, and exact hash-pinned archive recovery fallback for paid creations. No new paid assignments, no automatic paid repeats. Existing supplied archive includes successful create/replace tool_result records for the graph, language, Boolean and speech candidates. Test fixtures authored for recovery with missing saved workspace, duplicate turn_result exclusion, wrong hash rejection and status eligibility. Current Windows receipts not available, exact latest blocker unknown. Full compilation/runtime verification pending.
+
+## Genefall compile hotfix
+
+The allocation reduction in 80f776a hoisted the mesh corner buffer `a` into method scope, conflicting with later local `boolean a` and `V a` declarations. Renamed only the reusable buffer to `cornerDensity`, preserving the allocation optimization and mesh logic. Source inspection confirms the duplicate declarations are removed; full Playground compilation not executed here.

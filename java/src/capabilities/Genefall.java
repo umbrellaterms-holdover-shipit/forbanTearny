@@ -331,14 +331,14 @@ public final class Genefall {
             double ox=k.x*CHUNK,oz=k.z*CHUNK;
             for(int x=0;x<size;x++)for(int z=0;z<size;z++){if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();Column col=new Column(ox+(x-1)*STEP,oz+(z-1)*STEP);
                 for(int y=0;y<sy;y++)d[x][y][z]=sample(col,LOW+(y-1)*STEP);}
-            double[] a=new double[8];
+            double[] cornerDensity=new double[8];
             for(int x=0;x<size-1;x++)for(int z=0;z<size-1;z++)for(int y=0;y<sy-1;y++){
                 int bits=0;
-                for(int i=0;i<8;i++){int[] c=CORNERS[i];a[i]=d[x+c[0]][y+c[1]][z+c[2]];if(a[i]>=0)bits|=1<<i;}
+                for(int i=0;i<8;i++){int[] c=CORNERS[i];cornerDensity[i]=d[x+c[0]][y+c[1]][z+c[2]];if(cornerDensity[i]>=0)bits|=1<<i;}
                 if(bits==0||bits==255)continue;double sx=0,yy=0,zz=0;int n=0;
                 for(int i=0;i<8;i++)for(int axis=0;axis<3;axis++)if((i&(1<<axis))==0){
-                    int j=i|(1<<axis);if((a[i]>=0)==(a[j]>=0))continue;
-                    double t=a[i]/(a[i]-a[j]);int[] c=CORNERS[i];sx+=c[0]+(axis==0?t:0);yy+=c[1]+(axis==1?t:0);zz+=c[2]+(axis==2?t:0);n++;}
+                    int j=i|(1<<axis);if((cornerDensity[i]>=0)==(cornerDensity[j]>=0))continue;
+                    double t=cornerDensity[i]/(cornerDensity[i]-cornerDensity[j]);int[] c=CORNERS[i];sx+=c[0]+(axis==0?t:0);yy+=c[1]+(axis==1?t:0);zz+=c[2]+(axis==2?t:0);n++;}
                 v[x][y][z]=new V(ox+(x-1+sx/n)*STEP,LOW+(y-1+yy/n)*STEP,oz+(z-1+zz/n)*STEP);
             }
             ArrayList<Face> out=new ArrayList<>();
