@@ -42,7 +42,9 @@ public final class NativeMicrophonePanel extends JPanel{
         }));
     }
     public void liveView(Consumer<NativeAudio.Clip> view){this.view=view;}
-    private double duration(){return ((Number)seconds.getValue()).doubleValue();}
+    public JPanel captureBar(){return captureBar;}
+    public void pauseView(){live.setSelected(false);}
+    public double duration(){return ((Number)seconds.getValue()).doubleValue();}
     private void scan(){
         toy.use("Finding microphones…",NativeAudio::devices,rows->{
             devices.removeAllItems();devices.addItem(new Device("default","System default"));
