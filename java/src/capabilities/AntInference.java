@@ -97,22 +97,28 @@ final class AntInference {
     String unavailable(){
         synchronized(this){if(apiKey.isBlank())return "Set your OpenRouter key in Playground Settings, then Drain and Wake again";if(callsMade>=128)return "Run request limit reached";return "Estimated run allowance exhausted (including unpriced requests)";}
     }
-    synchronized String reserve(String job)throws Exception{
+    String reportArm(){return arm;}
+    synchronized String reserve(String job)throws Exception{return reserve(job,"");}
+    synchronized String reserve(String job,String attempt)throws Exception{
         if(!available())throw new IOException(unavailable());
         String id=UUID.randomUUID().toString();
-        json(calls.resolve(id+".json"),Map.of("id",id,"job",job,"arm",arm,"state","pending","reserve",RESERVE));
+        Map<String,Object> row=new LinkedHashMap<>(Map.of("id",id,"job",job,"arm",arm,"state","pending","reserve",RESERVE));
+        if(AntManagementReport.attemptId(attempt))row.put("attempt",attempt);
+        json(calls.resolve(id+".json"),row);
         reserved+=RESERVE;callsMade++;return id;
     }
     static Long cost(Object raw){
         if(!(raw instanceof Map<?,?> response)||!(response.get("usage") instanceof Map<?,?> usage)||!(usage.get("cost") instanceof Number n))return null;
         double v=n.doubleValue();if(!Double.isFinite(v)||v<0||v>1000000)return null;return (long)Math.ceil(v*1_000_000);
     }
-    synchronized void settle(String id,Long cost)throws Exception{
+    synchronized void settle(String id,Long cost)throws Exception{settle(id,cost,null);}
+    synchronized void settle(String id,Long cost,Integer httpStatus)throws Exception{
         Path p=calls.resolve(id+".json");
         Map<?,?> prior=readJson(p);
         if(!"pending".equals(prior.get("state")))return;
         Map<String,Object> row=new LinkedHashMap<>();prior.forEach((k,v)->row.put(String.valueOf(k),v));
         row.put("state",cost==null?"unknown":"known");if(cost!=null)row.put("cost",cost);
+        if(httpStatus!=null&&httpStatus>=100&&httpStatus<=599)row.put("http_status",httpStatus);
         json(p,row);reserved-=RESERVE;
         if(cost==null){unknown++;estimated+=RESERVE;}else spent+=cost;
     }
@@ -126,7 +132,9 @@ final class AntInference {
     Map<?,?> call(String job,Path archive,List<Map<String,String>> messages)throws Exception{
         Map<String,Object> request=Map.of("model",model,"messages",messages,"max_tokens",8192,"temperature",.2,"reasoning",Map.of("effort","low"),
             "usage",Map.of("include",true),"response_format",Map.of("type","json_object"));
-        String id=reserve(job);
+        String name=archive.getFileName().toString();
+        String attempt=name.startsWith("native-")&&name.endsWith(".jsonl")?name.substring(7,name.length()-6):"";
+        String id=reserve(job,attempt);
         boolean dispatched=false,settled=false;
         try{
             append(archive,Map.of("event","request","request_id",id,"body",request));
@@ -138,7 +146,7 @@ final class AntInference {
             // Preserve the entire returned body, even if invalid JSON or HTTP error.
             append(archive,Map.of("event","response","request_id",id,"http_status",reply.statusCode(),"raw",reply.body()));
             Map<?,?> response=map(Json.read(reply.body()));
-            Long charge=cost(response);settle(id,charge);settled=true;
+            Long charge=cost(response);settle(id,charge,reply.statusCode());settled=true;
             // Missing cost is estimated against this arm; a usable reply is
             // still usable. Never claim an estimated charge is provider-confirmed.
             if(reply.statusCode()<200||reply.statusCode()>=300||response.containsKey("error"))throw new IOException("Provider rejected request");

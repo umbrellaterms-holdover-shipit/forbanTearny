@@ -225,6 +225,7 @@ public final class AntColonyPlayground {
                 " requests; "+number(admission.get("slices"))+"/"+number(admission.get("slice_cap"))+" slices");
         }
         summary.setToolTipText(text(m,"checkout_status")+"; ants never commit or push. Ready excludes active and blocked work. Unfinished jobs require Resume unfinished or Wake.");
+        billingSummary.setToolTipText("Management report: "+text(m,"management_report")+" / jobs/colony-management.json; raw archives remain local.");
         String selected=table.getSelectedRow()>=0?String.valueOf(rows.getValueAt(table.getSelectedRow(),0)):null;
         List<?> next=list(m.get("jobs"));
         if(!next.equals(jobs)||!admission.equals(lastAdmission)){
@@ -249,7 +250,8 @@ public final class AntColonyPlayground {
             log.append(text(e,"seq")).append("  ").append(text(e,"job")).append("  /  ").append(text(e,"phase")).append("  ").append(text(e,"detail")).append('\n');
         String s=log.toString();if(!s.equals(events.getText())){events.setText(s);events.setCaretPosition(events.getDocument().getLength());}
         field.active=active;field.jobs=jobs;field.waitingReason=text(m,"waiting_reason");field.repaint();
-        if(state.equals("waiting"))toy.status.setText(text(m,"waiting_reason"));
+        if("Report write failed".equals(m.get("management_report")))toy.status.setText("Management report write failed; local receipts retained");
+        else if(state.equals("waiting"))toy.status.setText(text(m,"waiting_reason"));
         else if(m.get("paid_status") instanceof String reason&&!reason.isBlank())toy.status.setText(reason);
     }
     private void showReceipt(){
