@@ -11,20 +11,25 @@ import java.util.*;
  * Player physics and the evolving world are never reset by training. */
 final class GenefallTrial implements AutoCloseable {
     final boolean ownsPhysics;
-    final GenefallPhysics physics;final byte[] genome;final Body body;final Policy policy;final Search search;
+    final GenefallPhysics physics;final byte[] genome;final Body body;Policy policy;Search search;
     final V spawn,restCenter;V goal;final int[] ids;final HingeConstraint[] joints;
     float[] outputs,sensors;int ticks;double effort,progress,score;boolean training=true,paused;
     GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain){this(world,bytes,x,z,terrain,null);}
-    GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain,GenefallPhysics shared){
+    GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain,GenefallPhysics shared){this(world,bytes,x,z,terrain,shared,null);}
+    GenefallTrial(World world,byte[] bytes,double x,double z,List<Chunk> terrain,GenefallPhysics shared,List<Spec> graph){
         genome=bytes.clone();body=GenefallBrain.grow(bytes);
         int n=body.bones().size(),m=body.muscles().size();
-        policy=new Policy(bytes,9+(n-1)*2+m,m);search=new Search(bytes,policy);
+        policy=new Policy(bytes,9+(n-1)*2+m,m,graph==null?Policy.genetic(bytes):graph);search=new Search(bytes,policy);
         ids=new int[n];joints=new HingeConstraint[n];outputs=new float[m];sensors=new float[policy.sensors];
         double lowest=0;V rest=new V(0,0,0);for(Bone b:body.bones()){lowest=Math.min(lowest,b.center().y()-b.half().y());rest=rest.add(b.center());}restCenter=rest.mul(1.0/n);
         spawn=new V(x,world.surface(x,z)-lowest+1.2,z);goal=spawn.add(new V(0,0,20));
         ownsPhysics=shared==null;physics=ownsPhysics?new GenefallPhysics(spawn,false):shared;
         try{if(ownsPhysics)for(Chunk chunk:terrain)physics.terrain(chunk);reset();}
         catch(RuntimeException|Error e){if(ownsPhysics)physics.close();else physics.clearBones();throw e;}
+    }
+    void editBrain(List<Spec> graph,boolean preserve){
+        Policy next=preserve?policy.edited(genome,graph,search.champion):new Policy(genome,policy.sensors,policy.muscles,graph);
+        policy=next;search=new Search(genome,policy);training=true;paused=true;reset();
     }
     V direction(){V d=goal.sub(ownsPhysics?spawn:center());V h=new V(d.x(),0,d.z());return h.length()<.01?new V(0,0,1):h.unit();}
     void reset(){

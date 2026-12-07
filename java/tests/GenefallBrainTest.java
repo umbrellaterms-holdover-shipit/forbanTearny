@@ -14,7 +14,7 @@ public final class GenefallBrainTest{
             for(int k=0;k<value.length;k++){
                 float v=0;for(int ch=0;ch<in.length;ch++)v+=in[ch]*p.weights[n.start()+ch*n.width()+k];
                 v+=p.weights[n.start()+in.length*n.width()+k];
-                value[k]=(float)switch(n.activation()){case "sin"->Math.sin(v);case "relu"->Math.max(0,Math.min(4,v));case "sigmoid"->1/(1+Math.exp(-Math.max(-20,Math.min(20,v))));default->Math.tanh(v);};
+                value[k]=(float)switch(n.activation()){case "linear"->Math.max(-4,Math.min(4,v));case "sin"->Math.sin(v);case "relu"->Math.max(0,Math.min(4,v));case "sigmoid"->1/(1+Math.exp(-Math.max(-20,Math.min(20,v))));default->Math.tanh(v);};
             }
             layers[i]=value;if(i<layers.length-1)all=concat(all,value);
         }return layers[layers.length-1];
@@ -43,6 +43,12 @@ public final class GenefallBrainTest{
         search.next();search.finish(Double.NaN);check(Arrays.equals(best,p.weights)&&search.accepted==0,"invalid trial rollback");
         search.next();search.finish(2);check(search.best==2&&search.accepted==1,"acceptance");
         Path tmp=Files.createTempFile("genefall-test-",".bin");try{GenefallBrain.save(tmp,bytes,search.champion);var read=GenefallBrain.load(tmp);check(Arrays.equals(bytes,read.genome())&&Arrays.equals(search.champion,read.weights()),"save reload");}finally{Files.deleteIfExists(tmp);}
+        var graph=new ArrayList<>(p.specs());graph.add(new GenefallBrain.Spec(graph.size()-1,-1,8,"linear"));
+        var edited=p.edited(bytes,graph,search.champion);
+        check(edited.specs().equals(graph)&&edited.act(in).length==p.muscles,"editable graph");
+        var oldRegion=p.regions.get(0);check(Arrays.equals(Arrays.copyOfRange(search.champion,0,(oldRegion.inputs()+1)*oldRegion.width()),Arrays.copyOfRange(edited.weights,0,(oldRegion.inputs()+1)*oldRegion.width())),"preserve compatible weights");
+        try{new GenefallBrain.Policy(bytes,24,p.muscles,List.of(new GenefallBrain.Spec(0,-1,8,"tanh")));throw new AssertionError("cycle accepted");}catch(IllegalArgumentException expected){}
+        Path custom=Files.createTempFile("genefall-graph-",".bin");try{GenefallBrain.save(custom,bytes,edited.weights,graph);var restored=GenefallBrain.load(custom);check(restored.graph().equals(graph)&&Arrays.equals(restored.weights(),edited.weights),"custom topology archive");}finally{Files.deleteIfExists(custom);}
         System.out.println("GenefallBrainTest passed");
     }
 }
