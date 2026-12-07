@@ -3903,6 +3903,165 @@
       ],
       "max_calls": 24,
       "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "review-signal-value-bounds",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Correct reviewed SignalValue shape arithmetic and explicit audio semantics.",
+      "acceptance": [
+        "Reject overflow before multiplication, including shape {65536,65536,1} with zero samples and {65536,65536,2} with zero samples. Bound rank and metadata sizes; validate units and axis semantics for conversion to audio, not merely presence of sample rate. Keep defensive copies. Define zero-frame policy and test native clip compatibility.",
+        "Test overflow, over-cap, rank/metadata bounds, non-audio units, stereo/mono exact roundtrip and mutable input/output isolation.",
+        "Preserve public API for downstream consumers unless explicit compatibility adapter. Java 17, no new dependencies. Both implementation and test must change; use explicit AssertionError checks, not Java assert alone. No paid runtime calls."
+      ],
+      "depends_on": [
+        "c05-signal-value"
+      ],
+      "scope": [
+        "java/src/capabilities/SignalValue.java",
+        "java/tests/SignalValueTest.java",
+        "java/src/capabilities/NativeAudio.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/SignalValue.java",
+        "java/tests/SignalValueTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/SignalValue.java",
+        "java/tests/SignalValueTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/SignalValue.java",
+        "java/tests/SignalValueTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/SignalValue.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/tests/SignalValueTest.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "review-genome-lineage-identity",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Correct reviewed GenomeLineage identity, deduplication and immutable collection semantics.",
+      "acceptance": [
+        "Current concatenated hash makes source='a', recipe='bc' collide with source='ab', recipe='c'; encode length-delimited fields with domain/version and explicit null markers. Parent order matters for distinct recipe lineage; do not sort away ordering. Exact identical specimen should not insert duplicate ID; define dedup and cap behavior.",
+        "all() must return immutable snapshot not live view; bound individual genome bytes, total retained bytes and text; tests for ambiguous field boundaries, ordered parent identity, exact duplicate insertion, snapshot isolation and cap. Preserve public accessors and navigation API.",
+        "Preserve public API for downstream consumers unless explicit compatibility adapter. Java 17, no new dependencies. Both implementation and test must change; use explicit AssertionError checks, not Java assert alone. No paid runtime calls."
+      ],
+      "depends_on": [
+        "c06-specimen-lineage"
+      ],
+      "scope": [
+        "java/src/capabilities/GenomeLineage.java",
+        "java/tests/GenomeLineageTest.java",
+        "java/src/capabilities/PassageMaterial.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/GenomeLineage.java",
+        "java/tests/GenomeLineageTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/GenomeLineage.java",
+        "java/tests/GenomeLineageTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/GenomeLineage.java",
+        "java/tests/GenomeLineageTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/GenomeLineage.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/tests/GenomeLineageTest.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/src/capabilities/PassageMaterial.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "review-body-session-lifecycle",
+      "lane": "stabilization",
+      "kind": "code",
+      "objective": "Correct reviewed body session registry lifecycle and concurrent allocation.",
+      "acceptance": [
+        "New BodyEpisodeState() is inactive while existing test expects active; decide explicit session/episode distinction and test correct state (do not silently pretend episode started). Atomic capacity check and allocation across threads, validated limits, expiry removes or safely quarantines abandoned queue resources, no recursive deletion through symlink or outside owned session root. No swallowed deletion failures. Avoid deleting active channels without an explicit lifecycle contract.",
+        "Tests concurrent capacity, stale expiry and cleanup, invalid limits, isolation with actual written/read/ack payload, invalid IDs and safe ownership. Deterministic time source or explicit bounded timing instead of fragile 1ms test. No changes to existing v1 IPC.",
+        "Preserve public API for downstream consumers unless explicit compatibility adapter. Java 17, no new dependencies. Both implementation and test must change; use explicit AssertionError checks, not Java assert alone. No paid runtime calls."
+      ],
+      "depends_on": [
+        "c10-body-session-directory"
+      ],
+      "scope": [
+        "java/src/capabilities/BodySessionDirectory.java",
+        "java/tests/BodySessionDirectoryTest.java",
+        "java/src/capabilities/NativeFileChannel.java",
+        "java/src/capabilities/BodyEpisodeState.java"
+      ],
+      "apply": true,
+      "required_files": [
+        "java/src/capabilities/BodySessionDirectory.java",
+        "java/tests/BodySessionDirectoryTest.java"
+      ],
+      "required_changed_files": [
+        "java/src/capabilities/BodySessionDirectory.java",
+        "java/tests/BodySessionDirectoryTest.java"
+      ],
+      "write_scope": [
+        "java/src/capabilities/BodySessionDirectory.java",
+        "java/tests/BodySessionDirectoryTest.java"
+      ],
+      "read_first": [
+        {
+          "path": "java/src/capabilities/BodySessionDirectory.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/tests/BodySessionDirectoryTest.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/src/capabilities/NativeFileChannel.java",
+          "start": 1,
+          "count": 120
+        },
+        {
+          "path": "java/src/capabilities/BodyEpisodeState.java",
+          "start": 1,
+          "count": 120
+        }
+      ],
+      "max_calls": 16,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     }
   ]
 }

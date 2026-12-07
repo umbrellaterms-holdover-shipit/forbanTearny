@@ -53,7 +53,7 @@ final class AntReviewedTests {
             atomic(receipt.resolve("reviewed-javac.txt"),diagnostics.getBytes(StandardCharsets.UTF_8));
             if(compilation.code()!=0)return Map.of("status","failed","check","reviewed-test","phase","compile","reason","Reviewed fixture did not compile","output",diagnostics);
             long start=System.nanoTime();
-            Command test=boundedProcess(temp,home,List.of(java.toString(),"-Xmx512m","-Djava.awt.headless=true",
+            Command test=boundedProcess(temp,home,List.of(java.toString(),"-ea","-Xmx512m","-Djava.awt.headless=true",
                 "-Duser.home="+home,"-Djava.io.tmpdir="+home,"-classpath",classes.toString(),profile.main()),150);
             String output=clean(test.output(),temp);
             atomic(receipt.resolve("reviewed-test.txt"),output.getBytes(StandardCharsets.UTF_8));

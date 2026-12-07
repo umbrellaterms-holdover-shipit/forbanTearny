@@ -27,7 +27,7 @@ final class AntManagementReport {
     static final Set<String> BENCH_KEYS=Set.of("files","input_paragraphs","index_ms","files_per_second","first_query_p50_ms","first_query_p95_ms","warm_p95_ms","concurrent_queries","concurrent_p95_ns","edt_samples","edt_p95_ns","heap_delta_bytes");
     static final Pattern DIAGNOSTIC=Pattern.compile("(?:^|/)((?:java/src|java/tests)/[A-Za-z0-9_.$ /-]+\\.java):(\\d{1,7}):\\s*(error|warning):\\s*(.*)");
     static final Pattern FRAME=Pattern.compile("\\(([A-Za-z0-9_$]+\\.java):(\\d{1,7})\\)");
-    static final Pattern METRIC=Pattern.compile("([a-z_]+)=(-?\\d{1,16}(?:\\.\\d{1,8})?)");
+    static final Pattern METRIC=Pattern.compile("([a-z_][a-z_0-9]*)=(-?\\d{1,16}(?:\\.\\d{1,8})?)");
     static Map<?,?> obj(Object o){return o instanceof Map<?,?> m?m:Map.of();}
     static List<?> arr(Object o){return o instanceof List<?> l?l:List.of();}
     static String str(Object o){return o instanceof String s?s:"";}

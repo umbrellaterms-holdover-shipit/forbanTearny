@@ -297,6 +297,10 @@ The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable 
 | `kanban-first-card-editor` | Priority Kanban workspace | Priority Kanban workspace: Implement card details editor. |
 | `kanban-first-assemble` | Priority Kanban workspace | Priority Kanban workspace: Deliver runnable Kanban workspace before dashboard. |
 
+| `review-signal-value-bounds` | Reviewed repair | Correct reviewed SignalValue shape arithmetic and explicit audio semantics. |
+| `review-genome-lineage-identity` | Reviewed repair | Correct reviewed GenomeLineage identity, deduplication and immutable collection semantics. |
+| `review-body-session-lifecycle` | Reviewed repair | Correct reviewed body session registry lifecycle and concurrent allocation. |
+
 ### Development work, not colony busywork
 
 The five new milestone work packages above implement actual reusable capabilities and regression sources. These are first increments, not completed numbered builds: later instrument assembly must provide standalone themed GUI/IDEA launch, meaningful interaction, telemetry and catalogue coverage under the original completion rule. Build 11 still needs recognition and streaming; Build 12 still needs a tokenizer/sentence instrument and optional model support; Build 14 still needs the existing BM25/Boolean comparison UI and postings; Build 15 still needs archive and code-window interaction; Build 22 still needs graph layout and draggable visualization. Keep these remaining acceptance items on the plan. No artificial research job should replace an implementable milestone merely because an LLM is available.
@@ -403,3 +407,7 @@ The user asked for automatic planner-facing management feedback without Kit Brid
 ### Colony conversation audit — prompt integrity repair
 
 User-provided conversation archive establishes that some requests omitted the entire objective because preloaded evidence and the job definition shared a 14,000-character truncation budget. Separate authoritative assignment from latest evidence; reject oversized instructions before paid inference; preserve complete task across context compaction and restoration. AntPromptIntegrityTest is a focused synthetic regression. The archive also shows request-limit sleeping and output exhaustion; address these independently after inspecting actual runtime evidence, rather than silently increasing the paid allowance or changing model configuration. No private archive data committed.
+
+### Ant Commit 10 review
+
+Management report received at 1690bee9d2b07868c61dc97439aabbd7ab5e8ad6: 20 active slices, 14 thinking, 32 dependency-wait, zero ready idle, 17 applied, five passed checks. This is a historical report not live access. Six delivered files for SignalValue, GenomeLineage and BodySessionDirectory compile per receipts, but source review found overflow/semantic issues, ambiguous identity/dedup and live-list exposure, and session state/lifecycle/concurrency issues. Three scoped repair jobs above; retain original definitions/receipts and keep downstream compatibility. Reviewed test launcher now enables Java assertions (-ea), because delivered tests use assert. Fix management numeric metric key parser to permit digits (p50/p95) within existing explicit allowlist. No new test pass claims; source and report review only. Existing pinned failed baseline remains historical evidence, not proof repaired code fails. No product code edited by planner, no paid cap change.
