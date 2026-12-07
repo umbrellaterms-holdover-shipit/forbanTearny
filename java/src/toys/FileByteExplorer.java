@@ -18,6 +18,18 @@ public final class FileByteExplorer {
     private final JButton open = new JButton("Open file"), reset = new JButton("Sample");
     private final JTextArea hex = new JTextArea(14, 76);
     private String name = "Built-in sample";
+    private boolean installing;
+    private int renderedFrom = -1, renderedTo = -1;
+    private final Timer dragRefresh = new Timer(60, e -> refresh());
+    // Construct the file and its full histogram together, off the EDT for disk loads.
+    record Snapshot(byte[] bytes, long[] histogram) {
+        static Snapshot of(byte[] bytes) {
+            return new Snapshot(bytes, ByteMaterial.histogram(bytes, 0, bytes.length));
+        }
+        static Snapshot read(Path path) throws java.io.IOException {
+            return of(ByteMaterial.read(path));
+        }
+    }
     private final JPanel plot = new JPanel() {
         @Override protected void paintComponent(Graphics g) {
             super.paintComponent(g);
@@ -54,9 +66,26 @@ public final class FileByteExplorer {
         JPanel bottom = new JPanel(new BorderLayout()); bottom.add(offset, BorderLayout.NORTH); bottom.add(new JScrollPane(hex), BorderLayout.CENTER);
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, chart, bottom); split.setResizeWeight(.45);
         frame.add(top, BorderLayout.NORTH); frame.add(split, BorderLayout.CENTER);
-        open.addActionListener(e -> choose()); reset.addActionListener(e -> install(ByteMaterial.sample(), "Built-in sample"));
-        offset.addChangeListener(e -> refresh()); window.addActionListener(e -> refresh()); local.addActionListener(e -> refresh());
-        window.setSelectedItem(256); install(data, name);
+        dragRefresh.setRepeats(false);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosed(WindowEvent e) { dragRefresh.stop(); }
+        });
+        open.addActionListener(e -> choose());
+        reset.addActionListener(e -> install(Snapshot.of(ByteMaterial.sample()), "Built-in sample"));
+        offset.addChangeListener(e -> {
+            if (installing) return;
+            if (offset.getValueIsAdjusting()) {
+                // At most one queued refresh per interval, even during a long drag.
+                if (!dragRefresh.isRunning()) dragRefresh.start();
+            } else {
+                dragRefresh.stop();
+                refresh();
+            }
+        });
+        window.addActionListener(e -> refresh());
+        local.addActionListener(e -> refresh());
+        window.setSelectedItem(256);
+        install(new Snapshot(data, total), name);
         shared.Theme.frame(frame,"File / byte explorer","Inspect byte distributions and hexadecimal regions."); frame.pack(); frame.setMinimumSize(new Dimension(640, 400)); frame.setLocationByPlatform(true); frame.setVisible(true);
     }
 
@@ -65,9 +94,10 @@ public final class FileByteExplorer {
         if (chooser.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION) return;
         Path path = chooser.getSelectedFile().toPath();
         open.setEnabled(false); reset.setEnabled(false); status.setText("Reading " + path.getFileName() + "...");
-        new SwingWorker<byte[], Void>() {
-            @Override protected byte[] doInBackground() throws Exception { return ByteMaterial.read(path); }
+        new SwingWorker<Snapshot, Void>() {
+            @Override protected Snapshot doInBackground() throws Exception { return Snapshot.read(path); }
             @Override protected void done() {
+                if (!frame.isDisplayable()) return;
                 try { install(get(), path.getFileName().toString()); }
                 catch (Exception ex) { shared.UsageTelemetry.reportFailure(frame,"file-read",ex); refresh(); JOptionPane.showMessageDialog(frame, ex.getCause() == null ? ex.toString() : ex.getCause().toString(), "Cannot read file", JOptionPane.ERROR_MESSAGE); }
                 finally { open.setEnabled(true); reset.setEnabled(true); }
@@ -75,18 +105,33 @@ public final class FileByteExplorer {
         }.execute();
     }
 
-    private void install(byte[] bytes, String label) {
-        data = bytes; name = label; total = ByteMaterial.histogram(data, 0, data.length);
-        offset.setMinimum(0); offset.setMaximum(Math.max(0, data.length - 1)); offset.setValue(0);
+    private void install(Snapshot snapshot, String label) {
+        dragRefresh.stop();
+        installing = true;
+        try {
+            data = snapshot.bytes(); name = label; total = snapshot.histogram();
+            renderedFrom = renderedTo = -1;
+            offset.setMinimum(0);
+            offset.setMaximum(Math.max(0, data.length - 1));
+            offset.setValue(0);
+        } finally {
+            installing = false;
+        }
         refresh();
     }
 
     private void refresh() {
+        if (installing) return;
         int from = Math.min(offset.getValue(), data.length);
         int to = Math.min(data.length, from + (Integer) window.getSelectedItem());
         visible = local.isSelected() ? ByteMaterial.histogram(data, from, to) : total;
         plot.repaint(); selection.setText("Move over the histogram to inspect a byte.");
         status.setText(String.format("%s  |  %,d bytes  |  range [%,d, %,d)  |  %s", name, data.length, from, to, local.isSelected() ? "window" : "whole file"));
-        hex.setText(ByteMaterial.hex(data, from, to)); hex.setCaretPosition(0);
+        if (from != renderedFrom || to != renderedTo) {
+            hex.setText(ByteMaterial.hex(data, from, to));
+            hex.setCaretPosition(0);
+            renderedFrom = from;
+            renderedTo = to;
+        }
     }
 }
