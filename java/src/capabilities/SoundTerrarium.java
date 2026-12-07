@@ -169,12 +169,9 @@ public final class SoundTerrarium {
         System.arraycopy(clipA, 0, out, 0, clipA.length);
         for (int i = 0; i < overlap; i++) {
             float fade = (float) i / overlap;
-            int idxB = clipB.length - overlap + i;
-            if (idxB >= 0 && idxB < clipB.length) {
-                out[clipA.length - overlap + i] = (1 - fade) * out[clipA.length - overlap + i] + fade * clipB[idxB];
-            }
+            out[clipA.length - overlap + i] = (1 - fade) * out[clipA.length - overlap + i] + fade * clipB[i];
         }
-        System.arraycopy(clipB, 0, out, clipA.length, clipB.length);
+        System.arraycopy(clipB, overlap, out, clipA.length, clipB.length - overlap);
         // Speed shift via resampling
         double factor = 0.85 + rng.nextDouble() * 0.33;
         int newLen = (int)(outLen / factor);
