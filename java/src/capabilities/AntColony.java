@@ -49,7 +49,7 @@ public final class AntColony {
     private final Map<String,Map<String,Object>> active=new LinkedHashMap<>();
     private final Deque<Map<String,Object>> events=new ArrayDeque<>();
     private List<Map<String,Object>> jobs=List.of();
-    private volatile boolean stop,paused,retryRequested;
+    private volatile boolean stop,paused,retryRequested,closed;
     private volatile int limit=4;
     private volatile String state="idle",waitingReason="Colony not started";
     private String revision="unknown",model=DEFAULT_MODEL,compiler="";
@@ -142,8 +142,12 @@ public final class AntColony {
     }
     public Map<String,Object> pause(){paused=true;return snapshot();}
     public Map<String,Object> resume(){paused=false;return snapshot();}
+    /** Nonblocking and permanent for this window's colony; safe on the EDT.
+     * In-flight operations finish and write their receipts without a window. */
+    public void requestClose(){closed=true;stop=true;paused=false;retryRequested=false;}
     public Map<String,Object> stop(){stop=true;paused=false;if(isRunning())state="draining";return snapshot();}
     public synchronized Map<String,Object> start(int n,String model,double budget,boolean apply,String javac)throws Exception{
+        if(closed)throw new IllegalStateException("Colony window closed");
         if(isRunning())throw new IllegalStateException("Colony already running");
         if(n<1||n>16||!Double.isFinite(budget)||budget<0||budget>10||!model.matches("[A-Za-z0-9._/-]{1,120}"))
             throw new IllegalArgumentException("Invalid run settings");
@@ -151,7 +155,11 @@ public final class AntColony {
             Path p=Path.of(javac).toAbsolutePath();if(!Files.isRegularFile(p)||!p.getFileName().toString().matches("(?i)javac(?:\\.exe)?"))throw new IllegalArgumentException("Choose installed javac");
         }
         this.waitingReason="Starting";this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;retryRequested=false;state="starting";
-        supervisor=new Thread(()->loop(budget),"native-ant-colony");supervisor.setDaemon(true);supervisor.start();return snapshot();
+        // A close can race a queued SwingWorker start. Never clear its stop.
+        if(closed){stop=true;state="idle";waitingReason="Closed";throw new IllegalStateException("Colony window closed");}
+        supervisor=new Thread(()->loop(budget),"native-ant-colony");
+        // Keep the standalone JVM alive only for the drain, even after disposal.
+        supervisor.setDaemon(false);supervisor.start();return snapshot();
     }
     synchronized void event(String job,String phase,String detail){
         events.addLast(Map.of("seq",++sequence,"job",job,"phase",phase,"detail",detail.length()>400?detail.substring(0,400):detail));
@@ -214,7 +222,9 @@ public final class AntColony {
         Path lock=root.resolve(".worker-ants/colony.lock");
         try(FileChannel channel=FileChannel.open(lock,CREATE,WRITE);FileLock held=channel.tryLock()){
             if(held==null)throw new IOException("Another colony is running");
-            recover();inference=new AntInference(root,local,model,budget);
+            recover();if(stop){state="idle";waitingReason="Drained";return;}
+            inference=new AntInference(root,local,model,budget);
+            if(stop){state="idle";waitingReason="Drained";return;}
             int freeRetries=requeue(load(),false,budget>0);
             if(freeRetries>0)event("colony","retry",freeRetries+" unfinished mechanical or interrupted jobs requeued");
             var billing=inference.metrics();
@@ -379,6 +389,9 @@ public final class AntColony {
             try{synchronized(integration){if(!AntWorkspace.recover(root,folder))report.put("recovery","conflict");}}
             catch(Exception recovery){error(j.id(),recovery);report.put("recovery","failed");}
         }finally{
+            if(stop&&!Set.of("applied","passed","reported").contains(status)){
+                status="interrupted";report.putIfAbsent("reason","Stopped; saved work retained");
+            }
             try{
                 if(workspace!=null){
                     try{

@@ -63,7 +63,7 @@ Read docs/IN-FLIGHT-REVIEW.md with the active plans. Count applied source and ch
 
 ## Worker delivery requirements
 
-Declare exact required_files and write_scope for implementation jobs. Java 17, standalone main regression tests, no JUnit or preview syntax. Do not make a successful compiler-verified delivery depend on an additional paid finish command. Reuse exact hash-pinned locally saved source when prior paid work exists; do not overwrite working files or replay unrelated attempts. Compiler success is not behavioral completion. Closing X must drain and dispose, not minimize.
+Declare exact required_files and write_scope for implementation jobs. Java 17, standalone main regression tests, no JUnit or preview syntax. Do not make a successful compiler-verified delivery depend on an additional paid finish command. Reuse exact hash-pinned locally saved source when prior paid work exists; do not overwrite working files or replay unrelated attempts. Compiler success is not behavioral completion. Closing X must immediately dispose the window and signal a separate safe drain, not minimize or wait for worker completion. No blocking shutdown on EDT.
 
 ## Exhausted-board behavior
 

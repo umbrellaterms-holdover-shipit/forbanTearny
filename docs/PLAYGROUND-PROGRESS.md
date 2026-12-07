@@ -293,3 +293,7 @@ Follow-up: body evolution defaults on for isolated learning specimens, off for r
 ## Morphological inheritance
 
 Added rooted anatomical correspondence (matched parent, attachment direction, joint axis, muscle lever-arm side; one-to-one). Map sensor angle/velocity, stretch and delayed motor channels, compensate reversed hinge-angle axes, preserve internal Dense and Conv1D kernels/biases, transfer corresponding actuator columns; zero unmatched input weights to avoid perturbing inherited behavior. Newly evolved actuator channels retain genetic initialization. Same anatomy preserves every parameter. Candidate trials now inherit across changed interface sizes. Bounded episode and body-attempt history retained for visualization; resume paused learning without discarding candidate. Tests cover identical and changed anatomy and temporal input remap. Anatomical matching is heuristic and not a proof of equivalent locomotion. Native execution/full compile unverified.
+
+## Ant Colony X hotfix
+
+Previous X behavior was still DO_NOTHING_ON_CLOSE and tied disposal to asynchronous drain/readiness. Restore normal immediate Swing disposal, stop timers, signal permanent close without waiting on locks/snapshot, keep non-daemon supervisor alive for in-flight receipts and mark incomplete work interrupted. Cover close-before-start and close-after-start with a zero-inference lifecycle fixture. Source inspection performed; full Windows GUI and regression execution not verified here.

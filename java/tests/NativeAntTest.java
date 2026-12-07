@@ -143,6 +143,25 @@ public final class NativeAntTest {
             require(num(bill.metrics().get("estimated"))==AntInference.RESERVE&&bill.available());
             String secondCall=bill.reserve("fixture");bill.settle(secondCall,null);
             require(!bill.available()&&num(bill.metrics().get("unknown"))==2);
+            // Lifecycle regression: close before a queued start, and close
+            // immediately after starting a zero-inference supervisor.
+            Path life=root.resolve("lifecycle");Files.createDirectories(life);
+            git(life,"init","-q");
+            Files.createDirectories(life.resolve("docs"));Files.createDirectories(life.resolve("jobs"));
+            Files.writeString(life.resolve("docs/PLAYGROUND-PLAN.md"),"# Fixture\n");
+            json(life.resolve("jobs/board.json"),Map.of("schema",1,"jobs",List.of()));
+            git(life,"add",".");git(life,"-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture");
+            AntColony closed=new AntColony(life,e->{},(op,ok)->{});
+            closed.requestClose();
+            try{closed.start(1,AntColony.DEFAULT_MODEL,0,false,"");throw new AssertionError("Closed colony restarted");}
+            catch(IllegalStateException expected){}
+            require(!closed.isRunning());
+            AntColony draining=new AntColony(life,e->{},(op,ok)->{});
+            draining.start(1,AntColony.DEFAULT_MODEL,0,false,"");
+            draining.requestClose();
+            long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            while(draining.isRunning()&&System.nanoTime()<deadline)Thread.sleep(20);
+            require(!draining.isRunning());
             Path log=root.resolve("telemetry/conversations/test.jsonl");
             AntInference.append(log,Map.of("event","response","raw","{\"reasoning\":\"retained\"}"));
             require(Files.readString(log).contains("retained"));

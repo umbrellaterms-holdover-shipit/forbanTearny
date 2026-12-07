@@ -63,11 +63,7 @@ public final class AntColonyPlayground {
         },this::display);
     }
     private void refresh(){
-        if(closing){
-            if(colony!=null&&colony.isRunning()){colony.stop();toy.status.setText("Closing: draining current requests and saving receipts…");return;}
-            if(toy.ready())toy.frame.dispose();
-            return;
-        }
+        if(closing)return;
         if(!toy.ready())return;
         toy.use("Reading ant activity...",()->{
             if(colony==null)colony=new capabilities.AntColony(RepositoryRoot.find(),
@@ -157,6 +153,11 @@ public final class AntColonyPlayground {
             Desktop.getDesktop().open(p.toFile());
         }catch(Exception ex){UsageTelemetry.reportFailure(toy.frame,"ant-archives",ex);toy.status.setText("Cannot open local archives: "+ex.getMessage());}
     }
+    private void closeColony(){
+        closing=true;
+        poll.stop();animation.stop();
+        var c=colony;if(c!=null)c.requestClose();
+    }
     private void build(){
         poll.setRepeats(true);
         JPanel top=new JPanel();top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));top.add(Theme.caption("JAVA NATIVE  /  No Python environment or connector required"));
@@ -178,20 +179,13 @@ public final class AntColonyPlayground {
         JSplitPane lower=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,new JScrollPane(table),tabs);lower.setResizeWeight(.57);
         JSplitPane split=new JSplitPane(JSplitPane.VERTICAL_SPLIT,field,lower);split.setResizeWeight(.57);
         toy.frame.add(top,BorderLayout.NORTH);toy.frame.add(split,BorderLayout.CENTER);toy.frame.add(toy.status,BorderLayout.SOUTH);
-        // UI polling continues while minimized; no inference runs on the EDT.
+        // Dispose immediately on X. The colony owns its independent drain.
+        toy.frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         toy.frame.addWindowListener(new WindowAdapter(){
-            @Override public void windowClosed(WindowEvent e){poll.stop();animation.stop();}
+            @Override public void windowClosing(WindowEvent e){closeColony();}
+            @Override public void windowClosed(WindowEvent e){closeColony();}
         });
-        // X means close. Drain asynchronously, without starting another job.
-        toy.frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        toy.frame.addWindowListener(new WindowAdapter(){
-            @Override public void windowClosing(WindowEvent e){
-                closing=true;
-                if(colony!=null&&colony.isRunning())colony.stop();
-                refresh();
-            }
-        });
-        Theme.frame(toy.frame,"Ant colony / repository workshop","Local mechanics, scoped DeepSeek decisions, durable receipts. Minimize and keep playing elsewhere.");
+        Theme.frame(toy.frame,"Ant colony / repository workshop","Local mechanics, scoped DeepSeek decisions, durable receipts. Minimize to keep working; X closes and stops new work.");
         toy.frame.setSize(1250,800);toy.frame.setMinimumSize(new Dimension(930,580));toy.frame.setLocationByPlatform(true);
         toy.frame.setVisible(true);discoverCompilers();refresh();poll.start();animation.start();
     }
@@ -199,7 +193,7 @@ public final class AntColonyPlayground {
     private static long number(Object x){return x instanceof Number n?n.longValue():0;}
     private static String text(Map<?,?> m,String key){Object v=m.get(key);return v==null?"":String.valueOf(v);}
     private void display(Map<?,?> m){
-        if(closing){refresh();return;}
+        if(closing)return;
         String state=text(m,"state");armed=!(state.equals("idle")||state.equals("blocked"));
         Map<?,?> b=m.get("budget") instanceof Map<?,?> map?map:Map.of();
         List<?> active=list(m.get("active"));long thinking=active.stream().filter(x->x instanceof Map<?,?> a&&"thinking".equals(a.get("phase"))).count();
