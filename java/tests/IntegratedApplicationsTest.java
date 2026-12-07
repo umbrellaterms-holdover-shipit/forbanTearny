@@ -16,12 +16,14 @@ public final class IntegratedApplicationsTest {
             Path root=base.resolve("forbanTearny"),ganglion=base.resolve("Ganglion"),maritime=base.resolve("MaritimeAge"),chatterbox=base.resolve("Chatterbox");
             Files.createDirectories(root);
             String original="public class Ganglion { public static void main(String[] a) { System.out.println(\"fixture\"); } }";
+            write(root,"applications/Ganglion/src/Ganglion.java",original);
+            write(root,"applications/Ganglion/PLAYGROUND-SOURCE.txt","fixture");
             write(ganglion,"src/Ganglion.java",original);
             write(ganglion,"src/ignored.txt","private fixture");
             write(ganglion,"private.key","private fixture");
             Path jdk=Path.of(System.getProperty("java.home"));
             var layout=IntegratedApplications.prepare(root,IntegratedApplications.App.GANGLION,jdk);
-            check(layout.adopted(),"adoption must use local consolidated source");
+            check(layout.adopted(),"must use committed consolidated source");
             check(layout.sources().equals(root.resolve("applications/Ganglion").toRealPath()),"source destination");
             check(layout.libraries().equals(root.resolve("lib")),"merged libraries");
             check(Files.readString(layout.sources().resolve("src/Ganglion.java")).equals(original),"actual source preserved");
@@ -34,7 +36,8 @@ public final class IntegratedApplicationsTest {
             var next=IntegratedApplications.open(IntegratedApplications.prepare(root,IntegratedApplications.App.GANGLION,jdk));
             check(!next.rebuilt()&&next.process().waitFor(10,TimeUnit.SECONDS)&&next.process().exitValue()==0,"cached build");
 
-            write(maritime,"src/MaritimeGPU.java","class MaritimeGPU {}");
+            write(root,"applications/MaritimeAge/src/MaritimeGPU.java","class MaritimeGPU {}");
+            write(root,"applications/MaritimeAge/PLAYGROUND-SOURCE.txt","fixture");
             write(root,"lib/lwjgl.jar","fixture");write(root,"lib/joml.jar","fixture");write(root,"lib/jolt-jni.jar","fixture");
             write(root,"lib/lwjgl-natives-windows.jar","fixture");
             write(root,"lib/javafx/javafx.controls.jar","fixture");
@@ -46,14 +49,15 @@ public final class IntegratedApplicationsTest {
             check(runtime.size()==4&&runtime.stream().allMatch(p->p.startsWith(root.resolve("lib"))),"merged Maritime runtime only");
             check(IntegratedApplications.libraries(m,true).size()==3,"native jars not on compile classpath");
 
-            write(chatterbox,"oxygen/src/chatterbox/OxygenMain.java","package chatterbox; class OxygenMain {}");
-            write(chatterbox,"oxygen/jvm-src/chatterbox/Host.java","package chatterbox; class Host {}");
-            write(chatterbox,"desktop/src/chatterbox/Main.java","package chatterbox; class Main {}");
-            write(chatterbox,"desktop/resources/chatterbox.css","fixture");
-            write(chatterbox,"desktop/resources/private.txt","not a UI resource");
+            write(root,"applications/Chatterbox/oxygen/src/chatterbox/OxygenMain.java","package chatterbox; class OxygenMain {}");
+            write(root,"applications/Chatterbox/oxygen/jvm-src/chatterbox/Host.java","package chatterbox; class Host {}");
+            write(root,"applications/Chatterbox/desktop/src/chatterbox/Main.java","package chatterbox; class Main {}");
+            write(root,"applications/Chatterbox/desktop/resources/chatterbox.css","fixture");
+            write(root,"applications/Chatterbox/desktop/resources/private.txt","not a UI resource");
+            write(root,"applications/Chatterbox/PLAYGROUND-SOURCE.txt","fixture");
             var c=IntegratedApplications.prepare(root,IntegratedApplications.App.CHATTERBOX,jdk);
-            check(c.oxygen()&&c.adopted(),"Oxygen layout selected from local branch");
-            check(IntegratedApplications.resourceFiles(c).size()==1,"only UI CSS adopted");
+            check(c.oxygen()&&c.adopted(),"Consolidated Oxygen layout selected");
+            check(IntegratedApplications.resourceFiles(c).size()==1,"only UI CSS compiled");
             var argv=IntegratedApplications.launchArgs(c,root.resolve("classes"),IntegratedApplications.libraries(c,false));
             check(argv.contains("--oxygen-client")&&argv.contains("--ide-backend=true"),"Oxygen entry point");
             String modules=argv.get(argv.indexOf("--module-path")+1);
@@ -61,6 +65,8 @@ public final class IntegratedApplicationsTest {
             String cp=argv.get(argv.indexOf("-classpath")+1);
             check(cp.contains("lwjgl.jar")&&!cp.contains("javafx.controls.jar")&&!cp.contains("jolt-jni.jar"),"Chatterbox classpath isolation");
             check(argv.stream().anyMatch(s->s.startsWith("-Djava.library.path=")&&s.contains(root.resolve("lib/javafx/bin").toString())),"merged native library path");
+            check(m.original().equals(m.sources()),"no sibling checkout required");
+            check(c.original().equals(c.sources()),"no Chatterbox sibling checkout required");
             System.out.println("IntegratedApplicationsTest passed");
         }finally{IntegratedApplications.remove(base);}
     }
