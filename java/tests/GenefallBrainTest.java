@@ -49,6 +49,11 @@ public final class GenefallBrainTest{
         var oldRegion=p.regions.get(0);check(Arrays.equals(Arrays.copyOfRange(search.champion,0,(oldRegion.inputs()+1)*oldRegion.width()),Arrays.copyOfRange(edited.weights,0,(oldRegion.inputs()+1)*oldRegion.width())),"preserve compatible weights");
         try{new GenefallBrain.Policy(bytes,24,p.muscles,List.of(new GenefallBrain.Spec(0,-1,8,"tanh")));throw new AssertionError("cycle accepted");}catch(IllegalArgumentException expected){}
         Path custom=Files.createTempFile("genefall-graph-",".bin");try{GenefallBrain.save(custom,bytes,edited.weights,graph);var restored=GenefallBrain.load(custom);check(restored.graph().equals(graph)&&Arrays.equals(restored.weights(),edited.weights),"custom topology archive");}finally{Files.deleteIfExists(custom);}
+        var conv=new GenefallBrain.Policy(bytes,1,1,List.of(new GenefallBrain.Spec(-1,-1,1,"linear",3)));
+        Arrays.fill(conv.weights,0);conv.weights[2]=1; // previous tick, sensor channel
+        conv.act(new float[]{.75f});check(conv.activity[0][0]==0,"causal history initially zero");
+        conv.act(new float[]{.25f});check(conv.activity[0][0]==.75f,"Conv1D previous sample");
+        conv.reset();conv.act(new float[]{.25f});check(conv.activity[0][0]==0,"convolution reset");
         System.out.println("GenefallBrainTest passed");
     }
 }
