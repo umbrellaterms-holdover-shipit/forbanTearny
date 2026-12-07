@@ -1,3 +1,4 @@
+import capabilities.Pcm16;
 import javax.sound.sampled.*;
 import java.io.*;
 import java.nio.file.*;
@@ -121,8 +122,7 @@ final class AudioOutput implements AutoCloseable {
     static byte[] nativePcm(float[] values){
         byte[] data=new byte[values.length*2];
         for(int i=0;i<values.length;i++){
-            int sample=(int)Math.max(-32768,Math.min(32767,Math.round(values[i]*32768.0)));
-            data[i*2]=(byte)sample;data[i*2+1]=(byte)(sample>>8);
+            Pcm16.write(data,i*2,Pcm16.rounded(values[i]));
         }
         return data;
     }
@@ -134,7 +134,7 @@ final class AudioOutput implements AutoCloseable {
         for(int i=0;i<frames;i++){
             double p=i*(length-1.0)/Math.max(1,frames-1);int a=(int)p,b=Math.min(length-1,a+1);double x=0;
             for(int c=0;c<channels;c++)x+=values[a*channels+c]*(1-(p-a))+values[b*channels+c]*(p-a);
-            x/=channels;int v=(int)Math.round(Math.max(-1,Math.min(1,x))*32767);result[i*2]=(byte)v;result[i*2+1]=(byte)(v>>8);
+            x/=channels;Pcm16.write(result,i*2,Pcm16.symmetric(x));
         }
         return result;
     }

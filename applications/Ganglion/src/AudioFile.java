@@ -1,3 +1,4 @@
+import capabilities.Pcm16;
 import javax.sound.sampled.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -110,8 +111,7 @@ final class AudioFile implements AutoCloseable {
             if(got%stride!=0)throw new IOException("Truncated audio frame");
             int actual=got/stride;
             for(int i=0;i<actual;i++){
-                float sum=0;for(int c=0;c<channels;c++){int j=i*stride+c*2;sum+=(short)((readBuffer[j]&255)|(readBuffer[j+1]<<8))/32768f;}
-                float value=sum/channels;next[done++]=value;ring[write]=value;write=(write+1)%ring.length;count=Math.min(ring.length,count+1);
+                float value=Pcm16.mono(readBuffer,i*stride,channels);next[done++]=value;ring[write]=value;write=(write+1)%ring.length;count=Math.min(ring.length,count+1);
             }
             if(actual>0)rewound=false;
             if(got<wanted){

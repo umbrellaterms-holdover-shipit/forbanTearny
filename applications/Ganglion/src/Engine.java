@@ -1,6 +1,7 @@
 import capabilities.BodyIpc;
 import capabilities.KeflexBits;
 import capabilities.GraphTraversal;
+import capabilities.Pcm16;
 import javax.sound.sampled.*;
 import java.io.*;
 import java.nio.*;
@@ -820,7 +821,7 @@ final class Engine implements AutoCloseable {
                     int n=local.read(b,0,b.length);if(n<=0)throw new IOException("Capture stream stopped");
                     synchronized(this){
                         if(g!=generation)break;
-                        for(int i=0;i+stride<=n;i+=stride){float sum=0;for(int c=0;c<channels;c++){int j=i+c*2;sum+=(short)((b[j]&255)|(b[j+1]<<8))/32768f;}resampler.accept(sum/channels,samples::append);}
+                        for(int i=0;i+stride<=n;i+=stride)resampler.accept(Pcm16.mono(b,i,channels),samples::append);
                     }
                 }
             }catch(Exception ex){synchronized(this){if(g==generation)failure="Microphone "+Microphones.label(device)+": "+ex.getMessage();}}

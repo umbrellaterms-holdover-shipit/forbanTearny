@@ -89,9 +89,9 @@ public final class IntegratedApplications {
     // The normal Playground build already compiles these files in java/src.
     static List<String> sharedSources(App app){
         return switch(app){
-            case GANGLION -> List.of("capabilities/NativeFileChannel.java","capabilities/BodyIpc.java","capabilities/KeflexBits.java","capabilities/NeuralKernels.java","capabilities/GraphTraversal.java","capabilities/NeuralWeights.java");
+            case GANGLION -> List.of("capabilities/NativeFileChannel.java","capabilities/BodyIpc.java","capabilities/KeflexBits.java","capabilities/NeuralKernels.java","capabilities/GraphTraversal.java","capabilities/NeuralWeights.java","capabilities/Pcm16.java");
             case MARITIME -> List.of("capabilities/KeflexBits.java","capabilities/GenomeMaskBlend.java");
-            default -> List.of();
+            case CHATTERBOX -> List.of("capabilities/Pcm16.java");
         };
     }
     static List<Path> sources(Layout layout)throws IOException{

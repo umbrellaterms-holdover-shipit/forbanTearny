@@ -22,6 +22,7 @@ public final class IntegratedApplicationsTest {
             write(root,"java/src/capabilities/NeuralKernels.java","package capabilities; public class NeuralKernels {}");
             write(root,"java/src/capabilities/GraphTraversal.java","package capabilities; public class GraphTraversal {}");
             write(root,"java/src/capabilities/NeuralWeights.java","package capabilities; public class NeuralWeights {}");
+            write(root,"java/src/capabilities/Pcm16.java","package capabilities; public class Pcm16 {}");
             write(root,"java/src/capabilities/GenomeMaskBlend.java","package capabilities; public class GenomeMaskBlend {}");
             write(root,"applications/Ganglion/src/Ganglion.java",original);
             write(root,"applications/Ganglion/PLAYGROUND-SOURCE.txt","fixture");
@@ -83,6 +84,7 @@ public final class IntegratedApplicationsTest {
             check(IntegratedApplications.sources(m).size()==3&&IntegratedApplications.sources(m).contains(root.resolve("java/src/capabilities/KeflexBits.java"))&&IntegratedApplications.sources(m).contains(root.resolve("java/src/capabilities/GenomeMaskBlend.java")),"Maritime shares Keflex without Ganglion IPC");
             check(m.original().equals(m.sources()),"no sibling checkout required");
             check(c.original().equals(c.sources()),"no Chatterbox sibling checkout required");
+            check(IntegratedApplications.sources(c).contains(root.resolve("java/src/capabilities/Pcm16.java")),"Chatterbox shares PCM source");
             System.out.println("IntegratedApplicationsTest passed");
         }finally{IntegratedApplications.remove(base);}
     }

@@ -35,16 +35,16 @@ public final class NativeAudio implements AutoCloseable {
     public static Clip decode(byte[] bytes,int rate,int channels){
         if(bytes.length%(2*channels)!=0)throw new IllegalArgumentException("Incomplete PCM frame");
         float[] a=new float[bytes.length/2];
-        for(int i=0;i<a.length;i++)a[i]=(short)((bytes[2*i]&255)|(bytes[2*i+1]<<8))/32768f;
+        for(int i=0;i<a.length;i++)a[i]=Pcm16.unit(bytes,2*i);
         return new Clip(a,rate,channels);
     }
-    public static int pcm(float x){return (int)Math.max(-32768,Math.min(32767,Math.rint(x*32768.0)));}
+    public static int pcm(float x){return Pcm16.nearestEven(x);}
     public static byte[] encode(Clip clip,int first,int frames,double volume){
         byte[] out=new byte[frames*clip.channels()*2];
         for(int i=0;i<frames*clip.channels();i++){
             float x=clip.samples()[first*clip.channels()+i];
             int v=pcm((float)(Math.max(-1,Math.min(1,x))*volume));
-            out[2*i]=(byte)v;out[2*i+1]=(byte)(v>>8);
+            Pcm16.write(out,2*i,v);
         }return out;
     }
     public static Clip read(Path path)throws Exception{
