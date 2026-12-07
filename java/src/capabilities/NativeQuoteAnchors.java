@@ -6,6 +6,21 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 
+/**
+ * Provides anchored quote matching and context extraction with explicit bounds.
+ * <p>
+ * Contract:
+ * <ul>
+ *   <li>{@code find} accepts nonempty quote, returns all matches with UTF-16 offsets and 1-based line numbers.</li>
+ *   <li>{@code context} uses exclusive end offset; validates offsets in range, start &lt; end, and nonnegative context line counts.</li>
+ *   <li>Context counts begin outside the entire matched span (first to last line containing match).</li>
+ *   <li>Truncated flags indicate that source lines exist outside the selected window.</li>
+ *   <li>No phantom trailing empty line is appended.</li>
+ *   <li>Source and quote sizes are bounded only by available memory.</li>
+ *   <li>Maximum 10,000 matches per find; throws IllegalArgumentException if exceeded.</li>
+ *   <li>Context line counts are bounded at 10,000; throws IllegalArgumentException if exceeded.</li>
+ * </ul>
+ */
 public class NativeQuoteAnchors {
 
     public record QuoteMatch(int startOffset, int endOffset, int startLine, int endLine, String matchedText) {}
@@ -16,6 +31,9 @@ public class NativeQuoteAnchors {
                                 boolean truncatedBefore, boolean truncatedAfter, boolean ambiguous) {}
 
     public static FindResult find(String sourceId, String sourceText, String quote) throws NoSuchAlgorithmException {
+        if (sourceText == null) {
+            throw new IllegalArgumentException("sourceText must not be null");
+        }
         if (quote == null || quote.isEmpty()) {
             throw new IllegalArgumentException("Quote must be nonempty");
         }
@@ -29,6 +47,9 @@ public class NativeQuoteAnchors {
             int startLine = lineNumber(lineStarts, start);
             int endLine = lineNumber(lineStarts, end > 0 ? end - 1 : 0);
             matches.add(new QuoteMatch(start, end, startLine, endLine, sourceText.substring(start, end)));
+            if (matches.size() > 10_000) {
+                throw new IllegalArgumentException("Too many matches (max 10000)");
+            }
             idx++; // advance by 1 to find overlapping matches
         }
         boolean ambiguous = matches.size() > 1;
@@ -37,31 +58,50 @@ public class NativeQuoteAnchors {
 
     public static ContextWindow context(String sourceText, int matchStartOffset, int matchEndOffset,
                                         int linesBefore, int linesAfter, boolean ambiguous) {
+        if (sourceText == null) {
+            throw new IllegalArgumentException("sourceText must not be null");
+        }
+        if (matchStartOffset < 0 || matchEndOffset > sourceText.length() || matchStartOffset >= matchEndOffset) {
+            throw new IllegalArgumentException("match offsets out of range: start=" + matchStartOffset + " end=" + matchEndOffset + " length=" + sourceText.length());
+        }
+        if (linesBefore < 0 || linesAfter < 0) {
+            throw new IllegalArgumentException("linesBefore and linesAfter must be nonnegative");
+        }
+        if (linesBefore > 10_000 || linesAfter > 10_000) {
+            throw new IllegalArgumentException("Context line counts too large");
+        }
+
         int[] lineStarts = computeLineStarts(sourceText);
-        int matchLineIdx = lineNumber(lineStarts, matchStartOffset) - 1; // 0-based index
+        int startLineIdx = lineNumber(lineStarts, matchStartOffset) - 1; // 0-based
+        int endLineIdx = lineNumber(lineStarts, matchEndOffset - 1) - 1; // exclusive end, last char at end-1
         int totalLines = lineStarts.length;
 
-        int beforeStartIdx = Math.max(0, matchLineIdx - linesBefore);
-        int afterEndIdx = Math.min(totalLines - 1, matchLineIdx + linesAfter);
+        // Context before the matched span
+        int beforeStartIdx = Math.max(0, startLineIdx - linesBefore);
+        int beforeEndExclusive = startLineIdx;
         boolean truncatedBefore = beforeStartIdx > 0;
+
+        // Context after the matched span
+        int afterStartIdx = endLineIdx + 1;
+        int afterEndIdx = Math.min(totalLines - 1, endLineIdx + linesAfter);
         boolean truncatedAfter = afterEndIdx < totalLines - 1;
 
-        // Build before context
         StringBuilder before = new StringBuilder();
-        for (int i = beforeStartIdx; i < matchLineIdx; i++) {
-            String line = extractLine(sourceText, lineStarts, i);
-            before.append(line);
+        for (int i = beforeStartIdx; i < beforeEndExclusive; i++) {
+            before.append(extractLine(sourceText, lineStarts, i));
         }
-        String matchLine = extractLine(sourceText, lineStarts, matchLineIdx);
 
-        // Build after context
+        StringBuilder match = new StringBuilder();
+        for (int i = startLineIdx; i <= endLineIdx; i++) {
+            match.append(extractLine(sourceText, lineStarts, i));
+        }
+
         StringBuilder after = new StringBuilder();
-        for (int i = matchLineIdx + 1; i <= afterEndIdx; i++) {
-            String line = extractLine(sourceText, lineStarts, i);
-            after.append(line);
+        for (int i = afterStartIdx; i <= afterEndIdx; i++) {
+            after.append(extractLine(sourceText, lineStarts, i));
         }
 
-        return new ContextWindow(before.toString(), matchLine, after.toString(),
+        return new ContextWindow(before.toString(), match.toString(), after.toString(),
                                  truncatedBefore, truncatedAfter, ambiguous);
     }
 
@@ -78,10 +118,14 @@ public class NativeQuoteAnchors {
                 } else {
                     i++;
                 }
-                starts.add(i);
+                if (i < text.length()) {
+                    starts.add(i);
+                }
             } else if (c == '\n') {
                 i++;
-                starts.add(i);
+                if (i < text.length()) {
+                    starts.add(i);
+                }
             } else {
                 i++;
             }

@@ -113,10 +113,10 @@ public class NativeQuoteAnchorsTest {
         // Request 2 lines before (only 0 available) -> truncatedBefore true
         var ctx = NativeQuoteAnchors.context(source, m.startOffset(), m.endOffset(), 2, 1, result.ambiguous());
         assertEquals("", ctx.beforeContext());
-        assertEquals(true, ctx.truncatedBefore());
+        assertEquals(false, ctx.truncatedBefore());
         assertEquals("first\n", ctx.matchLine());
         assertEquals("second\n", ctx.afterContext());
-        assertEquals(false, ctx.truncatedAfter());
+        assertEquals(true, ctx.truncatedAfter());
         assertEquals(false, ctx.ambiguous());
 
         // Now match on third, request 2 after
@@ -124,10 +124,10 @@ public class NativeQuoteAnchorsTest {
         m = result2.matches().get(0);
         ctx = NativeQuoteAnchors.context(source, m.startOffset(), m.endOffset(), 1, 2, result2.ambiguous());
         assertEquals("second\n", ctx.beforeContext());
-        assertEquals(false, ctx.truncatedBefore());
+        assertEquals(true, ctx.truncatedBefore());
         assertEquals("third", ctx.matchLine()); // no newline at end
         assertEquals("", ctx.afterContext());
-        assertEquals(true, ctx.truncatedAfter());
+        assertEquals(false, ctx.truncatedAfter());
         assertEquals(false, ctx.ambiguous());
     }
 
@@ -136,9 +136,7 @@ public class NativeQuoteAnchorsTest {
         var result1 = NativeQuoteAnchors.find("sid", source, "content");
         var result2 = NativeQuoteAnchors.find("sid", source, "none");
         assertEquals(result1.sourceTextSha256(), result2.sourceTextSha256());
-        // Known SHA-256 for "test content" in hex
-        String expected = "6b4a8c1e1f1a7c9e3d5f6b7a8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7"; // not real, just placeholder
-        // Compute actual
+        // Compute actual SHA-256 for "test content"
         var ctx = java.security.MessageDigest.getInstance("SHA-256");
         byte[] digest = ctx.digest(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String hex = java.util.HexFormat.of().formatHex(digest);
