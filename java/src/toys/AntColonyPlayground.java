@@ -124,7 +124,15 @@ public final class AntColonyPlayground {
             prefs.flush();
         }catch(Exception e){toy.status.setText("Could not save colony settings: "+e.getClass().getSimpleName());}
     }
+    private AntRemotePanel remotePanel;
+    private void openRemote(){
+        if(closing||!toy.ready())return;
+        if(colony!=null&&colony.isRunning()){toy.status.setText("Drain the local colony before opening remote controls.");return;}
+        if(remotePanel!=null&&remotePanel.isDisplayable()){remotePanel.toFront();return;}
+        remotePanel=new AntRemotePanel(toy.frame);remotePanel.setVisible(true);
+    }
     private void begin(){
+        if(remotePanel!=null&&remotePanel.isDisplayable()){toy.status.setText("Close remote controls and verify the remote colony is drained before local Wake.");return;}
         if(closing||!toy.ready()||colony==null||colony.isRunning())return;
         saveSettings();
         // The initial arm is explicit. No paid calls merely by opening the toy.
@@ -219,7 +227,7 @@ public final class AntColonyPlayground {
         actions.add(Theme.action("Drain colony",()->command("ant-stop")));actions.add(Theme.action("Resume unfinished",this::retry));
         actions.add(Theme.action("Set parallelism",()->command("ant-limit",parallel.getValue())));
         actions.add(new JLabel("Compiler"));compiler.setPrototypeDisplayValue(new CompilerDiscovery.Choice("Installed JDK / choose file…",""));compiler.addActionListener(e->selectCompiler());actions.add(compiler);
-        actions.add(Theme.action("Conversations…",this::openArchives));top.add(actions);
+        actions.add(Theme.action("Conversations…",this::openArchives));actions.add(Theme.action("Remote…",this::openRemote));top.add(actions);
         top.add(summary);top.add(billingSummary);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getSelectionModel().addListSelectionListener(e->{if(!e.getValueIsAdjusting())showReceipt();});
