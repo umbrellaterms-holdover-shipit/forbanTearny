@@ -29,6 +29,7 @@ public final class AntWorkspace {
     boolean live;
     final Map<String,byte[]> originals=new HashMap<>(),changes=new LinkedHashMap<>();
     final Set<String> evidence=new TreeSet<>();
+    private Set<String> javaContextInventory;
 
     public AntWorkspace(Path root,String revision,List<String> scope,Path folder)throws Exception{
         this(root,revision,scope,folder,inventory(root,revision));
@@ -205,6 +206,30 @@ public final class AntWorkspace {
         return originals.get(name);
     }
     byte[] current(String name)throws Exception{check(name,false);return changes.containsKey(name)?changes.get(name):original(name);}
+    // This separate path is only used by host-selected read-only Java lookup.
+    // It does not change the job scope, write scope, or model tool permissions.
+    Set<String> javaContextNames()throws Exception{
+        if(javaContextInventory==null){
+            Set<String> names=new TreeSet<>();
+            if(live){
+                for(String name:utf8(git(root,"ls-files","-z","--cached","--others","--exclude-standard","--","java/src")).split("\\x00"))
+                    if(AntJavaContext.allowed(name))names.add(name);
+            }else for(String name:files.keySet())if(AntJavaContext.allowed(name))names.add(name);
+            javaContextInventory=Set.copyOf(names);
+        }
+        Set<String> names=new TreeSet<>(javaContextInventory);
+        for(String name:changes.keySet())if(AntJavaContext.allowed(name))names.add(name);
+        return names;
+    }
+    byte[] javaContextBytes(String name)throws Exception{
+        if(!AntJavaContext.allowed(name)||!javaContextNames().contains(name))throw new IllegalArgumentException("Not a permitted local Java definition");
+        if(changes.containsKey(name))return changes.get(name);
+        if(!originals.containsKey(name)&&live){
+            byte[] data=working(path(root,name));if(data!=null)utf8(data);
+            originals.put(name,data);
+        }
+        return original(name);
+    }
     public List<String> names(String contains){
         if(contains.length()>100)throw new IllegalArgumentException("Filter too long");
         Set<String> names=new TreeSet<>(files.keySet());names.addAll(changes.keySet());
@@ -276,7 +301,7 @@ public final class AntWorkspace {
         if(!Objects.equals(sha(before),expectedHash))throw new IOException("Native source changed during inference");
         byte[] after=source.getBytes(StandardCharsets.UTF_8);
         if(after.length==0||after.length>MAX_FILE)throw new IllegalArgumentException("Native source size");
-        if(Arrays.equals(normalize(before),normalize(after)))return false;
+        if(!meaningfulChange(name,before,after))return false;
         Set<String> names=new HashSet<>(files.keySet());names.addAll(changes.keySet());
         for(String other:names)if(!other.equals(name)&&other.equalsIgnoreCase(name)&&current(other)!=null)
             throw new IllegalArgumentException("Case collision");
@@ -345,6 +370,14 @@ public final class AntWorkspace {
         json(folder.resolve("manifest.json"),Map.of("revision",revision,"files",rows));return rows;
     }
     static byte[] normalize(byte[] b)throws IOException{return b==null?null:utf8(b).replace("\r\n","\n").getBytes(StandardCharsets.UTF_8);}
+    // A final newline is not an implementation. Keep conflict checks byte-
+    // faithful; this comparison is only for deliverable acceptance.
+    static boolean meaningfulChange(String name,byte[] before,byte[] after)throws IOException{
+        if(before==null||after==null)return before!=after;
+        String a=utf8(normalize(before)),b=utf8(normalize(after));
+        if(name.endsWith(".java"))return !a.stripTrailing().equals(b.stripTrailing());
+        return !a.equals(b);
+    }
     public int apply()throws Exception{
         var rows=save();Set<String> checked=new HashSet<>(evidence);checked.addAll(changes.keySet());
         for(String p:checked)if(!Arrays.equals(normalize(working(path(root,p))),normalize(original(p))))throw new IOException("Working tree conflict");

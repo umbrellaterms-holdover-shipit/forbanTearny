@@ -801,7 +801,7 @@ public final class AntColony {
             byte[] current=ws.current(target);
             String hash=sha(current);
             List<Map<String,String>> messages;
-            try{messages=AntNativeSource.messages(job,ws,target,integrating,feedback,rejection,history.prompt(target));}
+            try{synchronized(checkoutSnapshot){messages=AntNativeSource.messages(job,ws,target,integrating,feedback,rejection,history.prompt(target));}}
             catch(IllegalArgumentException tooLarge){return Map.of("summary",tooLarge.getMessage(),"blocked",true);}
             AntInference.append(archive,Map.of("event","native_assignment","role",integrating?"integrator":"writer","destination",target,"turn",i+1));
             event(job.id(),"waiting-slot",(integrating?"Integration":"Writing")+" "+target+"; turn "+(i+1)+" of "+max);
