@@ -22,7 +22,15 @@ public final class GenefallBrain {
     }
     public static Body grow(byte[] bytes){
         Draw r=new Draw(Genefall.expression(bytes,13),0);
-        int n=3+r.pick(16),style=r.pick(5);
+        // Whole-genome developmental loci: odd position weights ensure even a
+        // distant single-bit change can affect the bone budget, not just color.
+        int boneLocus=0,branchLocus=0;
+        for(int i=0;i<bytes.length;i++){
+            int bits=Integer.bitCount(bytes[i]&255);
+            boneLocus+=bits*(1+2*(i%8));
+            branchLocus+=bits*(1+i%5);
+        }
+        int n=3+Math.floorMod(boneLocus+r.pick(16),16),style=Math.floorMod(branchLocus+r.pick(5),5);
         ArrayList<Bone> bones=new ArrayList<>();ArrayList<Muscle> muscles=new ArrayList<>();
         V zero=new V(0,0,0),rootHalf=new V(.24+r.unit()*.65,.18+r.unit()*.53,.24+r.unit()*.65);
         bones.add(new Bone(-1,zero,rootHalf,DIR[4],280+r.unit()*620));
