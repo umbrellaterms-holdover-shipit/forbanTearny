@@ -52,3 +52,7 @@ Do not rely on a model-written notebook alone for continuity. Retain actual boun
 ## Compiler inventory separation
 
 Never derive compiler inputs from model-visible source lists: build verification must include all tracked Java sources (including protected credential-handling source classes), while model scope and secret exclusion remain unchanged. Do not silently drop unsupported compiler input. Final application of disjoint Java changes must verify the combined local source snapshot and recheck hashes before journaled writes; never overwrite touched/evidence files that diverge. Idle colony must display actual terminal/blocked/queued states. Prioritize real code/remodel jobs over repetitive research when the needed direction is known.
+
+## Development-plan authority for ants
+
+Every active ant assignment must originate from a committed development plan. For the Playground, add a work-package row under docs/PLAYGROUND-PLAN.md#ant-work-packages and a matching jobs/board.json entry with plan_ref in the same commit. The native scheduler validates that reference. Preserve numbered milestones and all unmet acceptance requirements; the board is the executable subset of the plan, not a competing roadmap. Assign actual implementation and remodeling work, not perpetual research/audits. Read-only investigations should answer a specific blocker. Retire completed or superseded assignments from the active board without deleting local receipts or conversations. Mark an increment as partial until the full milestone completion rule passes.

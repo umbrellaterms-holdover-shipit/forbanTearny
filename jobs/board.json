@@ -14,7 +14,8 @@
         ".run",
         "java/src",
         "java/tests"
-      ]
+      ],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     },
     {
       "id": "audit-telemetry",
@@ -27,7 +28,8 @@
       "depends_on": [],
       "scope": [
         "telemetry/sessions"
-      ]
+      ],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     },
     {
       "id": "audit-java",
@@ -41,7 +43,165 @@
       "scope": [
         "java/src",
         "java/tests"
-      ]
+      ],
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "build-11-local-synthesis",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Implement the first native speech synthesis capability from Playground Build 11. Reuse NativeResources model inventory and NativeAudio. Build a bounded adapter for an explicitly selected already-installed Piper executable and compatible local model; return real synthesized WAV as NativeAudio.Clip. No Python connector, downloads, playback, or automatic executable launch during discovery.",
+      "acceptance": [
+        "Create NativeSpeech.java and NativeSpeechTest.java; leave existing resource/audio and Python implementations unchanged. Discover/report local model availability separately from executable availability.",
+        "Explicit synthesis takes an installed executable, selected model/config, and bounded nonempty text; pass argv directly without shell; send text via UTF-8 stdin, use a private temporary WAV output, enforce timeout and clean up. Reject missing inputs and nonzero exit; decode with NativeAudio.read and validate bounds. No arbitrary shell or download, do not execute synthesis by default.",
+        "Headless regression source covers missing engine/model, argument construction with paths containing spaces, and WAV conversion using disposable fixtures; no real engine required for tests. Document that recognition/streaming and GUI are later work. Compile and apply."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeSpeech.java",
+        "java/tests/NativeSpeechTest.java",
+        "java/src/capabilities/NativeResources.java",
+        "java/src/capabilities/NativeAudio.java",
+        "src/forbantearny/speech/local.py"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeResources.java",
+          "start": 71,
+          "count": 36
+        },
+        {
+          "path": "java/src/capabilities/NativeAudio.java",
+          "start": 8,
+          "count": 86
+        },
+        {
+          "path": "src/forbantearny/speech/local.py",
+          "start": 111,
+          "count": 55
+        }
+      ],
+      "max_calls": 14,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "build-12-token-spans",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Implement reusable native Java language primitives for the planned tokenizer-comparison and sentence-splitting instruments. Work on real span algorithms and fixtures, not a proposal.",
+      "acceptance": [
+        "Create NativeLanguage.java and NativeLanguageTest.java only. Expose typed immutable spans (UTF-16 start/end and exact text), Unicode letter/number/mark word tokens matching corpus token boundaries, whitespace tokens and punctuation-aware tokens, plus locale-selectable JDK BreakIterator sentence spans.",
+        "Every returned span matches original substring and is ordered and nonoverlapping within its mode; handle empty input, combining marks, supplementary Unicode, punctuation, CRLF; bounded text length and output. Never claim these are spaCy or BPE tokenizations.",
+        "Regression source checks exact offsets, mixed Unicode and sentence boundaries; no dependency/model downloads. Compile and apply."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeLanguage.java",
+        "java/tests/NativeLanguageTest.java",
+        "java/src/capabilities/NativeCorpus.java",
+        "src/forbantearny/language/nlp.py"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 18,
+          "count": 30
+        },
+        {
+          "path": "src/forbantearny/language/nlp.py",
+          "start": 1,
+          "count": 40
+        }
+      ],
+      "max_calls": 10,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "build-14-boolean-search",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Implement the Boolean query parser and evaluator required by Playground Build 14, independent of the existing BM25 index. This is actual search machinery for the future query-comparison toy.",
+      "acceptance": [
+        "Create NativeBooleanQuery.java and NativeBooleanQueryTest.java only. Parse AND, OR, NOT, parentheses and quoted phrases with explicit precedence NOT > AND > OR; implicit AND if documented. Reject malformed syntax, bounded query size/depth and token count.",
+        "Provide an evaluator against a selected in-memory passage using case-insensitive Unicode token/phrase matching, with no external calls or implicit indexing. Expose a readable parsed expression and matched terms for future visualization; no evaluation of arbitrary code.",
+        "Regression cases cover precedence, nested groups, missing terms, quoted phrases, NOT, malformed and over-limit input. Compile and apply; existing BM25 and repository storage untouched."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeBooleanQuery.java",
+        "java/tests/NativeBooleanQueryTest.java",
+        "java/src/capabilities/NativeCorpus.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 18,
+          "count": 25
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 225,
+          "count": 59
+        }
+      ],
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "build-15-quote-anchors",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Implement a native quote anchoring and code-window capability for Playground Build 15. It must preserve exact source provenance and distinguish unique matches, ambiguity and no match. Do not invent or alter existing conversation import formats.",
+      "acceptance": [
+        "Create NativeQuoteAnchors.java and NativeQuoteAnchorsTest.java only. Accept explicit source identifier, bounded text and literal nonempty quote; report exact UTF-16 start/end offsets, 1-based line numbers, SHA-256 of source text and all bounded matches, including overlapping matches if documented.",
+        "Offer a bounded source-line context window around a selected match, preserving original line endings and exact quote. Label ambiguity and truncation; never choose an arbitrary duplicate as uniquely anchored; no fuzzy matching or filesystem mutation.",
+        "Regression source covers repeated quotes, CRLF, Unicode, no match, context boundaries and limit behavior. Compile and apply."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeQuoteAnchors.java",
+        "java/tests/NativeQuoteAnchorsTest.java",
+        "java/src/capabilities/CorpusImport.java",
+        "java/src/capabilities/NativeCorpus.java"
+      ],
+      "apply": true,
+      "read_first": [
+        {
+          "path": "java/src/capabilities/CorpusImport.java",
+          "start": 20,
+          "count": 40
+        },
+        {
+          "path": "java/src/capabilities/NativeCorpus.java",
+          "start": 238,
+          "count": 57
+        }
+      ],
+      "max_calls": 10,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
+    },
+    {
+      "id": "build-22-graph-traversal",
+      "lane": "exploration",
+      "kind": "code",
+      "objective": "Implement the reusable graph traversal machinery required by Playground Build 22. Provide actual graph algorithms and observable traversal steps for a future draggable graph instrument; no LLM needed at runtime.",
+      "acceptance": [
+        "Create NativeGraphTraversal.java and NativeGraphTraversalTest.java. Use bounded immutable adjacency data with explicit directed/undirected option; stable node order, explicit duplicate edge policy and validation.",
+        "Implement breadth-first and depth-first traversal from a chosen node, with visit order, parent, depth and disconnected/unvisited nodes. BFS also exposes shortest unweighted path or unreachable result. Bound memory and steps; cycles/self-loops terminate.",
+        "Regression source covers cycles, disconnected nodes, direction, deterministic order and BFS shortest paths. No graph library dependency. Compile and apply."
+      ],
+      "depends_on": [],
+      "scope": [
+        "java/src/capabilities/NativeGraphTraversal.java",
+        "java/tests/NativeGraphTraversalTest.java"
+      ],
+      "apply": true,
+      "read_first": [],
+      "max_calls": 10,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     },
     {
       "id": "revision-attribution",
@@ -76,65 +236,8 @@
           "count": 120
         }
       ],
-      "max_calls": 12
-    },
-    {
-      "id": "feedback-discovery",
-      "lane": "cultivation",
-      "kind": "research",
-      "objective": "Find existing feedback source via literal search of feedback and FEEDBACK.md. Return exact evidence or unavailable; no repeated directory lists.",
-      "acceptance": [
-        "Identify exact source/ref/schema or mark unavailable; no invented feedback store and no private text in public repo"
-      ],
-      "depends_on": [],
-      "scope": [
-        "docs",
-        "src",
-        "java/src"
-      ],
-      "max_calls": 5
-    },
-    {
-      "id": "speech-local",
-      "lane": "exploration",
-      "kind": "research",
-      "objective": "Decompose Build 11 into one small native Java speech interface task: identify local installed engine integration contract, without implementing the entire speech suite or introducing a Python launch dependency.",
-      "acceptance": [
-        "Return one bounded next implementation task with specific source paths and acceptance criteria; no edits; no downloads"
-      ],
-      "depends_on": [
-        "audit-java"
-      ],
-      "scope": [
-        "src/forbantearny/speech",
-        "docs",
-        "java/src/shared"
-      ],
-      "max_calls": 5,
-      "read_first": [
-        {
-          "path": "src/forbantearny/speech/local.py",
-          "start": 1,
-          "count": 120
-        }
-      ]
-    },
-    {
-      "id": "telemetry-review",
-      "lane": "cultivation",
-      "kind": "research",
-      "objective": "Review real usage evidence and propose one testable improvement Use supplied local aggregates directly; if insufficient, report what is missing rather than listing source directories.",
-      "acceptance": [
-        "Separate observation and hypothesis; no ranking without sessions; no user labor or engagement optimization"
-      ],
-      "depends_on": [
-        "audit-telemetry"
-      ],
-      "scope": [
-        "telemetry/sessions",
-        "docs"
-      ],
-      "max_calls": 4
+      "max_calls": 12,
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     },
     {
       "id": "review-error-groups",
@@ -168,49 +271,8 @@
           "start": 1,
           "count": 100
         }
-      ]
-    },
-    {
-      "id": "organize-colony-docs",
-      "lane": "stabilization",
-      "kind": "remodel",
-      "objective": "Create a dedicated worker job instruction reference under docs without model inference",
-      "acceptance": [
-        "Create the exact short reference from the explicit board action; existing docs remain intact"
       ],
-      "depends_on": [],
-      "scope": [
-        "docs/WORKER-JOB-REFERENCE.md"
-      ],
-      "apply": true,
-      "actions": [
-        {
-          "op": "create",
-          "path": "docs/WORKER-JOB-REFERENCE.md",
-          "text": "# Worker job reference\n\nJob definitions live in `jobs/board.json`. See `docs/WORKER-ANTS.md` for the execution contract, deterministic actions, compiler checks, and local conversation retention. Keep job scopes narrow and acceptance criteria explicit.\n"
-        }
-      ]
-    },
-    {
-      "id": "native-worker-tool-reference",
-      "kind": "remodel",
-      "lane": "stabilization",
-      "objective": "Write a durable quick-reference for the current native ant tool interface, mechanically from the explicit planner action.",
-      "acceptance": [
-        "Exact file created; no inference necessary"
-      ],
-      "depends_on": [],
-      "scope": [
-        "docs/NATIVE-ANT-TOOLS.md"
-      ],
-      "apply": true,
-      "actions": [
-        {
-          "op": "create",
-          "path": "docs/NATIVE-ANT-TOOLS.md",
-          "text": "# Native ant tools\n\nRead, list and literal search collect evidence. Batch up to eight ordinary tools. Actions: move, copy, create, exact replace and count-guarded replace-all. Existing sources require current SHA-256. Verify checks staged Java/XML without executing generated code. Finish requests verify before integration. Full conversations remain local under telemetry/conversations. Compiler selection is available in the colony dropdown.\n"
-        }
-      ]
+      "plan_ref": "docs/PLAYGROUND-PLAN.md#ant-work-packages"
     }
   ]
 }

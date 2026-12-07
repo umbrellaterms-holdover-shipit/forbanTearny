@@ -66,10 +66,23 @@ public final class AntColony {
         for(String dep:byId.get(id).dependencies())visit(dep,byId,visiting,done);
         visiting.remove(id);done.add(id);
     }
+    static final String PLAN_REF="docs/PLAYGROUND-PLAN.md#ant-work-packages";
+    static void validatePlanReference(Map<?,?> job,String plan){
+        String id=text(job,"id");
+        if(!PLAN_REF.equals(job.get("plan_ref"))||
+            !plan.lines().anyMatch(line->line.startsWith("| "+String.valueOf((char)96)+id+String.valueOf((char)96)+" |")))
+            throw new IllegalArgumentException("Job lacks a matching development-plan work package: "+id);
+    }
+    static String instructionKey(Map<?,?> job,String revision,boolean mechanical){
+        Map<String,Object> instruction=new LinkedHashMap<>();
+        job.forEach((k,v)->{if(!"plan_ref".equals(k))instruction.put(String.valueOf(k),v);});
+        return digestText(Json.write(instruction)+"\n"+(mechanical?revision:"instruction"));
+    }
     List<Job> board(String rev)throws Exception{
         Map<?,?> board=map(Json.read(utf8(bounded(root.resolve("jobs/board.json"),512000))));
         if(num(board.get("schema"))!=1)throw new IllegalArgumentException("Unknown board schema");
         List<?> rows=list(board.get("jobs"));if(rows.size()>512)throw new IllegalArgumentException("Board limit");
+        String plan=utf8(bounded(root.resolve("docs/PLAYGROUND-PLAN.md"),512000));
         Map<String,Job> byId=new LinkedHashMap<>();
         for(Object raw:rows){
             Map<?,?> j=map(raw);String id=text(j,"id"),kind=text(j,"kind"),lane=text(j,"lane"),objective=text(j,"objective");
@@ -79,7 +92,8 @@ public final class AntColony {
                 !Set.of("stabilization","cultivation","exploration").contains(lane)||
                 !(MECHANICAL.contains(kind)||Set.of("remodel","code","research").contains(kind))||list(j.get("acceptance")).isEmpty())
                 throw new IllegalArgumentException("Invalid job definition");
-            String key=digestText(Json.write(j)+"\n"+(MECHANICAL.contains(kind)?rev:"instruction"));
+            validatePlanReference(j,plan);
+            String key=instructionKey(j,rev,MECHANICAL.contains(kind));
             byId.put(id,new Job(id,kind,lane,objective,strings(j.get("scope")),strings(j.get("depends_on")),j,key));
         }
         Set<String> visiting=new HashSet<>(),done=new HashSet<>();
@@ -93,7 +107,7 @@ public final class AntColony {
         for(Job j:board){
             Map<?,?> r=result(j);
             display.add(Map.of("id",j.id(),"kind",j.kind(),"lane",j.lane(),"objective",j.objective(),
-                "status",String.valueOf(r.get("status")),"report",String.valueOf(r.get("report")==null?"":r.get("report")),"depends_on",j.dependencies()));
+                "status",String.valueOf(r.get("status")),"report",String.valueOf(r.get("report")==null?"":r.get("report")),"depends_on",j.dependencies(),"plan_ref",j.raw().get("plan_ref")));
         }
         synchronized(this){revision=rev;jobs=List.copyOf(display);}return board;
     }

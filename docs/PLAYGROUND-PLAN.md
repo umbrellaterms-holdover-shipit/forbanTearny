@@ -206,3 +206,26 @@ The user's latest instruction supersedes earlier tracked-telemetry rules. All ge
 ### Shared credential acceptance
 
 All new OpenRouter-powered instruments must resolve credentials using PlaygroundCredentials (Java) or read_api_key (Python) rather than their own key entry/storage. Common Settings in the shared header is the only interactive credential entry. Keep credential files ignored and separate from telemetry, and do not transmit them in model context or include raw values in diagnostic logs. Track only fixed settings action IDs and safe error metadata.
+
+## Ant work packages
+
+The worker-ant board at [jobs/board.json](../jobs/board.json) is the executable projection of this development plan, not a separate product roadmap. The planner decomposes actual milestone acceptance into bounded implementable jobs, commits plan and board together, and preserves the numbered build sequence. Independent milestones may advance in parallel. The native scheduler reads the local board; it does not infer tasks from Markdown or autonomously invent product priorities. Every active job carries a plan_ref to this section and has a matching work-package row below. Job receipt keys ignore provenance-only changes.
+
+| Work package (job ID) | Plan authority | Concrete deliverable |
+|---|---|---|
+| `audit-idea` | Shared completion rule / stabilization | Mechanical IDEA entry-point check |
+| `audit-telemetry` | Mandatory telemetry / observation checkpoint | Mechanical local usage/error counts |
+| `audit-java` | Stabilization checkpoint | Mechanical full Java compile |
+| `revision-attribution` | Observation checkpoint | Java revision metadata and regression |
+| `review-error-groups` | Mandatory error telemetry | Native safe error aggregation and regression |
+| `build-11-local-synthesis` | 11 · Speech | Implement the first native speech synthesis capability from Playground Build 11 |
+| `build-12-token-spans` | 12 · Language primitives | Implement reusable native Java language primitives for the planned tokenizer-comparison and sentence-splitting instruments |
+| `build-14-boolean-search` | 14 · Search | Implement the Boolean query parser and evaluator required by Playground Build 14, independent of the existing BM25 index |
+| `build-15-quote-anchors` | 15 · Archive and provenance | Implement a native quote anchoring and code-window capability for Playground Build 15 |
+| `build-22-graph-traversal` | 22 · Graphs | Implement the reusable graph traversal machinery required by Playground Build 22 |
+
+### Development work, not colony busywork
+
+The five new milestone work packages above implement actual reusable capabilities and regression sources. These are first increments, not completed numbered builds: later instrument assembly must provide standalone themed GUI/IDEA launch, meaningful interaction, telemetry and catalogue coverage under the original completion rule. Build 11 still needs recognition and streaming; Build 12 still needs a tokenizer/sentence instrument and optional model support; Build 14 still needs the existing BM25/Boolean comparison UI and postings; Build 15 still needs archive and code-window interaction; Build 22 still needs graph layout and draggable visualization. Keep these remaining acceptance items on the plan. No artificial research job should replace an implementable milestone merely because an LLM is available.
+
+Previous feedback-discovery, speech-planning, telemetry-review and documentation-only jobs are retired from the active board; all local attempts and conversations remain intact. The known unresolved feedback integration remains in the observation checkpoint. Reissue only when it has a concrete task and evidence. New capability jobs are independent of one another and can stage in parallel; final compilation and guarded integration remain mandatory. Do not require a separate audit receipt to admit independent code work; the actual candidate and combined working tree must still compile. When a milestone is blocked, move to an independent plan work package instead of looping on the same audit. The planner reviews actual local results when available and commits the next packages, rather than making the user manage individual ants.

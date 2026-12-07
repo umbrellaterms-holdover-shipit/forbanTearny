@@ -212,7 +212,7 @@ public final class AntColonyPlayground {
     private void showReceipt(){
         int i=table.getSelectedRow();
         if(i<0||i>=jobs.size()){receipt.setText("");return;}
-        if(jobs.get(i) instanceof Map<?,?> j)receipt.setText(text(j,"objective")+"\n\n"+text(j,"status")+"\n\n"+text(j,"report"));
+        if(jobs.get(i) instanceof Map<?,?> j)receipt.setText("Plan: "+text(j,"plan_ref")+"\n\n"+text(j,"objective")+"\n\n"+text(j,"status")+"\n\n"+text(j,"report"));
     }
     private static Color phase(String p){return switch(p){
         case "thinking"->Theme.VIOLET;case "verify"->new Color(244,188,92);

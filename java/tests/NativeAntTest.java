@@ -76,6 +76,14 @@ public final class NativeAntTest {
             atomic(other,"package shared; public class Other {}\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
             require("applied".equals(checked.applyVerified("").get("status")));
             require(Files.isRegularFile(other)&&Files.readString(repo.resolve(source)).contains("number()+1"));
+            Map<String,Object> instruction=new LinkedHashMap<>();
+            instruction.put("id","fixture-work");instruction.put("kind","code");
+            String oldKey=digestText(shared.Json.write(instruction)+"\ninstruction");
+            instruction.put("plan_ref",AntColony.PLAN_REF);
+            AntColony.validatePlanReference(instruction,"## Ant work packages\n| "+(char)96+"fixture-work"+(char)96+" | Build 12 | Fixture |\n");
+            require(oldKey.equals(AntColony.instructionKey(instruction,"fixture",false)));
+            try{AntColony.validatePlanReference(instruction,"## No package");throw new AssertionError("Unplanned job accepted");}
+            catch(IllegalArgumentException expected){}
             require(AntInference.cost(Map.of("usage",Map.of("cost",.001)))==1000L);
             require(AntInference.cost(Map.of("usage",Map.of()))==null);
             Path log=root.resolve("telemetry/conversations/test.jsonl");
