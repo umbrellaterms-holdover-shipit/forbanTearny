@@ -16,7 +16,7 @@ public final class IntegratedApplications {
         GANGLION("Ganglion","Ganglion",List.of("src"),List.of(),List.of(),null),
         MARITIME("MaritimeAge","MaritimeGPU",List.of("src"),List.of("lib"),List.of("--enable-native-access=ALL-UNNAMED"),null),
         CHATTERBOX("Chatterbox","chatterbox.Main",List.of("oxygen/src","oxygen/jvm-src","desktop/src"),
-            List.of("Lib/javafx","Lib/lwjgl"),List.of(),"desktop/resources");
+            List.of("lib"),List.of(),"desktop/resources");
         public final String folder,main;
         final List<String> sourceRoots,libraryRoots,vm;
         final String resources;
@@ -24,7 +24,7 @@ public final class IntegratedApplications {
             this.folder=folder;this.main=main;this.sourceRoots=sourceRoots;this.libraryRoots=libraryRoots;this.vm=vm;this.resources=resources;
         }
     }
-    public record Layout(App app,Path original,Path sources,Path cache,Path jdk,boolean adopted,boolean oxygen){}
+    public record Layout(App app,Path original,Path sources,Path cache,Path jdk,boolean adopted,boolean oxygen,Path libraries){}
     public record Launch(Process process,Path log,boolean rebuilt,boolean adopted){}
     private IntegratedApplications(){}
     static Path localDir(Path root)throws IOException{
@@ -57,7 +57,7 @@ public final class IntegratedApplications {
         Path cache=base.resolve("java/out/integrated-apps").resolve(app.folder);
         Path selected=localDir(jdk);
         executable(selected,"java");executable(selected,"javac");
-        return new Layout(app,original,source,cache,selected,use,oxygen);
+        return new Layout(app,original,source,cache,selected,use,oxygen,base.resolve("lib"));
     }
     static Path executable(Path jdk,String name)throws IOException{
         Path path=jdk.resolve("bin").resolve(name+(windows()?".exe":""));
@@ -86,21 +86,43 @@ public final class IntegratedApplications {
         if(paths.isEmpty())throw new IOException("No local Java sources");
         return paths;
     }
+    static boolean javafx(Path jar){return jar.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("javafx");}
+    static boolean runtimeJar(App app,Path jar){
+        String n=jar.getFileName().toString().toLowerCase(Locale.ROOT);
+        if(app==App.GANGLION)return false;
+        if(app==App.CHATTERBOX)return javafx(jar)||n.startsWith("lwjgl");
+        return n.startsWith("lwjgl")||n.startsWith("joml")||n.startsWith("jolt");
+    }
     static List<Path> libraries(Layout layout,boolean compile)throws IOException{
+        if(layout.app==App.GANGLION)return List.of();
+        Path dir=layout.libraries;
+        if(!Files.isDirectory(dir))throw new IOException("Missing merged Playground lib folder (no downloads attempted)");
         List<Path> paths=new ArrayList<>();
-        for(String folder:layout.app.libraryRoots){
-            Path dir=child(layout.original,folder);
-            if(!Files.isDirectory(dir))throw new IOException("Missing local dependency folder: "+folder+" (no downloads attempted)");
-            try(Stream<Path> children=Files.list(dir)){
-                for(Path p:children.filter(x->Files.isRegularFile(x)&&x.getFileName().toString().endsWith(".jar")).sorted().toList()){
-                    String n=p.getFileName().toString().toLowerCase(Locale.ROOT);
-                    if(n.matches(".*-(sources|javadoc)(-|\\.).*")||(compile&&n.matches(".*-natives(-|\\.).*")))continue;
-                    paths.add(p);
+        Map<String,Path> names=new TreeMap<>();
+        try(Stream<Path> children=Files.walk(dir,3)){
+            for(Path p:children.filter(x->Files.isRegularFile(x)&&x.getFileName().toString().endsWith(".jar")).sorted().toList()){
+                String n=p.getFileName().toString().toLowerCase(Locale.ROOT);
+                if(!runtimeJar(layout.app,p)||n.matches(".*-(sources|javadoc)(-|\\.).*")||
+                        (compile&&n.matches(".*-natives(-|\\.).*")))continue;
+                Path old=names.putIfAbsent(n,p);
+                if(old!=null){
+                    if(Files.mismatch(old,p)!=-1)throw new IOException("Conflicting duplicate library: "+n);
+                    continue;
                 }
+                paths.add(p);
             }
         }
-        if(!layout.app.libraryRoots.isEmpty()&&paths.isEmpty())throw new IOException("No local runtime JARs");
-        return paths;
+        if(paths.isEmpty())throw new IOException("No application runtime JARs in merged lib");
+        return List.copyOf(paths);
+    }
+    static List<Path> nativeDirectories(Path lib)throws IOException{
+        Set<Path> dirs=new LinkedHashSet<>();
+        dirs.add(lib);
+        try(Stream<Path> walk=Files.walk(lib,3)){
+            walk.filter(p->Files.isRegularFile(p)&&p.getFileName().toString().toLowerCase(Locale.ROOT).matches(".*\\.(dll|so|dylib)"))
+                .map(Path::getParent).sorted().forEach(dirs::add);
+        }
+        return List.copyOf(dirs);
     }
     static List<Path> resourceFiles(Layout layout)throws IOException{
         String dir=resources(layout.app,layout.sources,layout.oxygen);
@@ -124,14 +146,15 @@ public final class IntegratedApplications {
         List<String> args=new ArrayList<>();args.add(executable(l.jdk,"java").toString());
         args.addAll(l.app.vm);
         if(l.app==App.CHATTERBOX){
-            Path fx=l.original.resolve("Lib/javafx");
-            if(!Files.isRegularFile(fx.resolve("javafx.controls.jar")))throw new IOException("Missing installed JavaFX SDK");
-            args.addAll(List.of("--module-path",fx.toString(),"--add-modules","javafx.controls",
+            List<Path> fx=jars.stream().filter(IntegratedApplications::javafx).toList();
+            if(fx.stream().noneMatch(p->p.getFileName().toString().equalsIgnoreCase("javafx.controls.jar")))
+                throw new IOException("Missing javafx.controls.jar in merged lib");
+            args.addAll(List.of("--module-path",classpath(fx),"--add-modules","javafx.controls",
                     "--enable-native-access=javafx.graphics,ALL-UNNAMED",
-                    "-Djava.library.path="+fx+File.pathSeparator+fx.resolve("bin")));
+                    "-Djava.library.path="+classpath(nativeDirectories(l.libraries))));
         }
         List<Path> cp=new ArrayList<>();cp.add(classes);
-        for(Path jar:jars)if(l.app!=App.CHATTERBOX||!jar.startsWith(l.original.resolve("Lib/javafx")))cp.add(jar);
+        for(Path jar:jars)if(l.app!=App.CHATTERBOX||!javafx(jar))cp.add(jar);
         args.addAll(List.of("-classpath",classpath(cp),l.app.main));
         if(l.app==App.CHATTERBOX&&l.oxygen)args.addAll(List.of("--oxygen-client","--ide-backend=true"));
         return List.copyOf(args);
@@ -139,7 +162,7 @@ public final class IntegratedApplications {
     static void hash(MessageDigest d,String s){d.update(s.getBytes(StandardCharsets.UTF_8));d.update((byte)0);}
     static String fingerprint(Layout l,List<Path> source,List<Path> jars,List<Path> resource)throws Exception{
         MessageDigest d=MessageDigest.getInstance("SHA-256");
-        hash(d,"playground-app-build-1");hash(d,l.app.name());hash(d,l.jdk.toString());
+        hash(d,"playground-app-build-2");hash(d,l.app.name());hash(d,l.jdk.toString());
         Path release=l.jdk.resolve("release");
         if(Files.isRegularFile(release))d.update(Files.readAllBytes(release));
         for(Path p:source){hash(d,l.sources.relativize(p).toString());d.update(Files.readAllBytes(p));}
@@ -209,7 +232,7 @@ public final class IntegratedApplications {
             for(Path file:paths){
                 Path to=staging.resolve(original.relativize(file));Files.createDirectories(to.getParent());Files.copy(file,to);
             }
-            Files.writeString(staging.resolve("PLAYGROUND-SOURCE.txt"),"Local source snapshot from "+app.folder+"\nOriginal runtime resources remain in sibling folder.\nNo Git revision asserted: includes working-tree source. Review before publishing.\n",StandardCharsets.UTF_8);
+            Files.writeString(staging.resolve("PLAYGROUND-SOURCE.txt"),"Local source snapshot from "+app.folder+"\nLibraries are read from Playground lib; original application data and non-source assets stay in sibling folder.\nNo Git revision asserted: includes working-tree source. Review before publishing.\n",StandardCharsets.UTF_8);
             move(staging,target);return target;
         }finally{remove(staging);}
     }
