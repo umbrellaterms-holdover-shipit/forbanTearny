@@ -1,11 +1,26 @@
 package capabilities;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.nio.file.*;
 import java.util.*;
 import shared.Json;
 
+/**
+ * KanbanStore: persists KanbanBoard to JSON using only public API.
+ * 
+ * Design:
+ * - Uses KanbanBoard.createLane/createColumn/createCard (public) for reconstruction.
+ * - Card fields set via createCard(String id, String title, String description,
+ *   List<String> labels, List<ChecklistItem> checklist, List<Comment> comments).
+ * - Dependencies saved via board.getDependencies(cardId) and restored via board.addDependency.
+ * - Placement (lane/column/index) saved via board.getCardLocation and board.getCardsInCell,
+ *   restored via board.moveCard.
+ * - Atomic writes via temp file + atomic move.
+ * 
+ * Known limitations:
+ * - If placement data is missing (old schema), cards are created without placement.
+ * - Invalid placement (missing lane/column) causes IOException.
+ */
 public final class KanbanStore {
     private static final int CURRENT_VERSION = 1;
     private static final String DEFAULT_DIR = System.getProperty("user.home") + "/.forbantearny/kanban";
@@ -95,64 +110,62 @@ public final class KanbanStore {
             cardsList.add(cardToMap(card));
         }
         map.put("cards", cardsList);
-        // dependencies
-        Map<String, Object> depsMap = new LinkedHashMap<>();
-        try {
-            Field depsField = KanbanBoard.class.getDeclaredField("dependencies");
-            depsField.setAccessible(true);
-            Map<String, Set<String>> deps = (Map<String, Set<String>>) depsField.get(board);
-            for (Map.Entry<String, Set<String>> e : deps.entrySet()) {
-                depsMap.put(e.getKey(), new ArrayList<>(e.getValue()));
+        // placement: cardId -> { laneId, columnId, index }
+        Map<String, Object> placementMap = new LinkedHashMap<>();
+        for (KanbanBoard.Card card : board.getCards()) {
+            String cardId = card.getId();
+            KanbanBoard.CardLocation loc = board.getCardLocation(cardId);
+            if (loc != null) {
+                Map<String, Object> pm = new LinkedHashMap<>();
+                pm.put("laneId", loc.getLaneId());
+                pm.put("columnId", loc.getColumnId());
+                // index within cell
+                List<String> cell = board.getCardsInCell(loc.getLaneId(), loc.getColumnId());
+                int idx = cell.indexOf(cardId);
+                pm.put("index", idx);
+                placementMap.put(cardId, pm);
             }
-        } catch (Exception ex) {
-            throw new IOException("Cannot access dependencies field", ex);
         }
-        map.put("dependencies", depsMap);
+        if (!placementMap.isEmpty()) {
+            map.put("placement", placementMap);
+        }
+        // dependencies via public getDependencies per card
+        Map<String, Object> depsMap = new LinkedHashMap<>();
+        for (KanbanBoard.Card card : board.getCards()) {
+            Set<String> deps = board.getDependencies(card.getId());
+            if (!deps.isEmpty()) {
+                depsMap.put(card.getId(), new ArrayList<>(deps));
+            }
+        }
+        if (!depsMap.isEmpty()) {
+            map.put("dependencies", depsMap);
+        }
         return map;
     }
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> cardToMap(KanbanBoard.Card card) throws IOException {
         Map<String, Object> cm = new LinkedHashMap<>();
-        try {
-            Field idF = KanbanBoard.Card.class.getDeclaredField("id");
-            idF.setAccessible(true);
-            cm.put("id", idF.get(card));
-            Field titleF = KanbanBoard.Card.class.getDeclaredField("title");
-            titleF.setAccessible(true);
-            cm.put("title", titleF.get(card));
-            Field descF = KanbanBoard.Card.class.getDeclaredField("description");
-            descF.setAccessible(true);
-            cm.put("description", descF.get(card));
-            Field labelsF = KanbanBoard.Card.class.getDeclaredField("labels");
-            labelsF.setAccessible(true);
-            List<String> labels = (List<String>) labelsF.get(card);
-            cm.put("labels", new ArrayList<>(labels));
-            Field checkF = KanbanBoard.Card.class.getDeclaredField("checklist");
-            checkF.setAccessible(true);
-            List<KanbanBoard.ChecklistItem> check = (List<KanbanBoard.ChecklistItem>) checkF.get(card);
-            List<Map<String, Object>> checkList = new ArrayList<>();
-            for (KanbanBoard.ChecklistItem ci : check) {
-                Map<String, Object> ciMap = new LinkedHashMap<>();
-                ciMap.put("text", ci.getText());
-                ciMap.put("done", ci.isDone());
-                checkList.add(ciMap);
-            }
-            cm.put("checklist", checkList);
-            Field commF = KanbanBoard.Card.class.getDeclaredField("comments");
-            commF.setAccessible(true);
-            List<KanbanBoard.Comment> comments = (List<KanbanBoard.Comment>) commF.get(card);
-            List<Map<String, Object>> commList = new ArrayList<>();
-            for (KanbanBoard.Comment co : comments) {
-                Map<String, Object> coMap = new LinkedHashMap<>();
-                coMap.put("text", co.getText());
-                coMap.put("timestamp", co.getTimestamp());
-                commList.add(coMap);
-            }
-            cm.put("comments", commList);
-        } catch (Exception e) {
-            throw new IOException("Cannot access card fields", e);
+        cm.put("id", card.getId());
+        cm.put("title", card.getTitle());
+        cm.put("description", card.getDescription());
+        cm.put("labels", new ArrayList<>(card.getLabels()));
+        List<Map<String, Object>> checkList = new ArrayList<>();
+        for (KanbanBoard.ChecklistItem ci : card.getChecklist()) {
+            Map<String, Object> ciMap = new LinkedHashMap<>();
+            ciMap.put("text", ci.getText());
+            ciMap.put("done", ci.isDone());
+            checkList.add(ciMap);
         }
+        cm.put("checklist", checkList);
+        List<Map<String, Object>> commList = new ArrayList<>();
+        for (KanbanBoard.Comment co : card.getComments()) {
+            Map<String, Object> coMap = new LinkedHashMap<>();
+            coMap.put("text", co.getText());
+            coMap.put("timestamp", co.getTimestamp());
+            commList.add(coMap);
+        }
+        cm.put("comments", commList);
         return cm;
     }
 
@@ -165,50 +178,21 @@ public final class KanbanStore {
         // lanes
         List<Map<String, String>> lanesMap = (List<Map<String, String>>) map.getOrDefault("lanes", List.of());
         for (Map<String, String> lm : lanesMap) {
-            board.getLanes().add(new KanbanBoard.Lane(lm.get("id"), lm.get("name")));
+            board.createLane(lm.get("id"), lm.get("name"));
         }
         // columns
         List<Map<String, String>> colsMap = (List<Map<String, String>>) map.getOrDefault("columns", List.of());
         for (Map<String, String> cm : colsMap) {
-            board.getColumns().add(new KanbanBoard.Column(cm.get("id"), cm.get("name")));
+            board.createColumn(cm.get("id"), cm.get("name"));
         }
         // cards
         List<Map<String, Object>> cardsMap = (List<Map<String, Object>>) map.getOrDefault("cards", List.of());
         for (Map<String, Object> cm : cardsMap) {
-            board.getCards().add(mapToCard(cm));
-        }
-        // dependencies
-        Map<String, List<String>> depsMap = (Map<String, List<String>>) map.getOrDefault("dependencies", Map.of());
-        try {
-            Field depsField = KanbanBoard.class.getDeclaredField("dependencies");
-            depsField.setAccessible(true);
-            Map<String, Set<String>> deps = (Map<String, Set<String>>) depsField.get(board);
-            for (Map.Entry<String, List<String>> e : depsMap.entrySet()) {
-                deps.put(e.getKey(), new LinkedHashSet<>(e.getValue()));
-            }
-        } catch (Exception e) {
-            throw new IOException("Cannot set dependencies", e);
-        }
-        return board;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static KanbanBoard.Card mapToCard(Map<String, Object> cm) throws IOException {
-        String id = (String) cm.get("id");
-        String title = (String) cm.get("title");
-        if (id == null || title == null) throw new IOException("Card missing id or title");
-        KanbanBoard.Card card = new KanbanBoard.Card(id, title);
-        try {
-            Field descF = KanbanBoard.Card.class.getDeclaredField("description");
-            descF.setAccessible(true);
-            String desc = (String) cm.getOrDefault("description", "");
-            descF.set(card, desc);
-            Field labelsF = KanbanBoard.Card.class.getDeclaredField("labels");
-            labelsF.setAccessible(true);
+            String id = (String) cm.get("id");
+            String title = (String) cm.get("title");
+            if (id == null || title == null) throw new IOException("Card missing id or title");
+            String description = (String) cm.getOrDefault("description", "");
             List<String> labels = (List<String>) cm.getOrDefault("labels", List.of());
-            labelsF.set(card, new ArrayList<>(labels));
-            Field checkF = KanbanBoard.Card.class.getDeclaredField("checklist");
-            checkF.setAccessible(true);
             List<Map<String, Object>> checkIn = (List<Map<String, Object>>) cm.getOrDefault("checklist", List.of());
             List<KanbanBoard.ChecklistItem> checklist = new ArrayList<>();
             for (Map<String, Object> ciMap : checkIn) {
@@ -216,9 +200,6 @@ public final class KanbanStore {
                 boolean done = Boolean.TRUE.equals(ciMap.get("done"));
                 checklist.add(new KanbanBoard.ChecklistItem(text, done));
             }
-            checkF.set(card, checklist);
-            Field commF = KanbanBoard.Card.class.getDeclaredField("comments");
-            commF.setAccessible(true);
             List<Map<String, Object>> commIn = (List<Map<String, Object>>) cm.getOrDefault("comments", List.of());
             List<KanbanBoard.Comment> comments = new ArrayList<>();
             for (Map<String, Object> coMap : commIn) {
@@ -226,10 +207,41 @@ public final class KanbanStore {
                 long ts = ((Number) coMap.get("timestamp")).longValue();
                 comments.add(new KanbanBoard.Comment(text, ts));
             }
-            commF.set(card, comments);
-        } catch (Exception e) {
-            throw new IOException("Cannot set card fields", e);
+            board.createCard(id, title, description, labels, checklist, comments);
         }
-        return card;
+        // placement
+        Map<String, Map<String, Object>> placementMap = (Map<String, Map<String, Object>>) map.getOrDefault("placement", Map.of());
+        for (Map.Entry<String, Map<String, Object>> entry : placementMap.entrySet()) {
+            String cardId = entry.getKey();
+            Map<String, Object> pm = entry.getValue();
+            String laneId = (String) pm.get("laneId");
+            String columnId = (String) pm.get("columnId");
+            int index = ((Number) pm.get("index")).intValue();
+            if (laneId == null || columnId == null) {
+                throw new IOException("Invalid placement for card " + cardId);
+            }
+            // Validate lane and column exist
+            boolean laneExists = false;
+            for (KanbanBoard.Lane l : board.getLanes()) {
+                if (l.getId().equals(laneId)) { laneExists = true; break; }
+            }
+            boolean colExists = false;
+            for (KanbanBoard.Column c : board.getColumns()) {
+                if (c.getId().equals(columnId)) { colExists = true; break; }
+            }
+            if (!laneExists || !colExists) {
+                throw new IOException("Placement references unknown lane or column for card " + cardId);
+            }
+            board.moveCard(cardId, laneId, columnId, index);
+        }
+        // dependencies
+        Map<String, List<String>> depsMap = (Map<String, List<String>>) map.getOrDefault("dependencies", Map.of());
+        for (Map.Entry<String, List<String>> entry : depsMap.entrySet()) {
+            String from = entry.getKey();
+            for (String to : entry.getValue()) {
+                board.addDependency(from, to);
+            }
+        }
+        return board;
     }
 }

@@ -2,6 +2,7 @@ package toys;
 
 import capabilities.CorpusExploration;
 import capabilities.NativeCorpus;
+import capabilities.NativeLatestWork;
 import shared.Theme;
 import shared.UsageTelemetry;
 import javax.swing.*;
@@ -31,8 +32,12 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
     private Passage passage;
     private volatile long version;
     private volatile boolean closed;
-    private boolean running,changing;
-    private Runnable pending;
+    private boolean changing;
+    private final NativeLatestWork latestWork=new NativeLatestWork();
+
+    // Exception used internally to signal that a task was superseded or cancelled.
+    private static final class CancellationException extends RuntimeException {}
+
     GermariumLibrary(JFrame frame,Consumer<Passage> growAction,Consumer<Passage> feedAction,Consumer<Passage> aAction,Consumer<Passage> bAction){
         super(new BorderLayout(8,8));this.frame=frame;this.growAction=growAction;this.feedAction=feedAction;this.aAction=aAction;this.bAction=bAction;
         setBackground(Theme.PANEL);setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.BORDER),new EmptyBorder(10,10,10,10)));
@@ -108,30 +113,49 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
         try{return Path.of(source).getFileName().toString();}catch(RuntimeException e){return source;}
     }
     private static String elide(String text,int length){String flat=text.replaceAll("\\s+"," ");return flat.length()>length?flat.substring(0,length-1)+"…":flat;}
-    // Only one outstanding index operation. New clicks replace the pending request;
-    // completed older requests cannot overwrite a more recent selection.
+
+    // Submits a cancellable latest-work request via NativeLatestWork.
+    // Only the most recent submission (by version) will dispatch its result.
+    // CancellationException is used internally to silently discard stale tasks.
     private <T> void submit(String message,String operation,Callable<T> job,Consumer<T> success){
-        if(closed)return;long request=++version;state.setText(message);
-        pending=()->{
-            running=true;new SwingWorker<T,Void>(){
-                protected T doInBackground()throws Exception{
-                    long start=System.nanoTime();boolean ok=false,cancelled=false;
-                    try{T result=job.call();ok=true;return result;}
-                    catch(java.util.concurrent.CancellationException e){cancelled=true;throw e;}
-                    finally{if(!cancelled)UsageTelemetry.nativeOperation(frame,operation,false,ok,(System.nanoTime()-start)/1_000_000);}
+        if(closed)return;
+        long ticket=++version;
+        state.setText(message);
+        latestWork.submit(()->{
+            if(closed||version!=ticket)throw new CancellationException();
+            long start=System.nanoTime();boolean ok=false;
+            try{
+                T result=job.call();
+                ok=true;
+                return result;
+            }finally{
+                if(!closed&&version==ticket)
+                    UsageTelemetry.nativeOperation(frame,operation,false,ok,(System.nanoTime()-start)/1_000_000);
+            }
+        },result->{
+            // Dispatcher runs on worker thread; forward to EDT.
+            SwingUtilities.invokeLater(()->{
+                if(!closed&&version==ticket)success.accept(result);
+            });
+        },error->{
+            if(error instanceof CancellationException)return;
+            SwingUtilities.invokeLater(()->{
+                if(!closed&&version==ticket){
+                    Throwable cause=error.getCause()==null?error:error.getCause();
+                    state.setText("Library error: "+cause.getMessage());
+                    clearReader("The shared index could not complete this request. Try Search again.");
+                    UsageTelemetry.reportFailure(frame,"native-result",cause);
                 }
-                protected void done(){
-                    try{
-                        if(!closed&&request==version)success.accept(get());
-                    }catch(Exception e){
-                        if(!closed&&request==version){Throwable cause=e.getCause()==null?e:e.getCause();state.setText("Library error: "+cause.getMessage());clearReader("The shared index could not complete this request. Try Search again.");UsageTelemetry.reportFailure(frame,"native-result",cause);}
-                    }finally{running=false;drain();}
-                }
-            }.execute();
-        };drain();
+            });
+        });
     }
-    private void drain(){if(!closed&&!running&&pending!=null){Runnable next=pending;pending=null;next.run();}}
-    public void close(){closed=true;version++;pending=null;}
+
+    public void close(){
+        closed=true;
+        version++; // invalidate any in-flight tasks
+        latestWork.close();
+    }
+
     private static final class ResultRenderer extends JPanel implements ListCellRenderer<Map<String,Object>> {
         private final JLabel heading=new JLabel(),detail=new JLabel(),preview=new JLabel();
         ResultRenderer(){

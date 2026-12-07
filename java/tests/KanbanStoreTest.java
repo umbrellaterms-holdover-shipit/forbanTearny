@@ -2,12 +2,18 @@ package tests;
 
 import capabilities.KanbanBoard;
 import capabilities.KanbanStore;
-import shared.Json;
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.nio.file.*;
 import java.util.*;
 
+/**
+ * KanbanStoreTest – verifies roundtrip persistence via public API only.
+ *
+ * Uses KanbanBoard.createLane/createColumn/createCard (with all fields) and
+ * board.addDependency/board.moveCard for placement.  No direct Card mutators
+ * (they are not public).  Dependencies verified via board.getDependencies.
+ * Placement verified via board.getCardLocation and board.getCardsInCell.
+ */
 public final class KanbanStoreTest {
     private KanbanStoreTest() {}
 
@@ -35,23 +41,36 @@ public final class KanbanStoreTest {
 
     private static void testRoundtripAllFields(Path path) throws Exception {
         KanbanBoard board = new KanbanBoard("board-1", "Test Board");
-        board.getLanes().add(new KanbanBoard.Lane("lane-a", "Backlog"));
-        board.getLanes().add(new KanbanBoard.Lane("lane-b", "In Progress"));
-        board.getColumns().add(new KanbanBoard.Column("col-1", "To Do"));
-        board.getColumns().add(new KanbanBoard.Column("col-2", "Done"));
-        KanbanBoard.Card card = new KanbanBoard.Card("card-1", "Setup CI");
-        setCardField(card, "description", "Continuous integration pipeline");
-        setCardField(card, "labels", new ArrayList<>(List.of("devops", "high")));
-        setCardField(card, "checklist", new ArrayList<>(List.of(
-            new KanbanBoard.ChecklistItem("Install tools", true),
-            new KanbanBoard.ChecklistItem("Configure", false)
-        )));
-        setCardField(card, "comments", new ArrayList<>(List.of(
-            new KanbanBoard.Comment("Started", 1700000000000L),
-            new KanbanBoard.Comment("Blocked", 1700000100000L)
-        )));
-        board.getCards().add(card);
-        setDependencies(board, Map.of("card-1", Set.of("card-2")));
+        board.createLane("lane-a", "Backlog");
+        board.createLane("lane-b", "In Progress");
+        board.createColumn("col-1", "To Do");
+        board.createColumn("col-2", "Done");
+
+        // Create dependency target first
+        board.createCard("card-2", "Dependency target");
+
+        // Build card-1 with all fields
+        List<KanbanBoard.ChecklistItem> checklist = new ArrayList<>();
+        checklist.add(new KanbanBoard.ChecklistItem("Install tools", true));
+        checklist.add(new KanbanBoard.ChecklistItem("Configure", false));
+
+        List<KanbanBoard.Comment> comments = new ArrayList<>();
+        comments.add(new KanbanBoard.Comment("Started", 1700000000000L));
+        comments.add(new KanbanBoard.Comment("Blocked", 1700000100000L));
+
+        List<String> labels = new ArrayList<>();
+        labels.add("devops");
+        labels.add("high");
+
+        board.createCard("card-1", "Setup CI",
+                "Continuous integration pipeline",
+                labels, checklist, comments);
+
+        // Add dependency
+        board.addDependency("card-1", "card-2");
+
+        // Place card-1 in lane-a, col-1 at index 0
+        board.moveCard("card-1", "lane-a", "col-1", 0);
 
         KanbanStore.save(board, path);
         KanbanBoard loaded = KanbanStore.load(path);
@@ -63,47 +82,62 @@ public final class KanbanStoreTest {
         assertEquals("Backlog", loaded.getLanes().get(0).getName());
         assertEquals(2, loaded.getColumns().size());
         assertEquals("col-2", loaded.getColumns().get(1).getId());
-        assertEquals(1, loaded.getCards().size());
+        assertEquals(2, loaded.getCards().size());
 
-        KanbanBoard.Card loadedCard = loaded.getCards().get(0);
-        assertEquals("card-1", loadedCard.getId());
-        assertEquals("Setup CI", loadedCard.getTitle());
-        assertEquals("Continuous integration pipeline", getCardField(loadedCard, "description"));
-        List<String> labels = getCardField(loadedCard, "labels");
-        assertEquals(2, labels.size());
-        assertEquals("devops", labels.get(0));
-        assertEquals("high", labels.get(1));
-        List<KanbanBoard.ChecklistItem> checklist = getCardField(loadedCard, "checklist");
-        assertEquals(2, checklist.size());
-        assertEquals("Install tools", checklist.get(0).getText());
-        assertEquals(true, checklist.get(0).isDone());
-        assertEquals(false, checklist.get(1).isDone());
-        List<KanbanBoard.Comment> comments = getCardField(loadedCard, "comments");
-        assertEquals(2, comments.size());
-        assertEquals("Started", comments.get(0).getText());
-        assertEquals(1700000000000L, comments.get(0).getTimestamp());
-        assertEquals("Blocked", comments.get(1).getText());
-        assertEquals(1700000100000L, comments.get(1).getTimestamp());
+        // Locate cards by id (order may vary)
+        KanbanBoard.Card card1 = null;
+        KanbanBoard.Card card2 = null;
+        for (KanbanBoard.Card c : loaded.getCards()) {
+            if (c.getId().equals("card-1")) card1 = c;
+            if (c.getId().equals("card-2")) card2 = c;
+        }
+        if (card1 == null || card2 == null) throw new AssertionError("Missing cards");
 
-        Map<String, Set<String>> deps = getDependencies(loaded);
-        assertEquals(Set.of("card-2"), deps.get("card-1"));
+        assertEquals("Setup CI", card1.getTitle());
+        assertEquals("Continuous integration pipeline", card1.getDescription());
+        List<String> loadedLabels = card1.getLabels();
+        assertEquals(2, loadedLabels.size());
+        assertEquals("devops", loadedLabels.get(0));
+        assertEquals("high", loadedLabels.get(1));
+        List<KanbanBoard.ChecklistItem> loadedChecklist = card1.getChecklist();
+        assertEquals(2, loadedChecklist.size());
+        assertEquals("Install tools", loadedChecklist.get(0).getText());
+        assertEquals(true, loadedChecklist.get(0).isDone());
+        assertEquals(false, loadedChecklist.get(1).isDone());
+        List<KanbanBoard.Comment> loadedComments = card1.getComments();
+        assertEquals(2, loadedComments.size());
+        assertEquals("Started", loadedComments.get(0).getText());
+        assertEquals(1700000000000L, loadedComments.get(0).getTimestamp());
+        assertEquals("Blocked", loadedComments.get(1).getText());
+        assertEquals(1700000100000L, loadedComments.get(1).getTimestamp());
+
+        // Verify dependencies
+        Set<String> deps = loaded.getDependencies("card-1");
+        assertEquals(1, deps.size());
+        assertEquals(true, deps.contains("card-2"));
+
+        // Verify placement
+        KanbanBoard.CardLocation loc = loaded.getCardLocation("card-1");
+        if (loc == null) throw new AssertionError("Card-1 not placed");
+        assertEquals("lane-a", loc.getLaneId());
+        assertEquals("col-1", loc.getColumnId());
+        List<String> cell = loaded.getCardsInCell("lane-a", "col-1");
+        assertEquals(1, cell.size());
+        assertEquals("card-1", cell.get(0));
     }
 
     private static void testOrderPreservation(Path path) throws Exception {
         KanbanBoard board = new KanbanBoard("order", "Order Test");
-        board.getLanes().add(new KanbanBoard.Lane("z", "Z"));
-        board.getLanes().add(new KanbanBoard.Lane("a", "A"));
-        board.getColumns().add(new KanbanBoard.Column("c2", "Second"));
-        board.getColumns().add(new KanbanBoard.Column("c1", "First"));
-        KanbanBoard.Card card1 = new KanbanBoard.Card("b", "Beta");
-        KanbanBoard.Card card2 = new KanbanBoard.Card("a", "Alpha");
-        board.getCards().add(card1);
-        board.getCards().add(card2);
+        board.createLane("z", "Z");
+        board.createLane("a", "A");
+        board.createColumn("c2", "Second");
+        board.createColumn("c1", "First");
+        board.createCard("b", "Beta");
+        board.createCard("a", "Alpha");
 
         KanbanStore.save(board, path);
         KanbanBoard loaded = KanbanStore.load(path);
 
-        // Check insertion order
         assertEquals("z", loaded.getLanes().get(0).getId());
         assertEquals("a", loaded.getLanes().get(1).getId());
         assertEquals("c2", loaded.getColumns().get(0).getId());
@@ -114,17 +148,16 @@ public final class KanbanStoreTest {
 
     private static void testUnicode(Path path) throws Exception {
         KanbanBoard board = new KanbanBoard("uni", "测试");
-        board.getLanes().add(new KanbanBoard.Lane("l1", "🚀"));
-        KanbanBoard.Card card = new KanbanBoard.Card("c1", "日本語");
-        setCardField(card, "description", "Emoji: 😊");
-        board.getCards().add(card);
+        board.createLane("l1", "🚀");
+        board.createCard("c1", "日本語", "Emoji: 😊",
+                List.of(), List.of(), List.of());
 
         KanbanStore.save(board, path);
         KanbanBoard loaded = KanbanStore.load(path);
         assertEquals("测试", loaded.getName());
         assertEquals("🚀", loaded.getLanes().get(0).getName());
         assertEquals("日本語", loaded.getCards().get(0).getTitle());
-        assertEquals("Emoji: 😊", getCardField(loaded.getCards().get(0), "description"));
+        assertEquals("Emoji: 😊", loaded.getCards().get(0).getDescription());
     }
 
     private static void testMalformedJson(Path path) throws Exception {
@@ -138,11 +171,12 @@ public final class KanbanStoreTest {
     }
 
     private static void testBadSchema(Path path) throws Exception {
+        // Valid schema
         Files.writeString(path, "{\"version\":1,\"boards\":[{\"boardId\":\"b\",\"name\":\"B\"}]}");
         KanbanBoard loaded = KanbanStore.load(path);
         assertEquals("b", loaded.getBoardId());
         assertEquals("B", loaded.getName());
-        // Valid schema should load. Bad schema means missing boardId or name
+        // Missing boardId
         Files.writeString(path, "{\"version\":1,\"boards\":[{\"name\":\"NoId\"}]}");
         try {
             KanbanStore.load(path);
@@ -150,8 +184,6 @@ public final class KanbanStoreTest {
         } catch (IOException e) {
             // expected
         }
-        // Also test that valid file is not overwritten on failed load
-        // (The file already has the bad content, so it's already corrupted; but test that save doesn't corrupt)
     }
 
     private static void testMissingBoard(Path path) throws Exception {
@@ -167,27 +199,26 @@ public final class KanbanStoreTest {
     private static void testDeepNesting(Path path) throws Exception {
         KanbanBoard board = new KanbanBoard("deep", "Deep Test");
         for (int i = 0; i < 50; i++) {
-            KanbanBoard.Card card = new KanbanBoard.Card("c" + i, "Card " + i);
-            List<KanbanBoard.ChecklistItem> cl = new ArrayList<>();
+            List<KanbanBoard.ChecklistItem> checklist = new ArrayList<>();
             for (int j = 0; j < 10; j++) {
-                cl.add(new KanbanBoard.ChecklistItem("Item " + j, j % 2 == 0));
+                checklist.add(new KanbanBoard.ChecklistItem("Item " + j, j % 2 == 0));
             }
-            setCardField(card, "checklist", cl);
-            board.getCards().add(card);
+            board.createCard("c" + i, "Card " + i, "",
+                    List.of(), checklist, List.of());
         }
         KanbanStore.save(board, path);
         KanbanBoard loaded = KanbanStore.load(path);
         assertEquals(50, loaded.getCards().size());
-        assertEquals(10, ((List<KanbanBoard.ChecklistItem>) getCardField(loaded.getCards().get(0), "checklist")).size());
+        assertEquals(10, loaded.getCards().get(0).getChecklist().size());
     }
 
     private static void testMultipleBoardsInFile(Path path) throws Exception {
-        // Save one board, then manually add a second board to file and verify load still reads first.
         KanbanBoard board = new KanbanBoard("first", "First Board");
         KanbanStore.save(board, path);
-        // Add second board via direct file manipulation (testing that load picks first)
+        // Add second board via direct file manipulation
         String content = Files.readString(path);
-        content = content.replace("\"boards\":[", "\"boards\":[{\"boardId\":\"second\",\"name\":\"Second\"},");
+        content = content.replace("\"boards\":[",
+                "\"boards\":[{\"boardId\":\"second\",\"name\":\"Second\"},");
         Files.writeString(path, content);
         KanbanBoard loaded = KanbanStore.load(path);
         assertEquals("first", loaded.getBoardId());
@@ -209,16 +240,12 @@ public final class KanbanStoreTest {
     }
 
     private static void testFailedSavePreservesOriginal(Path path) throws Exception {
-        // Save a valid board
         KanbanBoard original = new KanbanBoard("orig", "Original");
-        original.getLanes().add(new KanbanBoard.Lane("l1", "Lane"));
+        original.createLane("l1", "Lane");
         KanbanStore.save(original, path);
         String originalContent = Files.readString(path);
 
-        // Now simulate a failed save by making parent read-only? That's tricky in portable Java.
-        // Instead we test that a corrupt board (causing exception during serialization) does not overwrite.
-        // But KanbanBoard serialization doesn't throw on normal data; we can test the atomic move: if temp file can't be moved,
-        // original remains. Simulate by making the target a directory.
+        // Simulate failed save by making target a directory
         Path dirPath = path.resolveSibling("isadir");
         Files.createDirectories(dirPath);
         try {
@@ -227,37 +254,8 @@ public final class KanbanStoreTest {
         } catch (IOException e) {
             // expected
         }
-        // Original file unchanged
         assertEquals(originalContent, Files.readString(path));
         Files.deleteIfExists(dirPath);
-    }
-
-    // Reflection helpers
-    private static void setCardField(KanbanBoard.Card card, String fieldName, Object value) throws Exception {
-        Field f = KanbanBoard.Card.class.getDeclaredField(fieldName);
-        f.setAccessible(true);
-        f.set(card, value);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T> T getCardField(KanbanBoard.Card card, String fieldName) throws Exception {
-        Field f = KanbanBoard.Card.class.getDeclaredField(fieldName);
-        f.setAccessible(true);
-        return (T) f.get(card);
-    }
-
-    private static void setDependencies(KanbanBoard board, Map<String, Set<String>> deps) throws Exception {
-        Field f = KanbanBoard.class.getDeclaredField("dependencies");
-        f.setAccessible(true);
-        Map<String, Set<String>> existing = (Map<String, Set<String>>) f.get(board);
-        existing.putAll(deps);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Set<String>> getDependencies(KanbanBoard board) throws Exception {
-        Field f = KanbanBoard.class.getDeclaredField("dependencies");
-        f.setAccessible(true);
-        return (Map<String, Set<String>>) f.get(board);
     }
 
     private static void assertEquals(Object expected, Object actual) {
