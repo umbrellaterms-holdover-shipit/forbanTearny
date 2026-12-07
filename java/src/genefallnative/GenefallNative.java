@@ -128,9 +128,9 @@ public final class GenefallNative {
     final Map<Key,GpuMesh> meshes=new LinkedHashMap<>();final ArrayList<Key> active=new ArrayList<>();
     final ArrayDeque<Key> pending=new ArrayDeque<>();final Render06.Frustum frustum=new Render06.Frustum();
     final Set<Integer> down=new HashSet<>();
-    long window;int program;GpuMesh living;
+    long window;int program;GpuMesh living;GenefallPhysics physics;V safeEye;boolean jumpPress;
     int camera,eye,opacity,offset,rotation,textures;
-    double x=85,y=50,z=-30,yaw=-.25,pitch=-.13,lastX,lastY;boolean mouseReady,fly=true,paused;
+    double x=85,y=50,z=-30,yaw=-.25,pitch=-.13,lastX,lastY;boolean mouseReady,fly=false,paused;
     double nextPlants,nextTitle,nextMove,nextLook;boolean dirtyPlants=true;Key center;
     GenefallNative(byte[] seed,BooleanSupplier stop,Consumer<String> status,Events events){world=new World(seed);this.stop=stop;this.status=status;this.events=events;}
     public static void run(byte[] seed,BooleanSupplier stop,Consumer<String> status,Events events){new GenefallNative(seed,stop,status,events).play();}
@@ -146,7 +146,9 @@ public final class GenefallNative {
             program=program(VERTEX,FRAGMENT);camera=glGetUniformLocation(program,"camera");eye=glGetUniformLocation(program,"eyePos");
             opacity=glGetUniformLocation(program,"opacity");offset=glGetUniformLocation(program,"regionOffset");rotation=glGetUniformLocation(program,"objectRotation");textures=glGetUniformLocation(program,"useTextures");
             living=new GpuMesh();glEnable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);
-            y=world.surface(x,z)+9;world.plant(x+7,z+14,world.pool.root());
+            try{GenefallPhysics.loadNative();}catch(java.io.IOException e){throw new IllegalStateException(e.getMessage(),e);}
+            y=world.surface(x,z)+GenefallPhysics.EYE+2;safeEye=new V(x,y,z);physics=new GenefallPhysics(safeEye,true);
+            world.plant(x+7,z+14,world.pool.root());
             var starter=world.forests.get(World.key(x+7,z+14));if(starter!=null&&!starter.isEmpty()){Tree t=starter.get(starter.size()-1);t.age=18;t.nextFruit=19;}
             glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
             glfwSetCursorPosCallback(window,(w,mx,my)->{if(mouseReady){if(glfwGetTime()>=nextLook&&(Math.abs(mx-lastX)+Math.abs(my-lastY)>0)){nextLook=glfwGetTime()+.5;report("look",false,true,0);}yaw+=(mx-lastX)*.0025;pitch=Math.max(-1.45,Math.min(1.45,pitch-(my-lastY)*.0025));}lastX=mx;lastY=my;mouseReady=true;});
@@ -160,18 +162,20 @@ public final class GenefallNative {
                     case GLFW_KEY_G->harvest(true);
                     case GLFW_KEY_Q->{world.selected--;report("select",false,true,0);}
                     case GLFW_KEY_E->{world.selected++;report("select",false,true,0);}
-                    case GLFW_KEY_TAB->{fly=!fly;if(!fly)y=world.surface(x,z)+2;report("fly",false,true,0);}
+                    case GLFW_KEY_TAB->toggleFlight();
+                    case GLFW_KEY_SPACE->{if(!fly){jumpPress=true;report("jump",false,true,0);}}
+                    case GLFW_KEY_R->{recover();}
                     case GLFW_KEY_P->{paused=!paused;report("pause",false,true,0);}
                     default->{}
                 }
             });
             events.event("native-focus",true,glfwGetWindowAttrib(window,GLFW_FOCUSED)==GLFW_TRUE,0);
-            status.accept("World open. WASD · mouse look · Space/C fly · Tab walk · F plant · H harvest · G scatter · Q/E seed · P pause · Esc close");
+            status.accept("World open. WASD · mouse look · Shift sprint · Space jump · Tab flight · R recover · F plant · H harvest · G scatter · Q/E seed · P pause · Esc close");
             Matrix4f matrix=new Matrix4f();float[] values=new float[16];int[] w={0},h={0};
             double last=glfwGetTime();
             while(!stop.getAsBoolean()&&!glfwWindowShouldClose(window)){
                 glfwPollEvents();double now=glfwGetTime(),dt=Math.min(.075,Math.max(0,now-last));last=now;
-                move(dt,now);stream();if(!paused){int fruit=world.tick(dt,active);if(fruit>0){report("fruit",true,true,0);dirtyPlants=true;}}
+                stream();move(dt,now);if(!paused){int fruit=world.tick(dt,active);if(fruit>0){report("fruit",true,true,0);dirtyPlants=true;}}
                 if(dirtyPlants||now>=nextPlants){updateLiving();dirtyPlants=false;nextPlants=now+.22;}
                 if(now>=nextTitle){nextTitle=now+.4;String s=String.format(Locale.ROOT,"Genefall | %d Keflexes | seed %d | %d fruit | %.2f seeds/fruit | %s | F plant H harvest G scatter",world.pool.genes.size(),world.selected().id,world.fruitCount,world.fruitCount==0?0:world.seedCount/(double)world.fruitCount,fly?"FLY":"WALK");glfwSetWindowTitle(window,s);}
                 glfwGetFramebufferSize(window,w,h);if(w[0]<=0||h[0]<=0){glfwWaitEventsTimeout(.08);continue;}
@@ -192,6 +196,7 @@ public final class GenefallNative {
             report("close",false,true,0);events.event("native-focus",true,false,0);
             status.accept("World closed. Explore Genefall to start a new session.");
         }finally{
+            if(physics!=null)physics.close();
             if(context){for(GpuMesh m:meshes.values())m.close();if(living!=null)living.close();if(program!=0)glDeleteProgram(program);GL.setCapabilities(null);}
             if(window!=0){org.lwjgl.glfw.Callbacks.glfwFreeCallbacks(window);glfwDestroyWindow(window);}
             glfwTerminate();glfwSetErrorCallback(null);errors.free();
@@ -199,22 +204,43 @@ public final class GenefallNative {
     }
     V aim(){return new V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));}
     boolean key(int key){return down.contains(key);}
+    boolean collisionReady(double x,double z){
+        for(double dx:new double[]{-2,0,2})for(double dz:new double[]{-2,0,2})if(!physics.ready(World.key(x+dx,z+dz)))return false;
+        return true;
+    }
+    void recover(){
+        if(safeEye==null)return;x=safeEye.x();y=safeEye.y();z=safeEye.z();physics.resetPlayer(safeEye);fly=false;jumpPress=false;report("recover",false,true,0);
+    }
+    void toggleFlight(){
+        if(!fly){fly=true;jumpPress=false;report("fly",false,true,0);return;}
+        // Return to the last physical location rather than teleport a capsule
+        // into an arbitrary solid point selected while flying.
+        V eye=physics.playerEye();
+        if(!collisionReady(eye.x(),eye.z())){recover();return;}
+        x=eye.x();y=eye.y();z=eye.z();fly=false;physics.resetPlayer(eye);report("fly",false,true,0);
+    }
     void move(double dt,double now){
         double a=(key(GLFW_KEY_D)?1:0)-(key(GLFW_KEY_A)?1:0),b=(key(GLFW_KEY_W)?1:0)-(key(GLFW_KEY_S)?1:0);
-        double speed=key(GLFW_KEY_LEFT_SHIFT)?36:15;
-        if(a!=0||b!=0){double l=Math.max(1,Math.hypot(a,b));x+=(Math.cos(yaw)*a+Math.sin(yaw)*b)*speed*dt/l;z+=(-Math.sin(yaw)*a+Math.cos(yaw)*b)*speed*dt/l;}
+        boolean sprint=key(GLFW_KEY_LEFT_SHIFT);double speed=fly?(sprint?36:15):(sprint?8:4.5);
+        double l=Math.max(1,Math.hypot(a,b)),dx=(Math.cos(yaw)*a+Math.sin(yaw)*b)*speed/l,dz=(-Math.sin(yaw)*a+Math.cos(yaw)*b)*speed/l;
         double vertical=(key(GLFW_KEY_SPACE)?1:0)-(key(GLFW_KEY_C)?1:0);
-        if(fly)y+=vertical*speed*dt;else if(a!=0||b!=0)y=world.surface(x,z)+2;
-        if((a!=0||b!=0||vertical!=0)&&now>=nextMove){nextMove=now+.5;report("move",false,true,0);}
+        if(fly){x+=dx*dt;z+=dz*dt;y+=vertical*speed*dt;}
+        else{
+            boolean ready=collisionReady(x,z);if(!collisionReady(x+dx*.2,z+dz*.2)){dx=0;dz=0;}
+            V eye=physics.advance(dt,dx,dz,jumpPress,ready,false);jumpPress=false;x=eye.x();y=eye.y();z=eye.z();
+            if(y<Genefall.LOW-8||!Double.isFinite(y)){recover();return;}
+            if(ready&&physics.grounded())safeEye=eye;
+        }
+        if((a!=0||b!=0||fly&&vertical!=0)&&now>=nextMove){nextMove=now+.5;report(sprint?"sprint":"move",false,true,0);}
     }
     void stream(){
         Key k=World.key(x,z);
         if(!k.equals(center)){center=k;active.clear();pending.clear();
             for(int r=0;r<=2;r++)for(int dz=-r;dz<=r;dz++)for(int dx=-r;dx<=r;dx++){
                 if(Math.max(Math.abs(dx),Math.abs(dz))!=r)continue;Key q=new Key(k.x()+dx,k.z()+dz);active.add(q);if(!meshes.containsKey(q))pending.add(q);}
-            var it=meshes.entrySet().iterator();while(it.hasNext()){var e=it.next();if(!active.contains(e.getKey())){e.getValue().close();it.remove();}}dirtyPlants=true;
+            var it=meshes.entrySet().iterator();while(it.hasNext()){var e=it.next();if(!active.contains(e.getKey())){physics.removeTerrain(e.getKey());e.getValue().close();it.remove();}}dirtyPlants=true;
         }
-        if(!pending.isEmpty()){Key q=pending.remove();long t=System.nanoTime();Chunk chunk=world.chunk(q);
+        if(!pending.isEmpty()){Key q=pending.remove();long t=System.nanoTime();Chunk chunk=world.chunk(q);physics.terrain(chunk);
             GpuMesh mesh=new GpuMesh();mesh.upload(pack(chunk.faces(),q.x()*Genefall.CHUNK,q.z()*Genefall.CHUNK),GL_STATIC_DRAW);meshes.put(q,mesh);dirtyPlants=true;report("chunk",true,true,(System.nanoTime()-t)/1_000_000);}
     }
     void plant(){

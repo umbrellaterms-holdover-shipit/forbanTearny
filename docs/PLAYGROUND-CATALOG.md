@@ -175,3 +175,7 @@ User explicitly directs copying code into forbanTearny, assuming the local lib d
 - Ant Colony native replacement: capabilities/AntColony.java, AntWorkspace.java, AntInference.java, shared/RepositoryRoot.java. Existing GUI uses NativeToy, no Python bridge. Native receipts, compiler, full ignored archives. Native regression test added.
 
 - Shared Playground settings: java/src/shared/PlaygroundSettings.java and PlaygroundCredentials.java, common Theme.frame Settings header button, shared OpenRouter key precedence for Java/Python, fixed telemetry settings operations, local ignored credential storage. Native credential test and Python precedence tests.
+
+## Genefall Build 2.2a — physical player
+
+Extracted Maritime Age Jolt04 native loader, physics filters, mesh bodies, CharacterVirtual capsule and ground/jump/extendedUpdate mechanics into GenefallPhysics. Native player starts grounded; walk 4.5 m/s, sprint 8 m/s, jump, gravity and true mesh collision. River render faces excluded from collision. Collision readiness gates movement; creative flight returns to prior physical location or known safe recovery. R recovers. Added reusable bone/hinge/force operations for next checkpoint. Existing local Jolt 8.0.0 jars required. Telemetry adds jump/sprint/recovery fixed IDs. No native execution, full javac or frame-rate verification yet; synchronous chunk generation remains. Player and creature contexts will be separate. Partial Build 2, not a completed playable milestone.

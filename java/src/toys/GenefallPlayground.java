@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Ordinary IDEA application using the copied renderer and the project's local lib directory. */
 public final class GenefallPlayground{
     final JFrame frame=new JFrame("Genefall");
-    final JLabel status=Theme.caption(""),help=Theme.caption("WASD move · mouse look · F plant · H harvest · G scatter · Q/E select seed · Esc close");
+    final JLabel status=Theme.caption(""),help=Theme.caption("WASD walk · Shift sprint · Space jump · Tab flight · F plant · H harvest · G scatter · Q/E select seed · Esc close");
     final AtomicBoolean stop=new AtomicBoolean();
     static final AtomicBoolean runtimeBusy=new AtomicBoolean();
     byte[] seed=Genefall.starter();
