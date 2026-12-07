@@ -578,7 +578,7 @@ public class GanglionTest {
         var scarce=GraphGrowth.grow(List.of(mic),5,4800,new Random(3));check(scarce.added().stream().allMatch(n->n.input()!=null&&(Set.of("Delay","Repeat").contains(n.kind())||n.function()!=null)));
         try{GraphGrowth.grow(List.of(),1,4800,new Random());throw new AssertionError("Missing source");}catch(IllegalArgumentException expected){}
         var longBlock=GraphGrowth.grow(List.of(mic),20,240000,new Random(6));check(longBlock.nodes().size()==21);
-        check(Ganglion.PALETTE_KINDS.equals(List.of("Microphone","Webcam","WAV","Keflex","Conv1D","Dense","Observe","Mixer","Gain","Delay","Repeat")));
+        check(Ganglion.PALETTE_KINDS.equals(List.of("Body Sensors","Muscle Output","Concatenate","Microphone","Webcam","WAV","Keflex","Conv1D","Dense","Observe","Mixer","Gain","Delay","Repeat")));
         byte[] audio=AudioOutput.sonified(new float[]{-1,1},new int[]{2},480);check(audio.length==960&&audio[0]==0&&audio[1]==(byte)128&&audio[958]==(byte)255&&audio[959]==127);
     }
     static void repeatNodes()throws Exception{
