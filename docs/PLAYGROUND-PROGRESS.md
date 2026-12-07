@@ -137,3 +137,7 @@ Launch lifecycle follow-up: one native world at a time per JVM, reusable classlo
 ## Genefall local runtime correction
 
 User explicitly directs copying code into forbanTearny, assuming the local lib directory has already been copied. Moved the extracted Maritime Age renderer sources to java/src/genefallnative; the IDEA Playground module directly references repository-root lib using the same module-library pattern as Maritime Age. Direct native invocation, no sibling detection, dependency chooser, reflection, runtime javac or custom classloader. Single-world guard retained, local compile worker updated to use lib/* and report missing required jars as blocked. Existing stable telemetry IDs/actions retained except the retired library chooser is no longer used (legacy allowlist retained for history). No binary jars committed or downloaded; local lib ignored to avoid accidental publication. Native compilation and execution remain unverified.
+
+## Genefall launcher compile fix
+
+User-reported javac argument mismatch: Genefall tile had four arguments after the usage-history launcher added a stable instrument ID. Added `genefall` as the first argument, matching UsageTelemetry, and made all launcher instrument counts derive from the actual tiles. Static audit of all tile calls and unique IDs passed. Full Java/native compilation remains unverified.

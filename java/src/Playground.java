@@ -35,11 +35,11 @@ public final class Playground {
             grid.add(tile("centroid","16 / CENTROID","Centroid Trail","Follow the angular center of sound.",CentroidPlayground::show));
             grid.add(tile("composition","17 / COMPOSITION","Sample Composition","Blend two clips into one.",CompositionPlayground::show));
             grid.add(tile("corpus","18 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
-            grid.add(tile("19 / GENETIC WORLD","Genefall","Explore an evolving terrestrial world.",GenefallPlayground::show));
+            grid.add(tile("genefall","19 / GENETIC WORLD","Genefall","Explore an evolving terrestrial world.",GenefallPlayground::show));
             JScrollPane scroll=new JScrollPane(grid);
             scroll.setBorder(null);scroll.getVerticalScrollBar().setUnitIncrement(20);
             content.add(scroll,BorderLayout.CENTER);
-            JLabel historyStatus=Theme.caption("19 instruments  /  Reading local usage history…");
+            JLabel historyStatus=Theme.caption(grid.getComponentCount()+" instruments  /  Reading local usage history…");
             content.add(historyStatus,BorderLayout.SOUTH);
             frame.setContentPane(content);
             Theme.frame(frame,"forbanTearny","A cabinet of computational curiosities.");
@@ -68,14 +68,14 @@ public final class Playground {
                     try{
                         var snapshot=get();long now=System.currentTimeMillis();
                         for(InstrumentTile tile:tiles)tile.update(snapshot,now);
-                        if(snapshot==null)status.setText("18 instruments  /  Usage history disabled");
-                        else if(!snapshot.hasHistory())status.setText("18 instruments  /  No recorded instrument use yet");
-                        else status.setText("18 instruments  /  Recent use glows; older use fades"+
+                        if(snapshot==null)status.setText(tiles.size()+" instruments  /  Usage history disabled");
+                        else if(!snapshot.hasHistory())status.setText(tiles.size()+" instruments  /  No recorded instrument use yet");
+                        else status.setText(tiles.size()+" instruments  /  Recent use glows; older use fades"+
                             (snapshot.approximateSessions()>0?"  /  Older dates estimated":"")+
                             (snapshot.unreadable()>0?"  /  Partial history":""));
                     }catch(Exception ex){
                         for(InstrumentTile tile:tiles)tile.update(null,System.currentTimeMillis());
-                        status.setText("18 instruments  /  Usage history unavailable");
+                        status.setText(tiles.size()+" instruments  /  Usage history unavailable");
                         UsageTelemetry.reportFailure(frame,"usage-history",ex);
                     }
                 }
