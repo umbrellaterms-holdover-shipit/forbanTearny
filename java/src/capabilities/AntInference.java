@@ -137,9 +137,12 @@ final class AntInference {
         try(FileChannel c=FileChannel.open(path,CREATE,WRITE,APPEND)){ByteBuffer b=ByteBuffer.wrap(bytes);while(b.hasRemaining())c.write(b);c.force(true);}
     }
     static Map<String,Object> requestBody(String model,List<Map<String,String>> messages,int outputTokens,boolean nativeSource){
+        return requestBody(model,messages,outputTokens,nativeSource,true);
+    }
+    static Map<String,Object> requestBody(String model,List<Map<String,String>> messages,int outputTokens,boolean nativeSource,boolean reasoning){
         Map<String,Object> request=new LinkedHashMap<>();
         request.put("model",model);request.put("messages",messages);request.put("max_tokens",outputTokens);
-        request.put("temperature",.2);request.put("reasoning",Map.of("effort","low"));
+        request.put("temperature",.2);request.put("reasoning",reasoning?Map.of("effort","low"):Map.of("enabled",false));
         request.put("usage",Map.of("include",true));
         if(!nativeSource)request.put("response_format",Map.of("type","json_object"));
         return request;
@@ -148,7 +151,10 @@ final class AntInference {
         return call(job,archive,messages,false);
     }
     Map<?,?> call(String job,Path archive,List<Map<String,String>> messages,boolean nativeSource)throws Exception{
-        Map<String,Object> request=requestBody(model,messages,outputTokens,nativeSource);
+        return call(job,archive,messages,nativeSource,true);
+    }
+    Map<?,?> call(String job,Path archive,List<Map<String,String>> messages,boolean nativeSource,boolean reasoning)throws Exception{
+        Map<String,Object> request=requestBody(model,messages,outputTokens,nativeSource,reasoning);
         String name=archive.getFileName().toString();
         String attempt=name.startsWith("native-")&&name.endsWith(".jsonl")?name.substring(7,name.length()-6):"";
         String id=reserve(job,attempt);

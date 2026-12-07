@@ -43,6 +43,7 @@ public final class AntColony {
         Read counts above 240 and search limits above 80 are clamped; use next_start/next_after for pagination. Source mutations return the new hashes.
         When required files are present AND all required_changed_files have actual staged changes, the host compiles and delivers a passing candidate. Compilation is not behavioral acceptance. Reuse existing shared capabilities; regression cases must exercise the actual contract. Do not waste turns rereading generated code; use diagnostics to repair.
         Emit JSON promptly; spend tokens on the requested action, not long deliberation.
+        When writing source, leave concise native comments as persistent notes to yourself and future programmers: intent, invariants, decisions, integration requirements, and genuine unfinished work. Keep them accurate as the code changes; avoid obvious restatements, fictional dialogue, or essays.
         For code work, use preloaded context, then make a concrete scoped edit early. Batch related reads; don't spend consecutive turns exploring unrelated files. Compiler repair_context contains relevant source windows. An observation alone does not earn another code work slice.
         """;
     private final Path root,local,receipts,attempts;
@@ -54,6 +55,7 @@ public final class AntColony {
     private volatile int compilerLimit=4;
     private int outputTokens=AntInference.DEFAULT_OUTPUT_TOKENS;
     private boolean nativeWriting=true;
+    private boolean writerReasoning=true;
     private volatile Semaphore compilerSlots=new Semaphore(4,true);
     private static final int SLICE_CAP=512;
     private volatile Map<String,Object> admission=Map.of();
@@ -155,7 +157,7 @@ public final class AntColony {
         s.put("state",state);s.put("waiting_reason",waitingReason);s.put("paused",paused);s.put("limit",limit);s.put("revision",revision);
         s.put("inference_active",thinkingSlots);s.put("compiler_limit",compilerLimit);
         s.put("compiler_active",compilerLimit-compilerSlots.availablePermits());
-        s.put("output_tokens",outputTokens);s.put("native_writing",nativeWriting);
+        s.put("output_tokens",outputTokens);s.put("native_writing",nativeWriting);s.put("writer_reasoning",writerReasoning);
         s.put("checkout_status",checkoutStatus);s.put("jobs",jobs);s.put("active",active.values().stream().map(Map::copyOf).toList());
         s.put("events",List.copyOf(events));s.put("model",model);s.put("apply",autoApply);s.put("admission",admission);s.put("management_report",managementStatus);
         var l=inference;s.put("paid_status",l==null||l.available()?"":l.unavailable());s.put("budget",l==null?Map.of("calls",0,"spent",0,"reserved",0,"unknown",0,"cap",0):l.metrics());
@@ -181,6 +183,9 @@ public final class AntColony {
         return start(n,model,budget,apply,javac,compilers,AntInference.DEFAULT_OUTPUT_TOKENS,true);
     }
     public synchronized Map<String,Object> start(int n,String model,double budget,boolean apply,String javac,int compilers,int outputTokens,boolean nativeWriting)throws Exception{
+        return start(n,model,budget,apply,javac,compilers,outputTokens,nativeWriting,true);
+    }
+    public synchronized Map<String,Object> start(int n,String model,double budget,boolean apply,String javac,int compilers,int outputTokens,boolean nativeWriting,boolean writerReasoning)throws Exception{
         if(closed)throw new IllegalStateException("Colony window closed");
         if(isRunning())throw new IllegalStateException("Colony already running");
         if(n<1||n>16||compilers<1||compilers>8||outputTokens<512||outputTokens>AntInference.MAX_OUTPUT_TOKENS||!Double.isFinite(budget)||budget<0||budget>10||!model.matches("[A-Za-z0-9._/-]{1,120}"))
@@ -188,7 +193,7 @@ public final class AntColony {
         if(!javac.isBlank()){
             Path p=Path.of(javac).toAbsolutePath();if(!Files.isRegularFile(p)||!p.getFileName().toString().matches("(?i)javac(?:\\.exe)?"))throw new IllegalArgumentException("Choose installed javac");
         }
-        this.outputTokens=outputTokens;this.nativeWriting=nativeWriting;
+        this.outputTokens=outputTokens;this.nativeWriting=nativeWriting;this.writerReasoning=writerReasoning;
         compilerLimit=compilers;compilerSlots=new Semaphore(compilers,true);
         this.waitingReason="Starting";this.admission=Map.of();this.managementLastNanos=0;this.managementStatus="Awaiting first report";this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;retryRequested=false;state="starting";
         // A close can race a queued SwingWorker start. Never clear its stop.
@@ -700,6 +705,9 @@ public final class AntColony {
         return infer(job,archive,messages,false);
     }
     Map<?,?> infer(Job job,Path archive,List<Map<String,String>> messages,boolean nativeSource)throws Exception{
+        return infer(job,archive,messages,nativeSource,true);
+    }
+    Map<?,?> infer(Job job,Path archive,List<Map<String,String>> messages,boolean nativeSource,boolean reasoning)throws Exception{
         boolean priority=job.id().startsWith("kanban-first-");
         synchronized(inferenceSlots){
             if(priority)priorityWaiters++;
@@ -711,7 +719,7 @@ public final class AntColony {
         }
         try{
             event(job.id(),"thinking","Inference slot acquired");
-            try{return inference.call(job.id(),archive,messages,nativeSource);}
+            try{return inference.call(job.id(),archive,messages,nativeSource,reasoning);}
             catch(IOException e){if(!inference.available())return null;throw e;}
         }finally{
             synchronized(inferenceSlots){thinkingSlots--;inferenceSlots.notifyAll();}
@@ -748,7 +756,7 @@ public final class AntColony {
             AntInference.append(archive,Map.of("event","native_assignment","role",integrating?"integrator":"writer","destination",target,"turn",i+1));
             event(job.id(),"waiting-slot",(integrating?"Integration":"Writing")+" "+target+"; turn "+(i+1)+" of "+max);
             synchronized(this){active.get(job.id()).put("calls",i+1);}
-            Map<?,?> response=infer(job,archive,messages,true);
+            Map<?,?> response=infer(job,archive,messages,true,integrating||writerReasoning);
             if(response==null)return Map.of("summary",stop?"Stopped":inference.unavailable(),"blocked",true);
             operations.accept("ant-inference",true);
             String source;

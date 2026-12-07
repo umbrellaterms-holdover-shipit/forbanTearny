@@ -19,6 +19,7 @@ public final class AntColonyPlayground {
     private final JSpinner budget=new JSpinner(new SpinnerNumberModel(.25,0.,10.,.05));
     private final JSpinner outputTokens=new JSpinner(new SpinnerNumberModel(8192,512,131072,512));
     private final JCheckBox nativeWriting=new JCheckBox("Native source writing",true);
+    private final JCheckBox writerReasoning=new JCheckBox("Writer reasoning",true);
     private final java.util.prefs.Preferences prefs=java.util.prefs.Preferences.userNodeForPackage(AntColonyPlayground.class).node("ant-colony");
     private final JTextField model=new JTextField("deepseek/deepseek-v4-flash",24);
     private final JCheckBox apply=new JCheckBox("Apply authorized jobs",true);
@@ -63,7 +64,7 @@ public final class AntColonyPlayground {
             long began=System.nanoTime();boolean ok=false;
             try{
                 var result=c.start(((Number)args[0]).intValue(),String.valueOf(args[1]),((Number)args[2]).doubleValue(),
-                    "yes".equals(args[3]),String.valueOf(args[4]),((Number)args[5]).intValue(),((Number)args[6]).intValue(),Boolean.TRUE.equals(args[7]));ok=true;return result;
+                    "yes".equals(args[3]),String.valueOf(args[4]),((Number)args[5]).intValue(),((Number)args[6]).intValue(),Boolean.TRUE.equals(args[7]),Boolean.TRUE.equals(args[8]));ok=true;return result;
             }finally{UsageTelemetry.nativeOperation(toy.frame,operation,false,ok,(System.nanoTime()-began)/1_000_000);}
         },this::display);
     }
@@ -104,7 +105,7 @@ public final class AntColonyPlayground {
             outputTokens.setValue(clamp(prefs.getInt("outputTokens",8192),512,131072));
             double saved=prefs.getDouble("budget",.25);budget.setValue(Double.isFinite(saved)?Math.max(0,Math.min(10,saved)):.25);
             model.setText(prefs.get("model","deepseek/deepseek-v4-flash"));
-            apply.setSelected(prefs.getBoolean("apply",true));nativeWriting.setSelected(prefs.getBoolean("nativeWriting",true));
+            apply.setSelected(prefs.getBoolean("apply",true));nativeWriting.setSelected(prefs.getBoolean("nativeWriting",true));writerReasoning.setSelected(prefs.getBoolean("writerReasoning",true));
             String selected=prefs.get("javac","");
             if(!selected.isBlank()&&CompilerDiscovery.valid(Path.of(selected))){
                 javac=selected;lastCompiler=new CompilerDiscovery.Choice("Saved / "+selected,selected);
@@ -119,7 +120,7 @@ public final class AntColonyPlayground {
             prefs.putInt("outputTokens",((Number)outputTokens.getValue()).intValue());
             prefs.putDouble("budget",((Number)budget.getValue()).doubleValue());
             prefs.put("model",model.getText().trim());prefs.putBoolean("apply",apply.isSelected());
-            prefs.putBoolean("nativeWriting",nativeWriting.isSelected());prefs.put("javac",javac);
+            prefs.putBoolean("nativeWriting",nativeWriting.isSelected());prefs.putBoolean("writerReasoning",writerReasoning.isSelected());prefs.put("javac",javac);
             prefs.flush();
         }catch(Exception e){toy.status.setText("Could not save colony settings: "+e.getClass().getSimpleName());}
     }
@@ -139,7 +140,7 @@ public final class AntColonyPlayground {
         }
         if(cap>0 && !confirm("Authorize this run",
             String.format(Locale.ROOT,"Wake colony with up to %d parallel inference calls and a $%.2f estimated allowance? Output tokens per request: %d.\n\nScoped local source and instructions go to OpenRouter. Full conversations remain local. Unfinished objectives resume from saved work. Historical unknown charges are separate; new unpriced requests are estimated at $0.01 each. The allowance is not a guaranteed provider limit.",workers,cap,((Number)outputTokens.getValue()).intValue())))return;
-        command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac,((Number)compileParallel.getValue()).intValue(),((Number)outputTokens.getValue()).intValue(),nativeWriting.isSelected());
+        command("ant-start",workers,model.getText().trim(),cap,apply.isSelected()?"yes":"no",javac,((Number)compileParallel.getValue()).intValue(),((Number)outputTokens.getValue()).intValue(),nativeWriting.isSelected(),writerReasoning.isSelected());
     }
     private void discoverCompilers(){
         changingCompiler=true;
@@ -210,7 +211,8 @@ public final class AntColonyPlayground {
         top.add(config);
         JPanel writing=Theme.row();writing.add(new JLabel("Output tokens / request"));writing.add(outputTokens);
         outputTokens.setToolTipText("Provider output allowance, including reasoning when counted by the provider. Applied on next Wake; provider limits may be lower.");
-        writing.add(model);writing.add(nativeWriting);writing.add(apply);top.add(writing);
+        writerReasoning.setToolTipText("Uncheck to request no reasoning for native writing ants. Integration keeps low reasoning. Some provider endpoints require reasoning; re-enable if rejected. Takes effect on next Wake.");
+        writing.add(model);writing.add(nativeWriting);writing.add(writerReasoning);writing.add(apply);top.add(writing);
         JPanel actions=Theme.row();
         actions.add(Theme.action("Wake colony",this::begin));actions.add(Theme.action("Pause colony",()->command("ant-pause")));
         actions.add(Theme.action("Resume colony",()->command("ant-resume")));

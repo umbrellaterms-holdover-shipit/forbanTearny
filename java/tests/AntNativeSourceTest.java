@@ -8,6 +8,9 @@ public final class AntNativeSourceTest {
         var nativeRequest=AntInference.requestBody("fixture/model",messages,16384,true);
         check(!nativeRequest.containsKey("response_format")&&nativeRequest.get("max_tokens").equals(16384),"Native request still constrained to JSON or fixed tokens");
         check(AntInference.requestBody("fixture/model",messages,2048,false).containsKey("response_format"),"Legacy tools lost JSON");
+        var withoutReasoning=AntInference.requestBody("fixture/model",messages,16384,true,false);
+        check(withoutReasoning.get("reasoning").equals(Map.of("enabled",false))&&withoutReasoning.get("max_tokens").equals(16384),"Writer reasoning toggle changed allowance or did not disable reasoning");
+        check(nativeRequest.get("reasoning").equals(Map.of("effort","low")),"Default reasoning changed");
         String a="java/src/A.java",b="java/tests/B.java",source="class A { String s = \"quoted\"; }\n";
         check(AntNativeSource.source(a,reply("stop",source)).equals(source),"Native source changed");
         try{AntNativeSource.source(a,reply("length",source));throw new AssertionError("Truncated source accepted");}catch(IllegalArgumentException expected){}
