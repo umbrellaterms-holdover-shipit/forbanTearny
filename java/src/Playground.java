@@ -23,6 +23,30 @@ public final class Playground {
             grid.add(tile("resonance","04 / SOUND GARDEN","Resonance","Grow sound into waveforms, spectra and orbital trails.",ResonancePlayground::show));
             grid.add(tile("germarium","05 / INHERITED GEOMETRY","Germarium","Breed files, touch their bytes, grow word constellations.",GermariumPlayground::show));
             grid.add(tile("corpus","06 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
+            addDiscovery(grid,"discovery-ripple-pond","Ripple Pond","Touch water and watch rings meet.","toys.RipplePond");
+            addDiscovery(grid,"discovery-rule-tapestry","Rule Tapestry","Grow a tapestry from a tiny rule.","toys.RuleTapestry");
+            addDiscovery(grid,"discovery-magnetic-ink","Magnetic Ink","Move magnets through a field of ink.","toys.MagneticInk");
+            addDiscovery(grid,"discovery-gravity-orchard","Gravity Orchard","Plant attractors and watch seeds wander.","toys.GravityOrchard");
+            addDiscovery(grid,"discovery-sand-table","Sand Table","Pour grains and sculpt slopes.","toys.SandTable");
+            addDiscovery(grid,"discovery-moss-window","Moss Window","Plant cells and watch a colony bloom.","toys.MossWindow");
+            addDiscovery(grid,"discovery-path-loom","Path Loom","Draw a maze and weave a route through it.","toys.PathLoom");
+            addDiscovery(grid,"discovery-paper-river","Paper River","Sculpt terrain and watch water choose its way.","toys.PaperRiver");
+            addDiscovery(grid,"discovery-crystal-table","Crystal Table","Grow competing crystals from seeds.","toys.CrystalTable");
+            addDiscovery(grid,"discovery-ink-diffusion","Ink Diffusion","Paint pigment and watch it spread.","toys.InkDiffusion");
+            addDiscovery(grid,"discovery-orbit-clock","Orbit Clock","Compose moving circles into a drawing.","toys.OrbitClock");
+            addDiscovery(grid,"discovery-folded-light","Folded Light","Draw one line and let mirrors make a flower.","toys.FoldedLight");
+            addDiscovery(grid,"discovery-bead-abacus","Bead Abacus","Play with carries in colorful beads.","toys.BeadAbacus");
+            addDiscovery(grid,"discovery-strange-atlas","Strange Atlas","Watch nearby seeds diverge in a chaotic map.","toys.StrangeAtlas");
+            addDiscovery(grid,"discovery-little-language","Little Language","Rewrite a tiny grammar and see it grow.","toys.LittleLanguage");
+            addDiscovery(grid,"discovery-word-constellations","Word Constellations","Find unexpected neighbors among words.","toys.WordConstellations");
+            addDiscovery(grid,"discovery-phrase-press","Phrase Press","Cut two phrases apart and weave them together.","toys.PhrasePress");
+            addDiscovery(grid,"discovery-string-orchard","String Orchard","Breed little strings and see their family tree.","toys.StringOrchard");
+            addDiscovery(grid,"discovery-color-mill","Color Mill","Mix colors and grow a palette.","toys.ColorMill");
+            addDiscovery(grid,"discovery-tile-weaver","Tile Weaver","Make mosaics by copying local patterns.","toys.TileWeaver");
+            addDiscovery(grid,"discovery-signal-garden","Signal Garden","Draw a signal and feed it through a filter.","toys.SignalGarden");
+            addDiscovery(grid,"discovery-echo-mirror","Echo Mirror","Sculpt a pulse into a pattern of echoes.","toys.EchoMirror");
+            addDiscovery(grid,"discovery-tiny-compass","Tiny Compass","Draw a route by turning a little compass.","toys.TinyCompass");
+            addDiscovery(grid,"discovery-domino-garden","Domino Garden","Set up a chain and knock it over.","toys.DominoGarden");
             JScrollPane scroll=new JScrollPane(grid);
             scroll.setBorder(null);scroll.getVerticalScrollBar().setUnitIncrement(20);
             content.add(scroll,BorderLayout.CENTER);
@@ -52,6 +76,20 @@ public final class Playground {
             trackHistory(frame,grid,historyStatus);
             frame.setSize(900,720);frame.setMinimumSize(new Dimension(610,440));frame.setLocationByPlatform(true);frame.setVisible(true);
         });
+    }
+    // Fixed discovery inventory: pending ant implementations are omitted, not broken launch buttons.
+    private static void addDiscovery(JPanel grid,String id,String title,String detail,String className){
+        try{
+            Class<?> type=Class.forName(className,false,Playground.class.getClassLoader());
+            java.lang.reflect.Method show=type.getMethod("show");
+            if(!java.lang.reflect.Modifier.isStatic(show.getModifiers()))return;
+            grid.add(tile(id,"NEW / DISCOVERY",title,detail,()->{
+                try{show.invoke(null);}catch(ReflectiveOperationException|LinkageError e){
+                    UsageTelemetry.reportFailure((JFrame)SwingUtilities.getWindowAncestor(grid),"ui-result",e);
+                    JOptionPane.showMessageDialog(grid,"This instrument could not open.","Playground",JOptionPane.ERROR_MESSAGE);
+                }
+            }));
+        }catch(ClassNotFoundException|NoSuchMethodException|LinkageError pending){/* Not delivered yet. */}
     }
     private static void addTool(JPopupMenu menu,String title,Runnable launch){JMenuItem item=new JMenuItem(title);item.addActionListener(e->launch.run());menu.add(item);}
     private static void trackHistory(JFrame frame,JPanel grid,JLabel status){
