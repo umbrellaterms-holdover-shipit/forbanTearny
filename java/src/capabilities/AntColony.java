@@ -24,10 +24,16 @@ public final class AntColony {
         Return one JSON object per turn (no Markdown):
         {"tool":"list","contains":""}
         {"tool":"read","path":"repo-relative source path","start":1,"count":160}
-        {"tool":"actions","actions":[{"op":"move","path":"source","to":"destination","sha256":"hash from read"},{"op":"copy","path":"source","to":"destination","sha256":"hash"},{"op":"replace","path":"source","sha256":"hash","old":"exact unique text","new":"replacement"},{"op":"create","path":"new file","text":"complete file"}]}
+        {"tool":"search","query":"literal text","contains":"optional filename substring","after":"","max_files":40,"max_hits":30}
+        {"tool":"batch","tools":[{"tool":"read","path":"first file","start":1,"count":80},{"tool":"read","path":"second file","start":1,"count":80}]}
+        {"tool":"actions","actions":[{"op":"move","path":"source","to":"destination","sha256":"hash from read"},{"op":"copy","path":"source","to":"destination","sha256":"hash"},{"op":"replace","path":"source","sha256":"hash","old":"exact unique text","new":"replacement"},{"op":"create","path":"new file","text":"complete file"},{"op":"replace-all","path":"source","sha256":"hash from read/search","old":"literal text","new":"replacement","expected":3}]}
         {"tool":"verify"}
         {"tool":"finish","summary":"what was done or observed","blocked":false}
         Research is read-only. All proposed edits are staged. Do not claim behavioral tests ran. Read before editing. Use hashes of current staged content.
+        Batch up to eight ordinary tools (list/read/search/actions/verify) in one turn. No nested batch or finish inside batch. 
+        Prefer search and batched exact replacements over rewriting unchanged source. A finish request on changed code automatically invokes verification.
+        If verification fails, inspect diagnostics, repair within scope, then finish again. If the environment is blocked, stop with a useful report.
+        Save a short notebook entry with each reply under "remember" (max 800 characters) to retain architectural decisions across turns.
         """;
     private final Path root,local,receipts,attempts;
     private final Consumer<Throwable> errors;
@@ -64,6 +70,8 @@ public final class AntColony {
         Map<String,Job> byId=new LinkedHashMap<>();
         for(Object raw:rows){
             Map<?,?> j=map(raw);String id=text(j,"id"),kind=text(j,"kind"),lane=text(j,"lane"),objective=text(j,"objective");
+            if(j.containsKey("max_calls")&&(!(j.get("max_calls") instanceof Number n)||n.doubleValue()!=n.longValue()||n.longValue()<1||n.longValue()>32))
+                throw new IllegalArgumentException("max_calls must be an integer 1–32");
             if(!id.matches("[a-z0-9][a-z0-9-]{0,63}")||byId.containsKey(id)||objective.isBlank()||
                 !Set.of("stabilization","cultivation","exploration").contains(lane)||
                 !(MECHANICAL.contains(kind)||Set.of("remodel","code","research").contains(kind))||list(j.get("acceptance")).isEmpty())
@@ -274,39 +282,137 @@ public final class AntColony {
             synchronized(this){active.remove(j.id());}
         }
     }
+    private static final Set<String> TOOL_NAMES=Set.of("list","read","search","actions","verify","batch","finish");
+    private static final class Verification {
+        String fingerprint;
+        Map<String,Object> result;
+    }
+    Map<String,Object> verifyCached(Job job,AntWorkspace ws,Verification cached,Path archive)throws Exception{
+        String fingerprint=ws.changeFingerprint();
+        if(fingerprint.equals(cached.fingerprint)&&cached.result!=null)return cached.result;
+        event(job.id(),"verify","Checking staged source");
+        Map<String,Object> result;
+        synchronized(compilerLock){result=ws.verify(compiler);}
+        cached.fingerprint=fingerprint;cached.result=result;
+        AntInference.append(archive,Map.of("event","verification","fingerprint",fingerprint,"result",result));
+        operations.accept("ant-verify","passed".equals(result.get("status")));
+        if(!"passed".equals(result.get("status")))errors.accept(new IOException("Staged verification did not pass"));
+        return result;
+    }
+    Map<String,Object> ordinaryTool(Job job,AntWorkspace ws,Map<?,?> cmd,Verification cached,Path archive)throws Exception{
+        String tool=text(cmd,"tool");
+        Map<String,Object> result;
+        try{
+            result=switch(tool){
+                case "list"->Map.of("paths",ws.names(String.valueOf(cmd.containsKey("contains")?cmd.get("contains"):"")));
+                case "read"->ws.read(text(cmd,"path"),integer(cmd,"start",1),integer(cmd,"count",160));
+                case "search"->ws.search(text(cmd,"query"),optional(cmd,"contains"),optional(cmd,"after"),integer(cmd,"max_files",40),integer(cmd,"max_hits",30));
+                case "actions"->{
+                    if(job.kind().equals("research"))throw new IllegalArgumentException("Research is read-only");
+                    var out=ws.actions(list(cmd.get("actions")),false);
+                    // Checkpoint every successful mutation, even if a later call
+                    // runs out of budget or the process is interrupted.
+                    ws.save();yield out;
+                }
+                case "verify"->verifyCached(job,ws,cached,archive);
+                default->throw new IllegalArgumentException("Unknown ordinary tool");
+            };
+        }catch(IllegalArgumentException|IOException e){
+            // Record local details, but only return a bounded diagnostic to the model.
+            AntInference.append(archive,Map.of("event","tool_error","tool",TOOL_NAMES.contains(tool)?tool:"invalid",
+                "type",e.getClass().getSimpleName(),"message",String.valueOf(e.getMessage())));
+            operations.accept("ant-tool-rejected",false);
+            return Map.of("error","Tool rejected: "+e.getClass().getSimpleName(),"message",e instanceof IllegalArgumentException?
+                String.valueOf(e.getMessage()):"I/O or verification unavailable; check scope or finish blocked");
+        }
+        if(!tool.equals("verify"))operations.accept("ant-"+tool,true);
+        AntInference.append(archive,Map.of("event","tool_result","command",cmd,"result",result));
+        return result;
+    }
+    static String optional(Map<?,?> m,String key){return m.containsKey(key)?text(m,key):"";}
+    static int integer(Map<?,?> m,String key,int fallback){
+        if(!m.containsKey(key))return fallback;
+        if(!(m.get(key) instanceof Number n)||n.doubleValue()!=n.longValue())throw new IllegalArgumentException("Expected integer");
+        return Math.toIntExact(n.longValue());
+    }
+    static String clipped(String s,int max){return s.substring(0,Math.min(s.length(),max));}
     Map<?,?> modelJob(Job job,AntWorkspace ws,Path archive)throws Exception{
         Map<String,Object> recent=new LinkedHashMap<>();recent.put("paths",ws.names(""));
         if(job.scope().contains("telemetry/sessions"))recent.put("local_telemetry",auditTelemetry());
-        List<String> notebook=new ArrayList<>();
-        for(int i=0;i<8;i++){
+        Deque<String> notebook=new ArrayDeque<>();
+        Verification verification=new Verification();
+        int maxCalls=integer(job.raw(),"max_calls",16);
+        for(int i=0;i<maxCalls;i++){
             while(paused&&!stop)Thread.sleep(250);
             if(stop)return Map.of("summary","Stopped","blocked",true);
+            if(!inference.available())return Map.of("summary",inference.unavailable(),"blocked",true);
             String payload=Json.write(Map.of("job",job.raw(),"notebook",notebook,"result",recent));
-            if(payload.length()>32000)payload=Json.write(Map.of("job",job.raw(),"notebook",notebook,"result_preview",payload.substring(0,16000)));
-            if(payload.length()>32000)throw new IllegalArgumentException("Context cap");
-            event(job.id(),"thinking","DeepSeek request "+(i+1)+"/8");
+            if(payload.length()>48000){
+                // Full results are in the local archive. Make truncation visible,
+                // and allow the next turn to request smaller source ranges.
+                payload=Json.write(Map.of("job",job.raw(),"notebook",notebook,
+                    "result_preview",clipped(Json.write(recent),28000),"truncated",true));
+            }
+            if(payload.length()>48000)throw new IllegalArgumentException("Context cap");
+            event(job.id(),"thinking","DeepSeek request "+(i+1)+"/"+maxCalls);
             synchronized(this){active.get(job.id()).put("calls",i+1);}
             Map<?,?> response=inference.call(job.id(),archive,List.of(Map.of("role","system","content",SYSTEM),Map.of("role","user","content",payload)));
+            operations.accept("ant-inference",true);
             if(stop)return Map.of("summary","Stopped after paid request","blocked",true);
-            String content=AntInference.content(response);if(content.length()>100000)throw new IllegalArgumentException("Output cap");
-            Map<?,?> cmd=map(Json.read(content));String tool=text(cmd,"tool");
-            event(job.id(),"tool",Set.of("list","read","actions","verify","finish").contains(tool)?tool:"invalid");
+            Map<?,?> cmd;
             try{
-                switch(tool){
-                    case "list"->recent=new LinkedHashMap<>(Map.of("paths",ws.names(String.valueOf(cmd.containsKey("contains")?cmd.get("contains"):""))));
-                    case "read"->recent=new LinkedHashMap<>(ws.read(text(cmd,"path"),cmd.containsKey("start")?Math.toIntExact(num(cmd.get("start"))):1,cmd.containsKey("count")?Math.toIntExact(num(cmd.get("count"))):160));
-                    case "actions"->{if(job.kind().equals("research"))throw new IllegalArgumentException("Research is read-only");recent=new LinkedHashMap<>(ws.actions(list(cmd.get("actions")),false));}
-                    case "verify"->{synchronized(compilerLock){recent=ws.verify(compiler);}}
-                    case "finish"->{
-                        AntInference.append(archive,Map.of("event","tool_result","command",cmd,"result",Map.of("finished",true)));
-                        return Map.of("summary",String.valueOf(cmd.get("summary")),"blocked",Boolean.TRUE.equals(cmd.get("blocked")));
+                String content=AntInference.content(response);
+                if(content.length()>100000)throw new IllegalArgumentException("Output cap");
+                cmd=map(Json.read(content));text(cmd,"tool");
+            }catch(IllegalArgumentException e){
+                recent=Map.of("error","Return one valid JSON tool object, without Markdown");
+                AntInference.append(archive,Map.of("event","invalid_model_command","result",recent));
+                operations.accept("ant-tool-rejected",false);continue;
+            }
+            String tool=text(cmd,"tool");event(job.id(),"tool",TOOL_NAMES.contains(tool)?tool:"invalid");
+            if(cmd.get("remember") instanceof String memory&&!memory.isBlank()){
+                notebook.addLast(clipped(memory,800));while(notebook.size()>10)notebook.removeFirst();
+            }
+            try{
+                if(tool.equals("finish")){
+                    boolean blocked=Boolean.TRUE.equals(cmd.get("blocked"));
+                    String summary=clipped(String.valueOf(cmd.get("summary")),1500);
+                    if(!blocked&&!job.kind().equals("research")){
+                        if(ws.manifest().isEmpty()){
+                            recent=Map.of("error","No staged changes. Apply the requested changes or finish blocked.");
+                            continue;
+                        }
+                        var check=verifyCached(job,ws,verification,archive);
+                        if(!"passed".equals(check.get("status"))){
+                            if("blocked".equals(check.get("status")))return Map.of("summary","Verification blocked: "+String.valueOf(check.get("reason")),"blocked",true);
+                            recent=Map.of("verification",check,"instruction","Repair the staged source and finish again; do not report success.");
+                            AntInference.append(archive,Map.of("event","finish_rejected","command",cmd,"result",recent));
+                            continue;
+                        }
                     }
-                    default->throw new IllegalArgumentException("Unknown tool");
-                }
-                notebook.add(tool+": "+String.valueOf(recent.getOrDefault("path",recent.getOrDefault("changed","ok"))));
-            }catch(Exception e){recent=new LinkedHashMap<>(Map.of("error","Tool rejected: "+e.getClass().getSimpleName()));}
-            AntInference.append(archive,Map.of("event","tool_result","command",cmd,"result",recent));
+                    AntInference.append(archive,Map.of("event","tool_result","command",cmd,"result",Map.of("finished",true)));
+                    return Map.of("summary",summary,"blocked",blocked);
+                }else if(tool.equals("batch")){
+                    List<?> requested=list(cmd.get("tools"));
+                    if(requested.isEmpty()||requested.size()>8)throw new IllegalArgumentException("Batch limit: 1–8");
+                    // Validate all command types before allowing any mutations.
+                    for(Object o:requested){
+                        String name=text(map(o),"tool");
+                        if(!Set.of("list","read","search","actions","verify").contains(name))throw new IllegalArgumentException("Invalid batch tool");
+                    }
+                    List<Object> results=new ArrayList<>();
+                    for(Object o:requested){
+                        if(stop)break;
+                        var sub=map(o);var result=ordinaryTool(job,ws,sub,verification,archive);
+                        results.add(Map.of("tool",sub.get("tool"),"result",result));
+                        if(result.containsKey("error"))break;
+                    }
+                    recent=Map.of("results",results,"requested",requested.size(),"executed",results.size());
+                    operations.accept("ant-batch",true);
+                }else recent=ordinaryTool(job,ws,cmd,verification,archive);
+            }catch(IllegalArgumentException e){recent=Map.of("error","Invalid tool arguments","message",String.valueOf(e.getMessage()));operations.accept("ant-tool-rejected",false);}
+            AntInference.append(archive,Map.of("event","turn_result","command",cmd,"result",recent));
         }
-        return Map.of("summary","Step allowance exhausted","blocked",true);
+        return Map.of("summary","Step allowance exhausted; checkpoints retained","blocked",true);
     }
 }

@@ -160,13 +160,53 @@ public final class AntWorkspace {
         for(int i=start-1;i<lines.length&&i<(long)start-1+count&&out.length()<16000;i++)out.append(lines[i]);
         return Map.of("path",name,"sha256",sha(raw),"start",start,"lines",lines.length,"text",out.substring(0,Math.min(16000,out.length())));
     }
+    // Literal search over the scoped snapshot. No regex from an untrusted model.
+    // A continuation cursor is a path, so searches can cover large directories
+    // without reading the entire repository into one inference context.
+    public Map<String,Object> search(String query,String contains,String after,int maxFiles,int maxHits)throws Exception{
+        if(query.isBlank()||query.length()>240||query.indexOf('\n')>=0||query.indexOf('\r')>=0||
+            contains.length()>100||maxFiles<1||maxFiles>80||maxHits<1||maxHits>80)
+            throw new IllegalArgumentException("Invalid literal search limits");
+        Set<String> all=new TreeSet<>(files.keySet());all.addAll(changes.keySet());
+        List<String> eligible=all.stream().filter(p->p.compareTo(after)>0)
+            .filter(p->scope.stream().anyMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))
+            .filter(p->p.toLowerCase(Locale.ROOT).contains(contains.toLowerCase(Locale.ROOT)))
+            .filter(p->!changes.containsKey(p)||changes.get(p)!=null).toList();
+        List<Map<String,Object>> hits=new ArrayList<>();int scanned=0,skipped=0;
+        String cursor=after;
+        for(String name:eligible){
+            if(scanned>=maxFiles||hits.size()>=maxHits)break;
+            cursor=name;scanned++;
+            byte[] raw;
+            try{raw=current(name);}catch(IOException ex){skipped++;continue;}
+            if(raw==null)continue;
+            String[] lines=utf8(raw).split("\\R",-1);String hash=sha(raw);
+            for(int i=0;i<lines.length&&hits.size()<maxHits;i++){
+                int at=lines[i].indexOf(query);
+                if(at<0)continue;
+                evidence.add(name);
+                int start=Math.max(0,at-80),end=Math.min(lines[i].length(),at+query.length()+120);
+                hits.add(Map.of("path",name,"line",i+1,"sha256",hash,"text",lines[i].substring(start,end)));
+            }
+        }
+        return Map.of("hits",hits,"scanned",scanned,"skipped",skipped,"next_after",cursor,
+            "more",scanned<eligible.size(),"note","At most one hit per line; a hit cap can omit later matches in the last file. Read that file for full content.");
+    }
+    static int occurrences(String source,String target){
+        if(target.isEmpty())throw new IllegalArgumentException("Empty replacement target");
+        int count=0,at=0;
+        while((at=source.indexOf(target,at))>=0){count++;at+=target.length();}
+        return count;
+    }
+    public String changeFingerprint()throws Exception{return digestText(Json.write(manifest()));}
+
     public Map<String,Object> actions(List<?> actions,boolean trusted)throws Exception{
         if(actions.isEmpty()||actions.size()>MAX_ACTIONS)throw new IllegalArgumentException("Action batch limit");
         Map<String,byte[]> pending=new LinkedHashMap<>(changes);
         for(Object obj:actions){
             Map<?,?> a=map(obj);String op=text(a,"op"),name=check(text(a,"path"),true);
             byte[] before=pending.containsKey(name)?pending.get(name):original(name);
-            if(Set.of("copy","move","replace").contains(op)){
+            if(Set.of("copy","move","replace","replace-all").contains(op)){
                 if(before==null||!(trusted&&"auto".equals(a.get("sha256")))&&!Objects.equals(sha(before),a.get("sha256")))
                     throw new IllegalArgumentException("Source hash mismatch");
                 evidence.add(name);
@@ -181,6 +221,15 @@ public final class AntWorkspace {
                     String source=utf8(before),old=text(a,"old"),replacement=text(a,"new");int at=source.indexOf(old);
                     if(old.isEmpty()||at<0||source.indexOf(old,at+1)>=0)throw new IllegalArgumentException("Exact replacement must match once");
                     pending.put(name,(source.substring(0,at)+replacement+source.substring(at+old.length())).getBytes(StandardCharsets.UTF_8));
+                }
+                case "replace-all"->{
+                    String source=utf8(before),old=text(a,"old"),replacement=text(a,"new");
+                    long expected=num(a.get("expected"));
+                    if(expected<1||expected>10000||occurrences(source,old)!=expected)
+                        throw new IllegalArgumentException("Exact replacement count mismatch");
+                    long length=(long)source.length()+expected*((long)replacement.length()-old.length());
+                    if(length>MAX_FILE)throw new IllegalArgumentException("Replacement exceeds size cap");
+                    pending.put(name,source.replace(old,replacement).getBytes(StandardCharsets.UTF_8));
                 }
                 case "create"->{if(before!=null)throw new IllegalArgumentException("Create target exists");pending.put(name,text(a,"text").getBytes(StandardCharsets.UTF_8));}
                 default->throw new IllegalArgumentException("Unknown action");

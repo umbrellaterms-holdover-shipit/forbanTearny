@@ -40,3 +40,7 @@ Ant Colony must remain runnable without Python or a bridge process. Keep native 
 ## Shared Playground credentials
 
 Use the common Playground Settings / PlaygroundCredentials service for OpenRouter. Do not add per-instrument key entry or log keys, authorization headers, or raw credential values. Java and the existing Python config resolve environment first, then .local-secrets/openrouter.key, then the configured legacy key file. Keep all credential data Git-ignored and outside ant workspaces and model prompts. Explicit caller-provided Python keys retain priority.
+
+## Ant job authoring
+
+Prefer explicit deterministic remodel actions when the instructions are already known. For reasoning jobs, scope source paths narrowly and specify measurable acceptance; max_calls may be set to 1–32 (default 16). Worker tools include literal search, bounded batches and exact hash/count-guarded replacements. Preserve candidate checkpoints and full local conversation archives. Do not equate compiler success with behavioral correctness.

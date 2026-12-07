@@ -185,3 +185,7 @@ Replaced wildcard Genefall imports in the Jolt adapter with explicit Chunk, Key,
 ## Playground settings compile fix
 
 Corrected both calls to the local Runnable `update` in PlaygroundSettings.show to `update.run()`. User reported javac cannot find method update(). Both call sites inspected; full module compilation remains unverified.
+
+## Colony cultivation: fewer inference turns, self-correcting jobs
+
+Added literal search, batched ordinary tool calls, hash/count-guarded replace-all, durable mutation checkpoints, compact notebook, planner-selectable max_calls and finish-time compiler repair. Distinguish tool activity and errors in telemetry. Preserve complete conversations and verification results locally. Existing integration guard still defers Java candidates when earlier local Java changes are uncommitted; safe chained integration of ant-owned changes remains outstanding. Regression cases for search, count mismatch, deterministic replacement, fingerprint changes and saved candidate authored in NativeAntTest. Full compilation/live model/Windows runtime not verified here.
