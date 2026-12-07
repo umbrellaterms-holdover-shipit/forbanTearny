@@ -123,7 +123,7 @@ public final class AntWorkspace {
         safe(p);
         if(scope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Outside job scope: "+p);
         if(write&&writeScope.stream().noneMatch(s->p.equals(s)||p.startsWith(s.endsWith("/")?s:s+"/")))throw new IllegalArgumentException("Write outside authorized deliverables: "+p);
-        if(write&&(p.startsWith("scratch/")||(PROTECTED.contains(p)&&!(dashboardShellAuthorized&&p.equals("java/src/toys/AntColonyPlayground.java")))||p.startsWith("java/src/capabilities/Ant")||p.equals("docs/PLAYGROUND-PLAN.md")||p.equals("docs/WORKER-ANTS.md")||p.startsWith("src/forbantearny/llm/")||
+        if(write&&(p.startsWith("java/tests/Supervisor")||p.startsWith("scratch/")||(PROTECTED.contains(p)&&!(dashboardShellAuthorized&&p.equals("java/src/toys/AntColonyPlayground.java")))||p.startsWith("java/src/capabilities/Ant")||p.equals("docs/PLAYGROUND-PLAN.md")||p.equals("docs/WORKER-ANTS.md")||p.startsWith("src/forbantearny/llm/")||
             p.startsWith("src/forbantearny/playground/error_details")||p.startsWith("java/src/shared/Json")))
             throw new IllegalArgumentException("Worker infrastructure protected");
         path(root,p);return p;
@@ -513,7 +513,8 @@ public final class AntWorkspace {
     // Final integration checks the actual combined local sources, not only HEAD.
     // Existing changes in other files are compiler inputs, never model context.
     public Map<String,Object> applyVerified(String compiler)throws Exception{return applyVerified(compiler,this);}
-    Map<String,Object> applyVerified(String compiler,Object checkoutLock)throws Exception{
+    Map<String,Object> applyVerified(String compiler,Object checkoutLock)throws Exception{return applyVerified(compiler,checkoutLock,Map.of());}
+    Map<String,Object> applyVerified(String compiler,Object checkoutLock,Map<?,?> acceptance)throws Exception{
         if(changes.keySet().stream().noneMatch(AntWorkspace::javaSource)){
             synchronized(checkoutLock){return Map.of("status","applied","applied",apply());}
         }
@@ -535,6 +536,10 @@ public final class AntWorkspace {
             writeCompilerSnapshot(stage,combined);
             Map<String,Object> check=compile(stage,root.resolve("lib"),folder.resolve("integration-javac.txt"),compiler,live?compileTargets():List.of());
             if(!"passed".equals(check.get("status")))return Map.of("status","candidate","reason","Combined local source did not compile","verification",check);
+            if(AntAcceptance.required(acceptance)){
+                check=AntAcceptance.merge(check,AntAcceptance.run(root,folder,acceptance,combined,compiler));
+                if(!"passed".equals(check.get("status")))return Map.of("status","candidate","reason",String.valueOf(check.get("reason")),"verification",check);
+            }
             synchronized(checkoutLock){
                 if(!before.equals(hashes(workingJava(root))))return Map.of("status","candidate","reason","Local Java changed during verification");
                 return Map.of("status","applied","applied",apply(),"verification",check);

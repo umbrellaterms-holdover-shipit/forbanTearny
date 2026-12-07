@@ -56,6 +56,7 @@ public final class AntColony {
     private int outputTokens=AntInference.DEFAULT_OUTPUT_TOKENS;
     private boolean nativeWriting=true;
     private boolean writerReasoning=true;
+    private boolean executeAcceptance=false;
     private volatile Semaphore compilerSlots=new Semaphore(4,true);
     private static final int SLICE_CAP=512;
     private volatile Map<String,Object> admission=Map.of();
@@ -117,6 +118,7 @@ public final class AntColony {
                 throw new IllegalArgumentException("Invalid job definition");
             validatePlanReference(j,plan);
             if(kind.equals("reviewed-test"))AntReviewedTests.validate(j);
+            if(AntAcceptance.required(j))AntAcceptance.validate(j);
             if(j.containsKey("required_changed_files")){
                 if(!kind.equals("code")||!strings(j.get("required_files")).containsAll(strings(j.get("required_changed_files")))||
                     !strings(j.get("write_scope")).containsAll(strings(j.get("required_changed_files"))))
@@ -186,6 +188,9 @@ public final class AntColony {
         return start(n,model,budget,apply,javac,compilers,outputTokens,nativeWriting,true);
     }
     public synchronized Map<String,Object> start(int n,String model,double budget,boolean apply,String javac,int compilers,int outputTokens,boolean nativeWriting,boolean writerReasoning)throws Exception{
+        return start(n,model,budget,apply,javac,compilers,outputTokens,nativeWriting,writerReasoning,false);
+    }
+    public synchronized Map<String,Object> start(int n,String model,double budget,boolean apply,String javac,int compilers,int outputTokens,boolean nativeWriting,boolean writerReasoning,boolean executeAcceptance)throws Exception{
         if(closed)throw new IllegalStateException("Colony window closed");
         if(isRunning())throw new IllegalStateException("Colony already running");
         if(n<1||n>16||compilers<1||compilers>8||outputTokens<512||outputTokens>AntInference.MAX_OUTPUT_TOKENS||!Double.isFinite(budget)||budget<0||budget>10||!model.matches("[A-Za-z0-9._/-]{1,120}"))
@@ -193,7 +198,7 @@ public final class AntColony {
         if(!javac.isBlank()){
             Path p=Path.of(javac).toAbsolutePath();if(!Files.isRegularFile(p)||!p.getFileName().toString().matches("(?i)javac(?:\\.exe)?"))throw new IllegalArgumentException("Choose installed javac");
         }
-        this.outputTokens=outputTokens;this.nativeWriting=nativeWriting;this.writerReasoning=writerReasoning;
+        this.outputTokens=outputTokens;this.nativeWriting=nativeWriting;this.writerReasoning=writerReasoning;this.executeAcceptance=executeAcceptance;
         compilerLimit=compilers;compilerSlots=new Semaphore(compilers,true);
         this.waitingReason="Starting";this.admission=Map.of();this.managementLastNanos=0;this.managementStatus="Awaiting first report";this.limit=n;this.inference=null;this.model=model;this.compiler=javac;autoApply=apply;stop=false;paused=false;retryRequested=false;state="starting";
         // A close can race a queued SwingWorker start. Never clear its stop.
@@ -273,7 +278,7 @@ public final class AntColony {
             "graphics jars missing","native writing needs exact supported destinations",
             "native target too large for complete source context","compiler blocked:",
             "worker infrastructure protected","outside job scope","write outside authorized deliverables",
-            "ignored or outside checkout inventory","unsafe checkpoint","checkpoint hash mismatch"))
+            "ignored or outside checkout inventory","unsafe checkpoint","checkpoint hash mismatch","acceptance execution not authorized","supervisor fixture pin mismatch","supervisor fixture differs","acceptance process unavailable"))
             if(reason.contains(external))return false;
         // Unexpected exceptions before any inference/edits are infrastructure
         // failures, not failed implementations. Preserve them for inspection.
@@ -525,6 +530,7 @@ public final class AntColony {
         try{
             Files.createDirectories(folder);
             AntInference.append(archive,Map.of("event","job_start","job",j.raw(),"revision",rev,"previous_attempt",previous));
+            if(AntAcceptance.required(j.raw())&&!executeAcceptance){status="blocked";report.put("reason","Acceptance execution not authorized; explicitly authorize on Wake");return;}
             if(MECHANICAL.contains(j.kind())){
                 event(j.id(),"mechanical",j.kind());
                 Map<String,Object> r=switch(j.kind()){
@@ -605,7 +611,7 @@ public final class AntColony {
                                     if(!stop&&current){
                                         event(j.id(),"integrate","Verifying combined working tree");
                                         Map<String,Object> integrated;
-                                        integrated=compileWithSlot(j.id(),"integrate","Verifying combined working tree",()->ws.applyVerified(compiler,checkoutSnapshot));
+                                        integrated=compileWithSlot(j.id(),"integrate","Verifying combined working tree",()->ws.applyVerified(compiler,checkoutSnapshot,AntAcceptance.required(j.raw())?j.raw():Map.of()));
                                         report.put("integration",integrated);status=text(integrated,"status");
                                         if(verification.nativeHistory!=null&&integrated.get("verification") instanceof Map<?,?> combined)
                                             verification.nativeHistory.compiled(ws,combined,"Combined checkout");
@@ -671,7 +677,12 @@ public final class AntColony {
         if(fingerprint.equals(cached.fingerprint)&&cached.result!=null)return cached.result;
         event(job.id(),"verify","Checking staged source");
         Map<String,Object> result;
-        result=compileWithSlot(job.id(),"verify","Checking staged source",()->ws.verify(compiler,checkoutSnapshot));
+        result=compileWithSlot(job.id(),"verify","Checking staged source",()->{
+            Map<String,Object> compilation=ws.verify(compiler,checkoutSnapshot);
+            if(!"passed".equals(compilation.get("status"))||!AntAcceptance.required(job.raw()))return compilation;
+            if(!executeAcceptance)return AntAcceptance.merge(compilation,AntAcceptance.result("blocked","Acceptance execution not authorized"));
+            return AntAcceptance.merge(compilation,AntAcceptance.staged(ws,job.raw(),compiler,checkoutSnapshot));
+        });
         if("failed".equals(result.get("status")))result=withRepairContext(job,ws,result);
         cached.fingerprint=fingerprint;cached.result=result;lastVerification(job.id(),result);
         AntInference.append(archive,Map.of("event","verification","fingerprint",fingerprint,"result",result));
