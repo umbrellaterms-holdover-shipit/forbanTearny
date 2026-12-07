@@ -214,18 +214,19 @@ final class GenefallHud implements AutoCloseable {
         center(g,"Choose genetics → grow → learn → release into your landscape",640,142,17,MUTED);
         button(g,"<",95,162,46,44,true);button(g,">",365,162,46,44,true);
         center(g,"Keflex "+game.world.selected().id,253,190,20,MINT);button(g,"Grow creature",95,215,316,44,true);
-        var t=game.displayCreature();boolean exists=t!=null,training=game.trial!=null;
+        var t=game.trial!=null?game.trial:game.inhabitant;boolean exists=t!=null,training=game.trial!=null;
         panel(g,95,280,480,316);text(g,exists?"Physical anatomy":"Body preview",113,312,20,MINT);
         if(exists)body(g,t,115,325,440,240);else center(g,"Choose a Keflex and grow a creature.",335,435,17,MUTED);
         panel(g,595,162,590,434);text(g,"Brain · live signals",614,195,20,MINT);
-        if(exists){network(g,t,615,215,550,292);String state=game.inhabitant!=null?"Released into the world":t.paused?"Paused":t.training?"Learning":"Replay";
-            text(g,state+" · "+String.format(Locale.ROOT,"%.2f m travelled",t.progress),615,540,17,WHITE);
+        if(exists){network(g,t,615,215,550,292);String state=t==game.inhabitant?"Living in world":t.paused?"Training paused":t.training?"Learning":"Champion replay";
+            text(g,state+" · "+String.format(Locale.ROOT,"%+.2f m toward goal",t.progress),615,540,17,WHITE);
             if(training)text(g,"Trials "+game.trial.search.trials+"   Improved "+game.trial.search.accepted+"   Best "+(Double.isFinite(game.trial.search.best)?String.format(Locale.ROOT,"%.3f",game.trial.search.best):"not evaluated"),615,569,15,MUTED);
         }else center(g,"Sensory regions and muscles appear here.",890,390,18,MUTED);
         button(g,"Back to inventory",95,620,200,42,true);button(g,"Watch in world",310,620,220,42,exists);
         button(g,training&&game.trial.training&&!game.trial.paused?"Pause learning":"Train creature",545,620,200,42,training);
         button(g,game.inhabitant==null?"Release into world":"Recall inhabitant",760,620,205,42,training);
         button(g,"Replay best",980,620,205,42,training);
+        text(g,game.inhabitant==null?"Release places the best brain in your world.":"A released creature is living in your world.",95,698,14,MUTED);
         button(g,"Train here",545,674,150,36,training);button(g,"Speed "+game.speed+"×",705,674,150,36,training);button(g,"Save brain",865,674,150,36,training);button(g,"Load brain",1025,674,160,36,true);
     }
     double[] project(V p,V center,double scale,int x,int y,int w,int h){V v=p.sub(center);return new double[]{x+w*.5+(v.x()-.55*v.z())*scale,y+h*.5+(-v.y()+.28*v.z())*scale};}
@@ -257,14 +258,14 @@ final class GenefallHud implements AutoCloseable {
         else if(s==4&&!right){if(in(410,410,220,50))game.openScreen(1);else if(in(650,410,220,50)){game.report("discard-world",false,true,0);game.confirmExit();}}
         else if(s==5&&!right&&in(460,550,360,48))game.openScreen(1);
         else if(s==2){int i=slotAt(game.mouseX,game.mouseY);if(i>=0){
-                if(ctrl&&bag.cursor==null){var stack=bag.slots.get(i);if(stack!=null){if(i<5)bag.selectTool(i);else bag.choose(stack.item());game.applySupply();}}
+                if(ctrl&&bag.cursor==null){var stack=bag.slots.get(i);if(stack!=null){if(i<5)bag.selectTool(i);else bag.choose(stack.item());game.applySupply();game.report(i<5?"tool":"material",false,true,0);}}
                 else{bag.click(i,right,shift);game.report("inventory-slot",false,true,0);}
             }else if(!right){if(in(320,420,126,35))bag.page=Math.max(0,bag.page-1);else if(in(834,420,126,35))bag.page=Math.min(bag.pages()-1,bag.page+1);else if(in(320,650,300,48))game.openScreen(3);else if(in(660,650,300,48))game.openScreen(0);}}
         else if(s==3&&!right){
             if(in(95,162,46,44)){game.world.selected--;game.report("select",false,true,0);}
             else if(in(365,162,46,44)){game.world.selected++;game.report("select",false,true,0);}
             else if(in(95,215,316,44)){game.grow(game.world.selected().bytes(),null,false);}
-            else if(in(95,620,200,42))game.openScreen(2);
+            else if(in(95,620,200,42)){game.report("inventory-back",false,true,0);game.openScreen(2);}
             else if(in(310,620,220,42)&&game.displayCreature()!=null){game.follow=true;game.report("follow",false,true,0);game.openScreen(0);}
             else if(in(545,620,200,42)&&game.trial!=null){if(game.trial.training&&!game.trial.paused){game.trial.paused=true;game.report("trial-pause",false,true,0);}else{game.trial.train();game.trialClock=0;game.report("train",false,true,0);}}
             else if(in(760,620,205,42)&&game.trial!=null){if(game.inhabitant==null)game.releaseCreature();else game.recallCreature();}
