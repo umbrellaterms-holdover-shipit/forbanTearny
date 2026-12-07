@@ -11,31 +11,36 @@ public final class GenefallGraph {
     final List<Region> regions;
     final int[] starts,counts,order;
     final float[] weights;
-    final float[][] activity,values,inputs,history;
+    final float[][] activity,values,inputs,history,previous;
+    final List<List<Wire>> incoming;
     final int sensors,muscles;
     public GenefallGraph(byte[] bytes,int sensors,int muscles,List<Spec> graph){
         if(graph.isEmpty()||graph.size()>LIMIT||!GenefallBrain.explicit(graph))throw new IllegalArgumentException("Graph node budget");
         this.graph=List.copyOf(graph);this.sensors=sensors;this.muscles=muscles;
         int n=graph.size();starts=new int[n];counts=new int[n];Arrays.fill(starts,-1);
         int ns=0,nm=0;for(Spec s:graph){if(s.activation().equals("sensor"))ns++;if(s.activation().equals("muscle"))nm++;}
-        int si=0,mi=0;
+        int si=0,mi=0;ArrayList<List<Wire>> cables=new ArrayList<>();int[] widths=new int[n];
         for(int i=0;i<n;i++){
             Spec s=graph.get(i);String k=s.activation();
             if(s.parent()<-1||s.parent()>=n||s.extra()<-1||s.extra()>=n||s.parent()==i||s.extra()==i||s.parent()>=0&&s.parent()==s.extra())throw new IllegalArgumentException("Invalid wire");
-            if(k.equals("sensor")){if(s.parent()!=-1||s.extra()!=-1)throw new IllegalArgumentException("Sensor has no input");starts[i]=si*sensors/ns;counts[i]=(++si)*sensors/ns-starts[i];}
+            if(k.equals("sensor")){if(!s.wires().isEmpty())throw new IllegalArgumentException("Sensor has no input");starts[i]=si*sensors/ns;counts[i]=(++si)*sensors/ns-starts[i];}
             else if(k.equals("muscle")){starts[i]=mi*muscles/nm;counts[i]=(++mi)*muscles/nm-starts[i];}
             else if(s.width()<1||s.width()>64||s.taps()!=1&&s.taps()!=3||!Set.of("linear","tanh","relu","sigmoid","sin").contains(k))throw new IllegalArgumentException("Invalid processing node");
-            for(int p:new int[]{s.parent(),s.extra()})if(p>=0&&graph.get(p).activation().equals("muscle"))throw new IllegalArgumentException("Muscle block has no output");
+            List<Wire> wires=s.wires();if(wires.size()>LIMIT*2||new HashSet<>(wires).size()!=wires.size())throw new IllegalArgumentException("Invalid or duplicate cable");
+            for(Wire wire:wires){int p=wire.source();if(p<0||p>=n||p==i&&!wire.delayed()||graph.get(p).activation().equals("muscle"))throw new IllegalArgumentException("Invalid cable source");}
+            cables.add(wires);widths[i]=GenefallBrain.physical(k)?counts[i]:s.width();
         }
+        incoming=List.copyOf(cables);
         ArrayList<Integer> sorted=new ArrayList<>();int[] marks=new int[n];for(int i=0;i<n;i++)visit(i,marks,sorted);
         order=sorted.stream().mapToInt(Integer::intValue).toArray();
-        Region[] nodes=new Region[n];values=new float[n][];activity=new float[n][];inputs=new float[n][];history=new float[n][];int offset=0;
+        Region[] nodes=new Region[n];values=new float[n][];activity=new float[n][];inputs=new float[n][];history=new float[n][];previous=new float[n][];int offset=0;
         for(int i:order){
             Spec s=graph.get(i);boolean physical=GenefallBrain.physical(s.activation());
-            int in=width(nodes,s.parent())+width(nodes,s.extra()),out=physical?counts[i]:s.width();
+            int in=0;for(Wire wire:incoming.get(i))in+=widths[wire.source()];int out=widths[i];
+            if(in>8192)throw new IllegalArgumentException("Node exceeds input channel budget");
             int taps=physical?1:s.taps();Region region=new Region(s.parent(),s.extra(),out,in,offset,s.activation(),taps);
             nodes[i]=region;offset+=region.parameters();if(offset>100000)throw new IllegalArgumentException("Graph exceeds weight budget");
-            values[i]=new float[out];inputs[i]=new float[in];if(taps>1)history[i]=new float[in*(taps-1)];
+            values[i]=new float[out];previous[i]=new float[out];inputs[i]=new float[in];if(taps>1)history[i]=new float[in*(taps-1)];
         }
         regions=List.of(nodes);weights=new float[offset];var d=new GenefallBrain.Draw(bytes,53);
         for(Region node:regions)if(!GenefallBrain.physical(node.activation())){
@@ -46,19 +51,17 @@ public final class GenefallGraph {
     static int width(Region[] nodes,int i){return i<0?0:nodes[i].width();}
     void visit(int i,int[] marks,List<Integer> out){
         if(marks[i]==2)return;if(marks[i]==1)throw new IllegalArgumentException("Instantaneous cycle");marks[i]=1;Spec s=graph.get(i);
-        if(s.parent()>=0)visit(s.parent(),marks,out);if(s.extra()>=0)visit(s.extra(),marks,out);marks[i]=2;out.add(i);
+        for(Wire wire:incoming.get(i))if(!wire.delayed())visit(wire.source(),marks,out);marks[i]=2;out.add(i);
     }
     void act(float[] sensors,float[] motors){
         Arrays.fill(motors,0);
         for(int i:order){Region n=regions.get(i);float[] out=values[i],in=inputs[i];String kind=n.activation();
             if(kind.equals("sensor"))System.arraycopy(sensors,starts[i],out,0,counts[i]);
             else{
-                int off=0;for(int p:new int[]{n.parent(),n.extra()})if(p>=0){float[] v=values[p];System.arraycopy(v,0,in,off,v.length);off+=v.length;}
+                int off=0;for(Wire wire:incoming.get(i)){float[] v=signal(wire);System.arraycopy(v,0,in,off,v.length);off+=v.length;}
                 if(kind.equals("muscle")){
-                    float[] primary=n.parent()<0?null:values[n.parent()],secondary=n.extra()<0?null:values[n.extra()];
                     for(int k=0;k<out.length;k++){float v=0;int contributors=0;
-                        if(primary!=null&&primary.length>0){v+=primary[k%primary.length];contributors++;}
-                        if(secondary!=null&&secondary.length>0){v+=secondary[k%secondary.length];contributors++;}
+                        for(Wire wire:incoming.get(i)){float[] input=signal(wire);if(input.length>0){v+=input[k%input.length];contributors++;}}
                         v/=Math.max(1,contributors);out[k]=Float.isFinite(v)?Math.max(0,Math.min(1,v)):0;motors[starts[i]+k]=out[k];
                     }
                 }else if(in.length==0)Arrays.fill(out,0);
@@ -75,8 +78,10 @@ public final class GenefallGraph {
             }
             activity[i]=out;
         }
+        for(int i=0;i<values.length;i++)System.arraycopy(values[i],0,previous[i],0,values[i].length);
     }
-    void reset(){for(float[] v:values)Arrays.fill(v,0);for(float[] v:history)if(v!=null)Arrays.fill(v,0);Arrays.fill(activity,null);}
+    float[] signal(Wire wire){return (wire.delayed()?previous:values)[wire.source()];}
+    void reset(){for(float[] v:previous)Arrays.fill(v,0);for(float[] v:values)Arrays.fill(v,0);for(float[] v:history)if(v!=null)Arrays.fill(v,0);Arrays.fill(activity,null);}
     // Map exact processing sources and automatically reassigned sensor channels,
     // including corresponding physical channels after anatomy evolution.
     int transfer(GenefallGraph next,float[] champion,int[] oldIndex,Correspondence anatomy){
@@ -84,8 +89,12 @@ public final class GenefallGraph {
             int j=oldIndex[i];if(j<0||j>=graph.size())continue;Region a=regions.get(j),b=next.regions.get(i);
             if(GenefallBrain.physical(a.activation())||!a.activation().equals(b.activation())||a.taps()!=b.taps())continue;
             int width=Math.min(a.width(),b.width()),off=0;
-            for(int src:new int[]{b.parent(),b.extra()})if(src>=0){
-                int original=oldIndex[src],oldOff=original<0?-1:original==a.parent()?0:original==a.extra()?(a.parent()<0?0:regions.get(a.parent()).width()):-1;
+            for(Wire wire:next.incoming.get(i)){
+                int src=wire.source(),original=oldIndex[src],oldOff=-1,scan=0;
+                if(original>=0)for(Wire oldWire:incoming.get(j)){
+                    if(oldWire.source()==original&&oldWire.delayed()==wire.delayed()){oldOff=scan;break;}
+                    scan+=regions.get(oldWire.source()).width();
+                }
                 int len=next.regions.get(src).width();
                 for(int k=0;k<len;k++){
                     int from=k;float sign=1;

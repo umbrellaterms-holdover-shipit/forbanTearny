@@ -189,7 +189,17 @@ public final class GenefallBrain {
             graph.add(new Spec(a>remove?a-1:a,b>remove?b-1:b,s.width,s.activation,s.taps));
         }return new Pruned(List.copyOf(graph),ids);
     }
-    public record Spec(int parent,int extra,int width,String activation,int taps){public Spec(int parent,int extra,int width,String activation){this(parent,extra,width,activation,1);}}
+    public record Wire(int source,boolean delayed){}
+    public record Spec(int parent,int extra,int width,String activation,int taps,List<Wire> additional){
+        public Spec{additional=List.copyOf(additional);}
+        public Spec(int parent,int extra,int width,String activation,int taps){this(parent,extra,width,activation,taps,List.of());}
+        public Spec(int parent,int extra,int width,String activation){this(parent,extra,width,activation,1);}
+        public List<Wire> wires(){
+            ArrayList<Wire> out=new ArrayList<>();if(parent>=0)out.add(new Wire(parent,false));if(extra>=0)out.add(new Wire(extra,false));out.addAll(additional);return List.copyOf(out);
+        }
+        public Spec withWires(List<Wire> wires){return new Spec(-1,-1,width,activation,taps,wires);}
+        public Spec configure(int width,String activation,int taps){return new Spec(parent,extra,width,activation,taps,additional);}
+    }
     public record Region(int parent,int extra,int width,int inputs,int start,String activation,int taps){public int parameters(){return physical(activation)?0:(inputs*taps+1)*width;}}
     public static boolean physical(String kind){return kind.equals("sensor")||kind.equals("muscle");}
     public static boolean explicit(List<Spec> graph){return graph.stream().anyMatch(n->physical(n.activation));}
@@ -227,7 +237,7 @@ public final class GenefallBrain {
             this.sensors=sensors;this.muscles=muscles;ArrayList<Region> out=new ArrayList<>();int start=0;
             for(int i=0;i<graph.size();i++){
                 Spec s=graph.get(i);
-                if(s.parent< -1||s.parent>=i||s.extra< -1||s.extra>=i||s.extra>=0&&s.extra==s.parent||s.width<1||s.width>64||s.taps!=1&&s.taps!=3||!Set.of("tanh","sin","relu","sigmoid","linear").contains(s.activation))throw new IllegalArgumentException("Invalid region "+(i+1));
+                if(!s.additional.isEmpty()||s.parent< -1||s.parent>=i||s.extra< -1||s.extra>=i||s.extra>=0&&s.extra==s.parent||s.width<1||s.width>64||s.taps!=1&&s.taps!=3||!Set.of("tanh","sin","relu","sigmoid","linear").contains(s.activation))throw new IllegalArgumentException("Invalid region "+(i+1));
                 int in=(s.parent<0?sensors+muscles:out.get(s.parent).width)+(s.extra<0?0:out.get(s.extra).width);
                 out.add(new Region(s.parent,s.extra,s.width,in,start,s.activation,s.taps));start+=(in*s.taps+1)*s.width;
             }
@@ -335,18 +345,22 @@ public final class GenefallBrain {
     public record Saved(byte[] genome,float[] weights,List<Spec> graph){}
     public static void save(Path p,byte[] bytes,float[] weights)throws IOException{save(p,bytes,weights,Policy.genetic(bytes));}
     public static void save(Path p,byte[] bytes,float[] weights,List<Spec> graph)throws IOException{
-        if(bytes.length<1||bytes.length>4096||weights.length>100000)throw new IOException("Champion size");
+        if(bytes.length<1||bytes.length>4096||weights.length>100000||graph.isEmpty()||graph.size()>GenefallGraph.LIMIT||graph.stream().anyMatch(s->s.wires().size()>GenefallGraph.LIMIT*2))throw new IOException("Champion size");
         Path dir=p.toAbsolutePath().getParent();Files.createDirectories(dir);Path tmp=Files.createTempFile(dir,"genefall-",".tmp");
-        try{try(var out=new DataOutputStream(Files.newOutputStream(tmp))){out.writeInt(0x47464c36);out.writeInt(bytes.length);out.write(bytes);out.writeInt(graph.size());for(Spec s:graph){out.writeInt(s.parent);out.writeInt(s.extra);out.writeInt(s.width);out.writeUTF(s.activation);out.writeInt(s.taps);}out.writeInt(weights.length);for(float w:weights){if(!Float.isFinite(w))throw new IOException("Nonfinite weight");out.writeFloat(w);}}
+        try{try(var out=new DataOutputStream(Files.newOutputStream(tmp))){out.writeInt(0x47464c37);out.writeInt(bytes.length);out.write(bytes);out.writeInt(graph.size());for(Spec s:graph){out.writeInt(s.parent);out.writeInt(s.extra);out.writeInt(s.width);out.writeUTF(s.activation);out.writeInt(s.taps);out.writeInt(s.additional.size());for(Wire wire:s.additional){out.writeInt(wire.source);out.writeBoolean(wire.delayed);}}out.writeInt(weights.length);for(float w:weights){if(!Float.isFinite(w))throw new IOException("Nonfinite weight");out.writeFloat(w);}}
             try{Files.move(tmp,p,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,p,StandardCopyOption.REPLACE_EXISTING);}
         }finally{Files.deleteIfExists(tmp);}
     }
     public static Saved load(Path p)throws IOException{
-        if(Files.size(p)>500000)throw new IOException("Champion too large");
-        try(var in=new DataInputStream(Files.newInputStream(p))){int version=in.readInt();if(version!=0x47464c33&&version!=0x47464c34&&version!=0x47464c35&&version!=0x47464c36)throw new IOException("Champion uses an older anatomy format; grow and train a new specimen.");
+        if(Files.size(p)>800000)throw new IOException("Champion too large");
+        try(var in=new DataInputStream(Files.newInputStream(p))){int version=in.readInt();if(version!=0x47464c33&&version!=0x47464c34&&version!=0x47464c35&&version!=0x47464c36&&version!=0x47464c37)throw new IOException("Champion uses an older anatomy format; grow and train a new specimen.");
             int n=in.readInt();if(n<1||n>4096)throw new IOException("Genome size");byte[] bytes=in.readNBytes(n);if(bytes.length!=n)throw new EOFException();
-            List<Spec> graph;if(version==0x47464c33)graph=Policy.genetic(bytes);else{int count=in.readInt();if(count<1||count>(version==0x47464c36?128:24))throw new IOException("Graph count");var specs=new ArrayList<Spec>();for(int i=0;i<count;i++)specs.add(new Spec(in.readInt(),in.readInt(),in.readInt(),in.readUTF(),version>=0x47464c35?in.readInt():1));graph=List.copyOf(specs);}
-            int m=in.readInt();if(m<0||m>100000||m==0&&version!=0x47464c36)throw new IOException("Weight count");float[] w=new float[m];for(int i=0;i<m;i++){w[i]=in.readFloat();if(!Float.isFinite(w[i]))throw new IOException("Nonfinite weight");}
+            List<Spec> graph;if(version==0x47464c33)graph=Policy.genetic(bytes);else{int count=in.readInt();if(count<1||count>(version>=0x47464c36?128:24))throw new IOException("Graph count");var specs=new ArrayList<Spec>();for(int i=0;i<count;i++){
+                int a=in.readInt(),z=in.readInt(),width=in.readInt();String activation=in.readUTF();int taps=version>=0x47464c35?in.readInt():1;ArrayList<Wire> wires=new ArrayList<>();
+                if(version>=0x47464c37){int k=in.readInt();if(k<0||k>GenefallGraph.LIMIT*2)throw new IOException("Wire count");for(int j=0;j<k;j++)wires.add(new Wire(in.readInt(),in.readBoolean()));}
+                specs.add(new Spec(a,z,width,activation,taps,wires));
+            }graph=List.copyOf(specs);}
+            int m=in.readInt();if(m<0||m>100000||m==0&&version<0x47464c36)throw new IOException("Weight count");float[] w=new float[m];for(int i=0;i<m;i++){w[i]=in.readFloat();if(!Float.isFinite(w[i]))throw new IOException("Nonfinite weight");}
             if(in.read()!=-1)throw new IOException("Trailing champion data");return new Saved(bytes,w,graph);}
     }
 }
