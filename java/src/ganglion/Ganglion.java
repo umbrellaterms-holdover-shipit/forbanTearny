@@ -394,7 +394,7 @@ public final class Ganglion extends JPanel {
             if(old.model()!=null){
                 reverse=archiveTask("Restoring learned weights",()->{
                     var snapshot=GraphHistory.capture(engine);
-                    try{GraphHistory.restore(engine,old.model());engine.graph=old.nodes();return snapshot;}
+                    try{GraphHistory.restore(engine,old.model());engine.graph=old.nodes();engine.globalReward.reset();return snapshot;}
                     catch(Exception ex){snapshot.close();throw ex;}
                 });
             }
@@ -548,13 +548,13 @@ public final class Ganglion extends JPanel {
         var epoch=engine.globalReward.current;
         var observation=engine.globalReward.observation;
         globalRewardStatus.setText(String.format(Locale.ROOT,"Age %,d ticks · reward %.1f",epoch.ticks(),epoch.total()));
-        globalRewardStatus.setToolTipText(String.format(Locale.ROOT,"Interaction %.2f · healthy %,d ticks · selection score %.3f",epoch.interaction(),epoch.healthy(),epoch.rate()));
+        globalRewardStatus.setToolTipText(String.format(Locale.ROOT,"Interaction %.2f · healthy %,d ticks · fitness %.3f · %.1f ms · %s",epoch.interaction(),epoch.healthy(),observation.fitness(tickBudget),observation.millis(),evolutionTrial==null?"Baseline":evolutionTrial.description()));
         if(!evolutionToggle.isSelected()||!engine.running||autoCondenseBusy||compressionDialog||restoring||closing||checkpointBusy)return;
         for(Window w:Window.getWindows())if(w instanceof Dialog d&&d.isModal()&&d.isVisible())return;
         if(evolutionTrial!=null){
             var trial=evolutionTrial;
             if(history.peek()!=trial.checkpoint()||!GraphHistory.layoutOnly(trial.candidate(),engine.graph)){
-                evolutionTrial=null;return;
+                evolutionTrial=null;evolutionPolicy.record(trial.mutation(),trial.description(),"Interrupted by edit",0);return;
             }
             if(observation.epoch()==trial.baseline().epoch()||observation.ticks()<GraphEvolution.WINDOW)return;
             evolutionTrial=null;
@@ -590,7 +590,7 @@ public final class Ganglion extends JPanel {
                     if(candidate!=null&&!ConnectionEdits.cables(candidate.nodes()).containsAll(locks))candidate=null;
                     if(candidate!=null){
                         checkpoint=new GraphHistory.Entry(original,locks,GraphHistory.capture(engine));
-                        engine.localLayers.putAll(candidate.weights());engine.graph=candidate.nodes();engine.localLayers.keySet().retainAll(GraphFixer.index(candidate.nodes()).keySet());
+                        engine.localLayers.putAll(candidate.weights());engine.graph=candidate.nodes();engine.localLayers.keySet().retainAll(GraphFixer.index(candidate.nodes()).keySet());engine.globalReward.reset();
                     }
                 }
             }catch(Exception ex){failure=ex;}
