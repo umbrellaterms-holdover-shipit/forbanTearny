@@ -394,7 +394,7 @@ public final class Ganglion extends JPanel {
             if(old.model()!=null){
                 reverse=archiveTask("Restoring learned weights",()->{
                     var snapshot=GraphHistory.capture(engine);
-                    try{GraphHistory.restore(engine,old.model());engine.graph=old.nodes();engine.globalReward.reset();return snapshot;}
+                    try{GraphHistory.restore(engine,old.model());engine.graph=old.nodes();engine.globalReward.clearWindow();return snapshot;}
                     catch(Exception ex){snapshot.close();throw ex;}
                 });
             }
@@ -590,7 +590,7 @@ public final class Ganglion extends JPanel {
                     if(candidate!=null&&!ConnectionEdits.cables(candidate.nodes()).containsAll(locks))candidate=null;
                     if(candidate!=null){
                         checkpoint=new GraphHistory.Entry(original,locks,GraphHistory.capture(engine));
-                        engine.localLayers.putAll(candidate.weights());engine.graph=candidate.nodes();engine.localLayers.keySet().retainAll(GraphFixer.index(candidate.nodes()).keySet());engine.globalReward.reset();
+                        engine.localLayers.putAll(candidate.weights());engine.graph=candidate.nodes();engine.localLayers.keySet().retainAll(GraphFixer.index(candidate.nodes()).keySet());engine.globalReward.clearWindow();
                     }
                 }
             }catch(Exception ex){failure=ex;}
