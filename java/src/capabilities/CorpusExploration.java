@@ -35,10 +35,10 @@ public final class CorpusExploration {
     }
     /** Each neighbor is searched independently; reciprocal-rank fusion rewards overlaps.
         This deliberately does NOT assert semantic similarity. */
-    public static List<Map<String,Object>> neighborhood(NativeCorpus corpus,List<String> terms,int limit)throws IOException{
+    public static List<Map<String,Object>> neighborhood(KnowledgeSearch corpus,List<String> terms,int limit)throws IOException{
         return neighborhood(corpus,terms,limit,()->false);
     }
-    public static List<Map<String,Object>> neighborhood(NativeCorpus corpus,List<String> terms,int limit,BooleanSupplier cancelled)throws IOException{
+    public static List<Map<String,Object>> neighborhood(KnowledgeSearch corpus,List<String> terms,int limit,BooleanSupplier cancelled)throws IOException{
         int cap=Math.max(1,Math.min(40,limit));
         Map<String,Map<String,Object>> hits=new LinkedHashMap<>();
         Map<String,Double> scores=new HashMap<>();

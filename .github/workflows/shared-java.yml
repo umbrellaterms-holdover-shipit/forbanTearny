@@ -22,6 +22,11 @@ on:
       - 'java/src/capabilities/PassageMaterial.java'
       - 'applications/Chatterbox/oxygen/**'
       - 'java/tests/SharedKnowledgeTest.java'
+      - 'java/src/capabilities/KnowledgeSearch.java'
+      - 'java/src/capabilities/OxygenKnowledge.java'
+      - 'java/src/toys/CorpusPlayground.java'
+      - 'java/src/capabilities/CorpusExploration.java'
+      - 'java/tests/OxygenKnowledgeTest.java'
       - 'java/tests/NativeCorpusTest.java'
       - 'java/tests/PassageMaterialTest.java'
       - 'java/tests/AnchoredPassageTest.java'
@@ -92,7 +97,8 @@ jobs:
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/wind" java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java applications/MaritimeAge/src/Wind05.java java/tests/SharedWindTest.java java/src/capabilities/NativeFft.java applications/MaritimeAge/src/MaterialSpectrum.java java/tests/SharedMaterialSpectrumTest.java
           mkdir -p "$RUNNER_TEMP/knowledge"
           mapfile -t oxygen < <(find applications/Chatterbox/oxygen/src applications/Chatterbox/oxygen/jvm-src -name '*.java' | sort)
-          "$JAVA_HOME_21_X64/bin/javac" --release 21 -encoding UTF-8 -d "$RUNNER_TEMP/knowledge" "${oxygen[@]}" java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java java/src/capabilities/TextIdentity.java java/src/capabilities/TextTokens.java java/src/capabilities/NativeQuoteAnchors.java java/src/capabilities/AnchoredPassage.java java/src/capabilities/PassageMaterial.java java/src/capabilities/NativeCorpus.java java/src/capabilities/CorpusImport.java java/src/capabilities/CorpusRouting.java java/src/shared/Json.java java/tests/NativeCorpusTest.java java/tests/PassageMaterialTest.java java/tests/AnchoredPassageTest.java java/tests/SharedKnowledgeTest.java
+          "$JAVA_HOME_21_X64/bin/javac" --release 21 -encoding UTF-8 -d "$RUNNER_TEMP/knowledge" "${oxygen[@]}" java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java java/src/capabilities/TextIdentity.java java/src/capabilities/TextTokens.java java/src/capabilities/NativeQuoteAnchors.java java/src/capabilities/AnchoredPassage.java java/src/capabilities/PassageMaterial.java java/src/capabilities/NativeCorpus.java java/src/capabilities/CorpusImport.java java/src/capabilities/CorpusRouting.java java/src/shared/Json.java java/tests/NativeCorpusTest.java java/tests/PassageMaterialTest.java java/tests/AnchoredPassageTest.java java/tests/SharedKnowledgeTest.java java/src/capabilities/KnowledgeSearch.java java/src/capabilities/OxygenKnowledge.java java/src/capabilities/CorpusExploration.java java/tests/OxygenKnowledgeTest.java
+          "$JAVA_HOME_21_X64/bin/javac" --release 17 -encoding UTF-8 -cp "$RUNNER_TEMP/knowledge" -d "$RUNNER_TEMP/playground" java/src/shared/Theme.java java/src/shared/NativeToy.java java/src/shared/UsageTelemetry.java java/src/shared/RepositoryRoot.java java/src/shared/TelemetryRevision.java java/src/capabilities/NativeCorpusSession.java java/src/capabilities/NativeLatestWork.java java/src/toys/CorpusPlayground.java
           mapfile -t ganglion < <(find applications/Ganglion/src -name '*.java' | sort)
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/ganglion" "${shared[@]}" "${ganglion[@]}" applications/Ganglion/tests/GanglionTest.java java/tests/SharedIpcProcessTest.java
       - name: Shared build and IPC regression
@@ -115,6 +121,7 @@ jobs:
           java -cp "$RUNNER_TEMP/playground" NativeAudioIpcTest
           java -cp "$RUNNER_TEMP/portable-pcm" chatterbox.SharedPortablePcmTest
           "$JAVA_HOME_21_X64/bin/java" -ea -cp "$RUNNER_TEMP/knowledge" chatterbox.SharedKnowledgeTest
+          "$JAVA_HOME_21_X64/bin/java" -ea -Dchatterbox.assets="$PWD/applications/Chatterbox" -cp "$RUNNER_TEMP/knowledge" chatterbox.OxygenKnowledgeTest
           "$JAVA_HOME_21_X64/bin/java" -ea -cp "$RUNNER_TEMP/knowledge" NativeCorpusTest
           "$JAVA_HOME_21_X64/bin/java" -ea -cp "$RUNNER_TEMP/knowledge" PassageMaterialTest
           "$JAVA_HOME_21_X64/bin/java" -ea -cp "$RUNNER_TEMP/knowledge" tests.AnchoredPassageTest

@@ -20,7 +20,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.regex.*;
 
-public final class NativeCorpus {
+public final class NativeCorpus implements KnowledgeSearch {
     private static final int BATCH=512,BUCKETS=256, BUFFER=64*1024;
     private static final long POSTING_BUDGET=24L*1024*1024;
     private static final Pattern SPACE=Pattern.compile("\\s+");

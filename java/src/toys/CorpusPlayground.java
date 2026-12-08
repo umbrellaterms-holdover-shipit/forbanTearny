@@ -3,6 +3,8 @@ package toys;
 import shared.NativeToy;
 import capabilities.NativeCorpusSession;
 import capabilities.NativeLatestWork;
+import capabilities.KnowledgeSearch;
+import capabilities.OxygenKnowledge;
 import shared.Theme;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -22,6 +24,10 @@ public final class CorpusPlayground {
             MINT = new Color(159,217,192), GOLD = new Color(224,194,137);
     private final NativeToy toy = new NativeToy("Corpus / Text Repository");
     private final NativeCorpusSession corpus = new NativeCorpusSession();
+    private OxygenKnowledge oxygen;
+    private final JLabel searchMode=label("Playground index",12,MINT,true);
+    private final JButton backend=action("Chatterbox…",false,this::chooseBackend);
+    private final JButton localBackend=action("Playground index",false,()->selectBackend(null));
     private final JLabel files = metricValue(), passages = metricValue(), size = metricValue();
     private final JLabel scanState = label("Ready to collect", 13, MINT, true);
     private final JLabel scanDetail = label("Choose a folder or file to begin.", 12, MUTED, false);
@@ -54,7 +60,7 @@ public final class CorpusPlayground {
     private final Timer searchTimer=new Timer(100,e->flushSearch());
     private String selectedPath;
     private Map<?,?> displayed;
-    private long readVersion;
+    private volatile long readVersion;
     private boolean replacingResults;
     private boolean pendingRead;
     private final Timer selectionTimer = new Timer(150,e->flushRead());
@@ -100,10 +106,12 @@ public final class CorpusPlayground {
     private static String shorten(String s,int max){return s.length()>max?s.substring(0,max-1)+"…":s;}
     private static String filename(String path){return new File(path).getName();}
     private static String title(Map<?,?> m){
+        if(m.containsKey("vault_id"))return str(m,"path");
         String[] parts=str(m,"locator").split(" \\| ",4);
         return parts.length>=4?parts[1]:filename(str(m,"source"));
     }
     private static String role(Map<?,?> m){
+        if(m.containsKey("vault_id"))return "CHATTERBOX";
         String locator=str(m,"locator");
         return locator.contains("(user)")?"YOU":locator.contains("(assistant)")?"ASSISTANT":"DOCUMENT";
     }
@@ -168,6 +176,21 @@ public final class CorpusPlayground {
         updateActions();
         if(!scanning){stats();if(!refreshPending)poll.stop();}
     }
+    private void chooseBackend(){
+        toy.use("Finding running Chatterbox sessions…",()->OxygenKnowledge.discover(OxygenKnowledge.sessionRoot()),sessions->{
+            if(sessions.isEmpty()){toy.status.setText("No running local Oxygen session. Open Chatterbox and start your vault first.");return;}
+            Object chosen=JOptionPane.showInputDialog(toy.frame,"Choose the existing vault to search (read-only).",
+                "Chatterbox search",JOptionPane.PLAIN_MESSAGE,null,sessions.toArray(),sessions.get(0));
+            if(chosen instanceof OxygenKnowledge.Session session)
+                toy.use("Connecting to selected Chatterbox vault…",()->OxygenKnowledge.connect(session,()->false),this::selectBackend);
+        });
+    }
+    private void selectBackend(OxygenKnowledge next){
+        oxygen=next;searchMode.setText(next==null?"Playground index":"Chatterbox vault · read-only");
+        query.setToolTipText(next==null?"Search words or quoted phrases. Empty search shows recent passages.":"Chatterbox lexical search; enter words. No import or write access.");
+        showEmpty("Search source changed","Enter a query to search the selected index.");
+        search();
+    }
     private record SearchResult(List<Map<String,Object>> rows,long elapsedMs){}
     private void search(){
         queuedQuery=query.getText().trim();searchVersion++;readVersion++;pendingRead=false;selectionTimer.stop();
@@ -177,11 +200,12 @@ public final class CorpusPlayground {
         if(queuedQuery==null){searchTimer.stop();return;}
         if(!toy.ready()){searchTimer.start();return;}
         searchTimer.stop();String q=queuedQuery;queuedQuery=null;long version=searchVersion;
+        KnowledgeSearch selected=oxygen==null?corpus.repository:oxygen;
         // Use searchQueue for cancellable search; stale results are discarded by version check.
         searchQueue.submit(() -> {
             long start=System.nanoTime();
             try{
-                var rows=corpus.repository.search(q,40,()->version!=searchVersion);
+                var rows=selected.search(q,40,()->version!=searchVersion);
                 return new SearchResult(rows,(System.nanoTime()-start)/1_000_000);
             }catch(CancellationException ignored){
                 return new SearchResult(List.of(),(System.nanoTime()-start)/1_000_000);
@@ -189,15 +213,16 @@ public final class CorpusPlayground {
         }, r -> {
             if(version!=searchVersion)return;
             SwingUtilities.invokeLater(() -> {
+                if(version!=searchVersion)return;
                 readVersion++;pendingRead=false;selectionTimer.stop();replacingResults=true;
                 try{
                     results.clear();for(Map<String,Object> item:r.rows())results.addElement(item);
                 }finally{replacingResults=false;}
-                resultCount.setText(results.size()+(results.size()==40?"+":"")+(q.isEmpty()?" recent passages":" matching passages")+" · "+r.elapsedMs()+" ms");
-                if(results.isEmpty())showEmpty("Nothing found","Try another search or add more text to your collection.");
+                resultCount.setText(results.size()+(results.size()==40?"+":"")+(q.isEmpty()&&!(selected instanceof OxygenKnowledge)?" recent passages":" matching passages")+" · "+r.elapsedMs()+" ms");
+                if(results.isEmpty())showEmpty("Nothing found",selected instanceof OxygenKnowledge?"Try another search in the selected Chatterbox vault.":"Try another search or add more text to your collection.");
                 else list.setSelectedIndex(0);
             });
-        });
+        },error->SwingUtilities.invokeLater(()->{if(version==searchVersion){results.clear();showEmpty("Search unavailable",String.valueOf(error.getMessage()));toy.status.setText("Search failed");}}));
     }
     private void showEmpty(String title,String message){
         readVersion++;displayed=null;selectedPath=null;documentTitle.setText(title);provenance.setText("");
@@ -216,10 +241,11 @@ public final class CorpusPlayground {
         Map<?,?> hit=list.getSelectedValue();if(hit==null)return;
         long version=readVersion;Object id=hit.get("id");
         // Use readQueue for cancellable passage read; stale results are discarded by version check.
-        readQueue.submit(() -> corpus.repository.passage(id), r -> {
+        readQueue.submit(() -> hit.containsKey("vault_id")?hit:corpus.repository.passage(id), r -> {
             if(version!=readVersion)return;
             SwingUtilities.invokeLater(() -> {
-                Map<?,?> m=(Map<?,?>)r;displayed=m;selectedPath=str(m,"source");
+                if(version!=readVersion)return;
+                Map<?,?> m=(Map<?,?>)r;displayed=m;selectedPath=m.containsKey("vault_id")?null:str(m,"source");
                 documentTitle.setText(shorten(title(m),72));
                 documentTitle.setToolTipText(title(m));
                 provenance.setText(str(m,"source")+"\n"+str(m,"locator"));
@@ -239,6 +265,7 @@ public final class CorpusPlayground {
         reader.setCaretPosition(0);
     }
     private void sample(){
+        if(oxygen!=null){toy.status.setText("Vocabulary sampling is available for the Playground index only.");return;}
         String q=query.getText();
         toy.use("Sampling vocabulary…",()->corpus.repository.words(q,32),r->{
             StringBuilder out=new StringBuilder();for(Object word:(List<?>)r)out.append(word).append('\n');
@@ -298,8 +325,9 @@ public final class CorpusPlayground {
         query.putClientProperty("JTextField.placeholderText","Search your collection");
         query.setToolTipText("Search words or quoted phrases. Empty search shows recent passages.");
         query.addActionListener(e->search());searchRow.add(query,BorderLayout.CENTER);searchRow.add(action("Search",true,this::search),BorderLayout.EAST);
-        searchBox.add(label("Find something in your library",15,TEXT,true),BorderLayout.NORTH);searchBox.add(searchRow,BorderLayout.CENTER);
-        JPanel hint=new JPanel(new BorderLayout());hint.setOpaque(false);hint.add(label("Words match together. Use quotes for an exact phrase.",11,MUTED,false),BorderLayout.CENTER);
+        JPanel mode=row();mode.add(searchMode);mode.add(backend);mode.add(localBackend);
+        searchBox.add(mode,BorderLayout.NORTH);searchBox.add(searchRow,BorderLayout.CENTER);
+        JPanel hint=new JPanel(new BorderLayout());hint.setOpaque(false);hint.add(label("Search source selected above. Collection controls manage only the Playground index.",11,MUTED,false),BorderLayout.CENTER);
         hint.add(action("Sample words",false,this::sample),BorderLayout.EAST);searchBox.add(hint,BorderLayout.SOUTH);controls.add(searchBox);main.add(controls,BorderLayout.NORTH);
 
         JPanel resultsPanel=surface(10);resultsPanel.add(resultCount,BorderLayout.NORTH);

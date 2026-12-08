@@ -1,0 +1,35 @@
+package chatterbox;
+import capabilities.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.CancellationException;
+import java.io.IOException;
+
+public final class OxygenKnowledgeTest {
+    static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
+    public static void main(String[] args)throws Exception{
+        Path temp=Files.createTempDirectory("oxygen-knowledge-");
+        try{
+            Path root=Files.createDirectory(temp.resolve("vault")),profile=temp.resolve("profile");
+            String raw="# Garden\r\nRiver water flows. Café 🌱.\r\n";
+            Files.writeString(root.resolve("garden.md"),raw);
+            try(var runtime=JvmOxygenHost.open(new OxygenConfig(root,profile,Map.of("mock",true)));
+                var http=new OxygenHttp(runtime,0,"a".repeat(64))){
+                var backend=OxygenKnowledge.connect(http.port(),"a".repeat(64),http.instance(),()->false);
+                var hits=backend.search("river",20,()->false);
+                check(hits.size()==1,"actual Oxygen HTTP index search");
+                var hit=hits.get(0);
+                check(hit.get("path").equals("garden.md")&&hit.get("vault_id").equals(backend.vaultId()),"source identity");
+                check(TextIdentity.matches(raw,(String)hit.get("revisionDigest"),(Integer)hit.get("start"),(Integer)hit.get("end"),(Integer)hit.get("total"),(String)hit.get("body")),"exact evidence");
+                check(PassageMaterial.fromMap(hit).originalText().equals(hit.get("body")),"portable material");
+                check(CorpusExploration.neighborhood(backend,List.of("river"),20).size()==1,"existing experiment can use live index");
+                check(backend.search("",20,()->false).isEmpty(),"blank query");
+                try{backend.search("river",20,()->true);throw new AssertionError("Cancellation ignored");}catch(CancellationException expected){}
+                try{OxygenKnowledge.connect(http.port(),"b".repeat(64),http.instance(),()->false);throw new AssertionError("Wrong credential accepted");}catch(IOException expected){}
+                try{OxygenKnowledge.connect(http.port(),"a".repeat(64),UUID.randomUUID().toString(),()->false);throw new AssertionError("Wrong instance accepted");}catch(IOException expected){}
+                check(Files.readString(root.resolve("garden.md")).equals(raw),"authoritative note unchanged");
+            }
+        }finally{try(var walk=Files.walk(temp)){for(Path p:walk.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
+        System.out.println("OxygenKnowledgeTest passed");
+    }
+}
