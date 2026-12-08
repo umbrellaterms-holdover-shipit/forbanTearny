@@ -6,6 +6,42 @@ import java.io.IOException;
 public class GanglionTest {
     static void check(boolean c){if(!c)throw new AssertionError();}
     static Engine.Node node(String id,String kind,String input){return new Engine.Node(id,kind,0,0,32,"tanh","",false,input);}
+    static void condensationAndHistory()throws Exception{
+        var source=node("s","File",null).config(2,"linear","",false);
+        var a=node("a","Dense","s").config(4,"linear","",false);
+        var b=node("b","Dense","a").config(2,"linear","",false);
+        var output=node("o","Observe","b");
+        var la=GraphCondense.dense(2,4,new float[]{1,2,3,4,2,1,0,1,.1f,.2f,.3f,.4f});
+        var lb=GraphCondense.dense(4,2,new float[]{1,0,2,1,0,1,1,2,.3f,.2f});
+        var nodes=List.of(source,a,b,output);var weights=Map.of("a",la,"b",lb);
+        var result=GraphCondense.attempt(nodes,weights,Set.of(),Set.of(),List.of(),.999,"Compute");
+        check(result!=null&&result.removed().equals(Set.of("a"))&&result.after()<result.before());
+        check(GraphFixer.index(result.nodes()).get("b").input().equals("s"));
+        check(GraphCondense.attempt(nodes,weights,Set.of("a"),Set.of(),List.of(),.999,"Compute")==null);
+        check(GraphCondense.attempt(nodes,weights,Set.of(),Set.of("a"),List.of(),.999,"Compute")==null);
+        check(GraphCondense.attempt(List.of(source,a,b,output,node("other","Observe","a")),weights,Set.of(),Set.of(),List.of(),.999,"Compute")==null);
+        for(String kind:List.of("Conv1D","Conv2D")){
+            int taps=kind.equals("Conv1D")?3:9;
+            float[] w=new float[(2*taps+1)*4];Random rng=new Random(3);for(int i=0;i<w.length;i++)w[i]=rng.nextFloat()-.5f;
+            var conv=new LinearLayer(new LinearLayer.Spec(kind,2,4,1,new int[]{4}),w);
+            var fused=new LinearLayer(new LinearLayer.Spec(kind,2,2,1,new int[]{2}),GraphCondense.fuse(conv,lb));
+            check(GraphCondense.fusionScore(conv,lb,fused,new float[0])>.999);
+        }
+        check(GraphHistory.layoutOnly(nodes,List.of(source,a.move(10,12),b,output)));
+        check(!GraphHistory.layoutOnly(nodes,List.of(source,b,output)));
+        try(Engine engine=new Engine()){
+            engine.graph=nodes;engine.localLayers.putAll(weights);
+            var checkpoint=GraphHistory.capture(engine);
+            float old=la.weights[0];la.weights[0]=999;engine.localLayers.clear();
+            GraphHistory.restore(engine,checkpoint);
+            check(engine.localLayers.get("a").weights[0]==old);checkpoint.close();
+        }
+        float[] samples=new float[64];for(int i=0;i<64;i++)samples[i]=(float)Math.sin(i);
+        var wide=GraphCondense.dense(2,3,new float[]{1,2,0,3,4,0,0,0,0});
+        var next=GraphCondense.dense(3,1,new float[]{1,2,0,.5f});
+        var narrow=GraphCondense.narrow(wide,next,samples);
+        check(narrow!=null&&narrow[0].units==2&&GraphCondense.similarity(GraphCondense.eval(GraphCondense.eval(samples,2,wide),3,next),GraphCondense.eval(GraphCondense.eval(samples,2,narrow[0]),2,narrow[1]))>.999);
+    }
     static void environment()throws Exception{
         Path root=Files.createTempDirectory("ganglion-venv");
         try{
@@ -910,6 +946,7 @@ public class GanglionTest {
         }finally{app.timer.stop();app.previewRenderer.close();app.engine.close();}});
     }
     public static void main(String[] args)throws Exception{
+        condensationAndHistory();
         connectivityAndSelection();
         automaticFeedback();
         reflowLayout();

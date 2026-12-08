@@ -95,7 +95,7 @@ public final class Ganglion extends JPanel {
         pruneAll.addActionListener(ev->prefs.putBoolean("prune.all",pruneAll.isSelected()));
         prune.addActionListener(ev->{try{growCount.commitEdit();pruneGraph((Integer)growCount.getValue(),pruneAll.isSelected());}catch(Exception ex){error(ex);}});
         palette.add(Box.createVerticalStrut(5));palette.add(prune);palette.add(pruneAll);
-        JButton condense=button("Condense graph…");condense.setForeground(MINT);condense.setAlignmentX(0);condense.setMaximumSize(new Dimension(Integer.MAX_VALUE,34));condense.setToolTipText("Fuse compatible Dense nodes or distill a narrower layer, retaining validated behavior");condense.addActionListener(e->condenseGraph());palette.add(condense);
+        JButton condense=button("Condense graph…");condense.setForeground(MINT);condense.setAlignmentX(0);condense.setMaximumSize(new Dimension(Integer.MAX_VALUE,34));condense.setToolTipText("Fuse compatible linear nodes or distill a narrower layer, retaining validated behavior");condense.addActionListener(e->condenseGraph());palette.add(condense);
         JCheckBox adapt=new JCheckBox("Adaptive learning",engine.adaptiveLearning);adapt.setOpaque(false);adapt.setForeground(MUTED);adapt.setAlignmentX(0);
         adapt.setToolTipText("Spend fewer trials on persistently unsuccessful learning. All nodes still compute every tick, and periodic probes can restore normal cadence.");
         adapt.addActionListener(ev->{engine.adaptiveLearning=adapt.isSelected();prefs.putBoolean("learning.adaptive.v2",engine.adaptiveLearning);});palette.add(adapt);palette.add(Box.createVerticalStrut(12));palette.add(heading("LEARNING TEMPO"));viewSpinner(palette,"Learning speed (×)",engine.learningSpeed,Double.MIN_VALUE,1,"5× turns a five-tick cadence into every tick. 1× uses each node’s original cadence.",v->{engine.learningSpeed=v;prefs.putDouble("learning.speed",v);});JButton wake=button("Learn every tick");wake.setAlignmentX(0);wake.setMaximumSize(new Dimension(Integer.MAX_VALUE,32));wake.addActionListener(e->{for(int i=0;i<nodes.size();i++){Engine.Node n=nodes.get(i);if(Engine.trainable(n.kind())&&n.learning().enabled())nodes.set(i,n.learn(n.learning().config(true,n.learning().rate(),1)));}publish();refreshInspector();recoveryArmed=true;notifyAction("All enabled learners now have a one-tick cadence");});palette.add(wake);
@@ -384,7 +384,7 @@ public final class Ganglion extends JPanel {
         // Keep only inputs of Dense layers; cap memory even in large graphs.
         Set<String> inputs=new HashSet<>();
         for(var n:nodes)if(n.kind().equals("Dense")&&n.input()!=null)inputs.add(n.input());
-        var samples=GraphCondense.sample(f);samples.keySet().retainAll(inputs);
+        var samples=GraphCondense.sample(f,inputs);
         long size=0;var it=samples.entrySet().iterator();
         while(it.hasNext()){var entry=it.next();size+=entry.getValue().rows().length;if(size>131072)it.remove();}
         condensationSamples.addLast(Map.copyOf(samples));while(condensationSamples.size()>12)condensationSamples.removeFirst();
@@ -393,16 +393,18 @@ public final class Ganglion extends JPanel {
     void condenseGraph(){
         JSpinner similarity=new JSpinner(new SpinnerNumberModel(99.0,80.0,100.0,.5));
         JComboBox<String> optimize=new JComboBox<>(new String[]{"Compute","Parameters","Nodes"});
+        JComboBox<String> scopeChoice=new JComboBox<>(new String[]{"Entire graph","Selected nodes"});
+        if(selectedNodes.size()>1)scopeChoice.setSelectedIndex(1);scopeChoice.setEnabled(!selectedNodes.isEmpty());
         JPanel options=new JPanel(new GridLayout(0,1,4,4));
-        options.add(new JLabel(selectedNodes.isEmpty()?"Scope: entire graph":"Scope: "+selectedNodes.size()+" selected nodes"));
+        options.add(new JLabel("Scope"));options.add(scopeChoice);
         options.add(new JLabel("Minimum output similarity (%)"));options.add(similarity);
         options.add(new JLabel("Optimize for"));options.add(optimize);
-        options.add(new JLabel("Dense fusion and channel distillation. Learning dynamics may change."));
+        options.add(new JLabel("Linear fusion and Dense channel distillation. Learning dynamics may change."));
         if(JOptionPane.showConfirmDialog(this,options,"Condense graph",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         try{
             similarity.commitEdit();
             var original=List.copyOf(nodes);var locks=Set.copyOf(lockedCables);
-            var scope=Set.copyOf(selectedNodes);var samples=List.copyOf(condensationSamples);
+            var scope=scopeChoice.getSelectedIndex()==1?Set.copyOf(selectedNodes):Set.<String>of();var samples=List.copyOf(condensationSamples);
             Set<String> protect=new HashSet<>(ConnectionEdits.endpoints(locks));
             protect.addAll(pinned.keySet());
             if(engine.audio.listening!=null)protect.add(engine.audio.listening);
@@ -417,7 +419,7 @@ public final class Ganglion extends JPanel {
                 for(String id:result.removed())engine.localLayers.remove(id);
                 engine.graph=result.nodes();return new CondensationEdit(result,undo);
             });
-            if(edit==null){notifyAction("No safe reduction found · run to collect samples or select a compatible Dense pair");return;}
+            if(edit==null){notifyAction("No safe reduction found · run to collect samples or select a compatible linear pair");return;}
             history.push(edit.undo());historyMuted=true;
             nodes.clear();nodes.addAll(edit.result().nodes());publish();refreshInspector();recoveryArmed=true;
             condensationSamples.clear();condensationTick=engine.frame.ticks();
@@ -722,7 +724,7 @@ public final class Ganglion extends JPanel {
             try{recovery.saveLayout(layout,snapshot);lastLayout=layout;archiveTask("Saving recovery weights",()->recovery.checkpoint(layout,snapshot,engine));}
             catch(Exception ex){JOptionPane.showMessageDialog(this,"Final recovery checkpoint failed: "+GraphArchive.explanation(ex),"Recovery weights",JOptionPane.WARNING_MESSAGE);}
         }
-        timer.stop();previewRenderer.close();engine.close();Window window=SwingUtilities.getWindowAncestor(this);if(window!=null)window.dispose();
+        timer.stop();previewRenderer.close();history.clear();engine.close();Window window=SwingUtilities.getWindowAncestor(this);if(window!=null)window.dispose();
     }
     Properties graphProperties(List<Engine.Node> snapshot,int ms){return graphProperties(snapshot,ms,engine);}
     static Properties graphProperties(List<Engine.Node> snapshot,int ms,Engine engine){

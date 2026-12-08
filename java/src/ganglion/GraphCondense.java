@@ -10,10 +10,10 @@ final class GraphCondense {
     record Result(List<Engine.Node> nodes,Map<String,LinearLayer> weights,Set<String> removed,
                   long before,long after,double similarity,String method){}
     static final int MAX_ROWS=96,MAX_CHANNELS=128;
-    static Map<String,Sample> sample(Engine.Frame f){
+    static Map<String,Sample> sample(Engine.Frame f,Set<String> inputs){
         Map<String,Sample> out=new HashMap<>();
         for(var entry:f.shapes().entrySet()){
-            String id=entry.getKey();int[] shape=entry.getValue();float[] v=f.values().get(id);
+            String id=entry.getKey();if(!inputs.contains(id))continue;int[] shape=entry.getValue();float[] v=f.values().get(id);
             if(v==null||shape.length==0||f.errors().containsKey(id))continue;
             int c=shape[shape.length-1];if(c<1||c>MAX_CHANNELS||v.length%c!=0)continue;
             int rows=v.length/c,n=Math.min(rows,MAX_ROWS);float[] x=new float[n*c];
@@ -23,7 +23,7 @@ final class GraphCondense {
         return out;
     }
     static boolean plain(Engine.Node n){
-        return n.kind().equals("Dense")&&n.input()!=null&&n.extraInputs().isEmpty()
+        return Set.of("Dense","Conv1D","Conv2D").contains(n.kind())&&n.input()!=null&&n.extraInputs().isEmpty()
             &&n.function()==null&&n.learning().reward()==null&&n.learning().mutation()==null;
     }
     static boolean references(Engine.Node n,String id){
@@ -42,7 +42,7 @@ final class GraphCondense {
         return new LinearLayer(new LinearLayer.Spec("Dense",c,u,1,new int[]{u}),w);
     }
     static float[] fuse(LinearLayer a,LinearLayer b){
-        int c=a.channels,h=a.units,o=b.units;float[] w=new float[(c+1)*o];
+        int c=a.channels*a.taps,h=a.units,o=b.units;float[] w=new float[(c+1)*o];
         for(int i=0;i<=c;i++)for(int j=0;j<o;j++){
             double v=i==c?b.weights[h*o+j]:0;
             for(int k=0;k<h;k++)v+=(double)a.weights[i*h+k]*b.weights[k*o+j];
@@ -118,33 +118,31 @@ final class GraphCondense {
         Map<String,Engine.Node> index=GraphFixer.index(nodes);
         Result best=null;
         for(Engine.Node b:nodes){
-            if(!plain(b)||protectedIds.contains(b.id())||!dataOnly(nodes,b.id()))continue;
+            if(!b.kind().equals("Dense")||!plain(b)||protectedIds.contains(b.id())||!dataOnly(nodes,b.id())||Engine.argumentRoot(b.id(),index)!=null)continue;
             Engine.Node a=index.get(b.input());
             if(a==null||!plain(a)||protectedIds.contains(a.id())||!dataOnly(nodes,a.id()))continue;
             if(!selection.isEmpty()&&(!selection.contains(a.id())||!selection.contains(b.id())))continue;
             if(nodes.stream().anyMatch(n->!n.id().equals(b.id())&&references(n,a.id())))continue;
             LinearLayer la=weights.get(a.id()),lb=weights.get(b.id());
-            if(la==null||lb==null||!la.kind.equals("Dense")||!lb.kind.equals("Dense")
+            if(la==null||lb==null||!la.kind.equals(a.kind())||!lb.kind.equals("Dense")
                 ||la.units!=lb.channels||la.units!=a.units()||lb.units!=b.units())continue;
             int c=la.channels,h=la.units,o=lb.units;
             if(c>MAX_CHANNELS||h>MAX_CHANNELS||o>MAX_CHANNELS)continue;
-            long before=(long)c*h+(long)h*o,fused=(long)c*o;
+            long before=(long)c*h*la.taps+(long)h*o,fused=(long)c*o*la.taps;
             float[] test=rows(history,a.input(),c,1),train=rows(history,a.input(),c,0);
-            if(fused<before&&((long)c+1)*o<la.weights.length+lb.weights.length){
-                LinearLayer candidate=dense(c,o,fuse(la,lb));
+            if(fused<before&&((long)c*la.taps+1)*o<la.weights.length+lb.weights.length){
+                LinearLayer candidate=new LinearLayer(new LinearLayer.Spec(la.kind,c,o,1,new int[]{o}),fuse(la,lb));
                 // Analytic fusion is valid for all inputs in real arithmetic;
                 // also test float behavior on held-out and deterministic probes.
-                float[] probes=test;
-                if(probes.length==0){probes=new float[c*16];Random rng=new Random(42);for(int j=0;j<probes.length;j++)probes[j]=(float)rng.nextGaussian();}
-                double score=similarity(eval(eval(probes,c,la),h,lb),eval(probes,c,candidate));
+                double score=fusionScore(la,lb,candidate,test);
                 if(score>=minimum){
                     var next=new ArrayList<Engine.Node>();
-                    for(var n:nodes)if(!n.id().equals(a.id()))next.add(n.id().equals(b.id())?n.wire(a.input()):n);
+                    for(var n:nodes)if(!n.id().equals(a.id()))next.add(n.id().equals(b.id())?new Engine.Node(b.id(),a.kind(),b.x(),b.y(),b.units(),a.activation(),a.file(),a.ingest(),a.input(),null,false,b.learning(),a.extraInputs(),b.width(),b.height()):n);
                     Result result=new Result(List.copyOf(next),Map.of(b.id(),candidate),Set.of(a.id()),before,fused,score,"Linear fusion");
                     if(better(result,best,optimize))best=result;
                 }
             }
-            if(!optimize.equals("Nodes")&&history.size()>=4&&test.length/c>=8&&h>1){
+            if(la.kind.equals("Dense")&&!optimize.equals("Nodes")&&history.size()>=4&&test.length/c>=8&&h>1){
                 LinearLayer[] candidate=narrow(la,lb,train);
                 if(candidate!=null){
                     double score=similarity(eval(eval(test,c,la),h,lb),eval(eval(test,c,candidate[0]),h-1,candidate[1]));
@@ -158,6 +156,26 @@ final class GraphCondense {
             }
         }
         return best;
+    }
+    static int[] shape(String kind,int rows,int units){
+        return kind.equals("Conv2D")?new int[]{4,rows/4,units}:new int[]{rows,units};
+    }
+    static double fusionScore(LinearLayer a,LinearLayer b,LinearLayer merged,float[] observed)throws IOException{
+        int c=a.channels,h=a.units,o=b.units,rows=16;
+        float[] x=new float[rows*c];Random rng=new Random(42);
+        for(int i=0;i<x.length;i++)x[i]=(float)rng.nextGaussian();
+        var middle=a.evaluate(x,new LinearLayer.Spec(a.kind,c,h,rows,shape(a.kind,rows,h)));
+        var original=b.evaluate(middle.values(),new LinearLayer.Spec("Dense",h,o,rows,shape(a.kind,rows,o)));
+        var candidate=merged.evaluate(x,new LinearLayer.Spec(a.kind,c,o,rows,shape(a.kind,rows,o)));
+        double score=similarity(original.values(),candidate.values());
+        if(a.kind.equals("Dense")&&observed.length>0){
+            int n=observed.length/c;
+            var hidden=a.evaluate(observed,new LinearLayer.Spec("Dense",c,h,n,new int[]{n,h}));
+            var teacher=b.evaluate(hidden.values(),new LinearLayer.Spec("Dense",h,o,n,new int[]{n,o}));
+            var student=merged.evaluate(observed,new LinearLayer.Spec("Dense",c,o,n,new int[]{n,o}));
+            score=Math.min(score,similarity(teacher.values(),student.values()));
+        }
+        return score;
     }
     static boolean better(Result a,Result b,String optimize){
         if(b==null)return true;
