@@ -23,19 +23,12 @@ public final class IntegratedApplicationsTest {
             write(root,"java/src/capabilities/TextTokens.java","package capabilities; public class TextTokens {}");
             write(root,"java/src/capabilities/GenomeMaskBlend.java","package capabilities; public class GenomeMaskBlend {}");
             Path jdk=Path.of(System.getProperty("java.home"));
-            write(root,"applications/MaritimeAge/src/MaritimeGPU.java","class MaritimeGPU {}");
-            write(root,"applications/MaritimeAge/PLAYGROUND-SOURCE.txt","fixture");
             write(root,"lib/lwjgl.jar","fixture");write(root,"lib/joml.jar","fixture");write(root,"lib/jolt-jni.jar","fixture");
             write(root,"lib/lwjgl-natives-windows.jar","fixture");
             write(root,"lib/javafx/javafx.controls.jar","fixture");
             write(root,"lib/javafx/javafx.graphics.jar","fixture");
             write(root,"lib/javafx/bin/glass.dll","fixture");
             write(root,"lib/lwjgl-sources.jar","fixture");
-            var m=IntegratedApplications.prepare(root,IntegratedApplications.App.MARITIME,jdk);
-            var runtime=IntegratedApplications.libraries(m,false);
-            check(runtime.size()==4&&runtime.stream().allMatch(p->p.startsWith(root.resolve("lib"))),"merged Maritime runtime only");
-            check(IntegratedApplications.libraries(m,true).size()==3,"native jars not on compile classpath");
-
             write(root,"applications/Chatterbox/oxygen/src/chatterbox/OxygenMain.java","package chatterbox; class OxygenMain {}");
             write(root,"applications/Chatterbox/oxygen/jvm-src/chatterbox/Host.java","package chatterbox; class Host {}");
             write(root,"applications/Chatterbox/desktop/src/chatterbox/Main.java","package chatterbox; class Main {}");
@@ -52,11 +45,9 @@ public final class IntegratedApplicationsTest {
             String cp=argv.get(argv.indexOf("-classpath")+1);
             check(cp.contains("lwjgl.jar")&&!cp.contains("javafx.controls.jar")&&!cp.contains("jolt-jni.jar"),"Chatterbox classpath isolation");
             check(argv.stream().anyMatch(s->s.startsWith("-Djava.library.path=")&&s.contains(root.resolve("lib/javafx/bin").toString())),"merged native library path");
-            check(IntegratedApplications.sources(m).size()==6&&IntegratedApplications.sources(m).contains(root.resolve("java/src/capabilities/KeflexBits.java"))&&IntegratedApplications.sources(m).contains(root.resolve("java/src/capabilities/GenomeMaskBlend.java")),"Maritime shares Keflex without Ganglion IPC");
-            check(m.original().equals(m.sources()),"no sibling checkout required");
             check(c.original().equals(c.sources()),"no Chatterbox sibling checkout required");
             check(IntegratedApplications.sources(c).contains(root.resolve("java/src/capabilities/Pcm16.java")),"Chatterbox shares PCM source");
-            check(Arrays.stream(IntegratedApplications.App.values()).map(Enum::name).collect(java.util.stream.Collectors.toSet()).equals(Set.of("MARITIME","CHATTERBOX")),"only native graphics/JavaFX apps still use child launcher");
+            check(Arrays.stream(IntegratedApplications.App.values()).map(Enum::name).collect(java.util.stream.Collectors.toSet()).equals(Set.of("CHATTERBOX")),"only Chatterbox still uses child launcher");
             System.out.println("IntegratedApplicationsTest passed");
         }finally{IntegratedApplications.remove(base);}
     }

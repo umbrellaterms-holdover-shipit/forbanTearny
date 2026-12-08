@@ -17,7 +17,7 @@ A cumulative personal computational environment: reusable algorithms, small mani
 | java/tests/ | Standalone regression fixtures; Java 17 source unless an existing application requires otherwise |
 | java/src/overtone | Full audio workspace, processors and mixer |
 | java/src/ganglion | Neural graph engine/editor, learning, graph repair and audio/body I/O |
-| applications/MaritimeAge/src | World, procedural terrain, physical matter and sailing |
+| java/src/maritime | World, procedural terrain, physical matter and sailing |
 | applications/Chatterbox/oxygen and desktop | Durable knowledge backend and desktop client; distinct from Agora |
 | src/forbantearny/ | Shared Python capabilities and interactive shell/worker adapters |
 | apps/, scratch/, tests/, scripts/ | Legacy applications, experiments, Python regression and maintenance |
@@ -34,7 +34,7 @@ Maritime Age and Chatterbox use committed sources under applications; Overtone a
       |
       +-- native Swing window: Overtone
       +-- native Swing window: Ganglion
-      +-- isolated child JVM: Maritime Age (native graphics/physics)
+      +-- native graphics thread: Maritime Age (shared GLFW/Jolt lifecycle)
       +-- isolated child JVM: Chatterbox (JavaFX/Oxygen)
       +-- optional existing Python worker for capabilities that still need it
 
@@ -65,3 +65,5 @@ Consolidation owns canonical implementations, build wiring and regression-preser
 Document source path and entry point, caller, data contract, limits, persistence, lifecycle and actual verification when changing a capability. Record new stable telemetry IDs and privacy boundaries. Source inspection, test authored, test executed, and actual Windows/device verification are distinct. Keep the progress ledger historical; amend current documentation instead of rewriting historical records. See [DEVELOPMENT-GUIDE.md](DEVELOPMENT-GUIDE.md).
 
 Native Overtone/Ganglion entry points are overtone.Overtone.openWindow and ganglion.Ganglion.openWindow. Their original sources and tests are now in the ordinary Playground module; no child compiler/cache. See current integration note.
+
+Maritime Age now joins Overtone and Ganglion in java/src; only Chatterbox is a child JVM. Shared NativeGraphics prevents simultaneous Genefall and Maritime Age worlds, and JoltRuntime owns one factory per JVM. See current integration notes.

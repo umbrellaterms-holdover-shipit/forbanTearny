@@ -26,7 +26,7 @@ public final class Playground {
             grid.add(tile("corpus","06 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
             grid.add(tile("overtone","APPLICATION / AUDIO WORKSPACE","Overtone","Open the original dockable audio processors and mixer.",()->openNative(frame,"overtone-launch",overtone.Overtone::openWindow)));
             grid.add(tile("ganglion","APPLICATION / NEURAL PATCHWORK","Ganglion","Open the full neural graph editor.",()->openNative(frame,"ganglion-launch",ganglion.Ganglion::openWindow)));
-            grid.add(tile("maritime-age","APPLICATION / OCEAN WORLD","Maritime Age","Open the original world and sailing game.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.MARITIME)));
+            grid.add(tile("maritime-age","APPLICATION / OCEAN WORLD","Maritime Age","Open the original world and sailing game.",()->maritime.MaritimeGPU.openWindow(frame)));
             grid.add(tile("chatterbox","APPLICATION / KNOWLEDGE","Chatterbox","Open the complete vault and listening workspace.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.CHATTERBOX)));
             addDiscovery(grid,"discovery-ripple-pond","Ripple Pond","Touch water and watch rings meet.","toys.RipplePond");
             addDiscovery(grid,"discovery-rule-tapestry","Rule Tapestry","Grow a tapestry from a tiny rule.","toys.RuleTapestry");

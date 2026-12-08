@@ -21,31 +21,8 @@ final class GenefallPhysics implements AutoCloseable {
     static final String VERSION="8.0.0";
     static boolean nativeLoaded;
     static synchronized void loadNative()throws IOException{
-        if(nativeLoaded)return;
-        String os=System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        String arch=System.getProperty("os.arch").toLowerCase(Locale.ROOT);
-        if(!arch.equals("amd64")&&!arch.equals("x86_64"))throw new IOException("Genefall requires x64 natives");
-        String platform=os.contains("win")?"windows":os.contains("linux")?"linux":null;
-        if(platform==null)throw new IOException("Genefall currently supports Windows/Linux x64");
-        String file=System.mapLibraryName("joltjni");
-        String resource="/"+platform+"/x86-64/com/github/stephengold/"+file;
-        Path dir=Files.createDirectories(Path.of(System.getProperty("user.home"),".genefall","native").resolve("jolt-"+VERSION+"-"+platform));
-        // Extract from the locally installed native JAR, never from the network.
-        try(var in=GenefallPhysics.class.getResourceAsStream(resource)){
-            if(in==null)throw new IOException("Missing Jolt JNI "+VERSION+" ReleaseSp native JAR in lib/ ("+resource+")");
-            Path dst=dir.resolve(file);
-            if(!Files.isRegularFile(dst)){
-                Path tmp=Files.createTempFile(dir,"jolt-",".tmp");
-                try{Files.copy(in,tmp,StandardCopyOption.REPLACE_EXISTING);Files.move(tmp,dst,StandardCopyOption.REPLACE_EXISTING);}finally{Files.deleteIfExists(tmp);}
-            }
-            System.load(dst.toAbsolutePath().toString());
-        }
-        JoltPhysicsObject.startCleaner();Jolt.registerDefaultAllocator();
-        Jolt.installDefaultTraceCallback();Jolt.installDefaultAssertCallback();
-        if(!Jolt.newFactory())throw new IllegalStateException("Jolt factory already exists");
-        Jolt.registerTypes();nativeLoaded=true;
+        shared.JoltRuntime.load();nativeLoaded=true;
     }
-
     static Vec3 v(V p){return new Vec3(p.x(),p.y(),p.z());}
     static RVec3 r(V p){return new RVec3(p.x(),p.y(),p.z());}
     static V from(Vec3 p){return new V(p.getX(),p.getY(),p.getZ());}

@@ -80,6 +80,7 @@ public final class GenefallPlayground{
     void launch(){
         if(running||closed||seedLoading)return;
         if(!runtimeBusy.compareAndSet(false,true)){status.setText("Another Genefall world is open. Close it first.");return;}
+        if(!shared.NativeGraphics.acquire("genefall")){runtimeBusy.set(false);status.setText("Close Maritime Age before opening Genefall.");return;}
         running=true;stop.set(false);status.setText("Opening Genefall…");
         byte[] data=seed.clone();
         Thread thread=new Thread(()->{
@@ -96,7 +97,7 @@ public final class GenefallPlayground{
                 SwingUtilities.invokeLater(()->{if(!closed)status.setText("Genefall failed: "+e.getMessage());});
                 e.printStackTrace();
             }finally{
-                UsageTelemetry.nativeFocus(frame,false);runtimeBusy.set(false);
+                UsageTelemetry.nativeFocus(frame,false);shared.NativeGraphics.release("genefall");runtimeBusy.set(false);
                 SwingUtilities.invokeLater(()->{running=false;if(restartRequested&&!closed){restartRequested=false;launch();}});
             }
         },"genefall-native");

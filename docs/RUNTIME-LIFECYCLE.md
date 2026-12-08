@@ -58,3 +58,5 @@ Use reproducible synthetic inputs and record cold versus warm runs. Track EDT de
 7. Failure categories show appropriate recovery actions and structured privacy-safe diagnostics.
 
 Telemetry: use fixed IDs, distinguish automated/deliberate work, no raw source material or paths, honor opt-out. Full paid archives remain private. See [PLAYGROUND-TELEMETRY.md](PLAYGROUND-TELEMETRY.md).
+
+Native Maritime Age: one dedicated game thread, shared GLFW ownership with Genefall, process-lifetime Jolt factory, independent physics systems, world-specific save paths refreshed before startup; geology worker drains before releasing ownership. Windows behavior and shutdown duration are unverified. Chatterbox alone retains isolated JVM lifecycle.

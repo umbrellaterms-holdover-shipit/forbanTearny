@@ -34,7 +34,7 @@ final class ErrorDetails {
         for(StackTraceElement e:cause.getStackTrace()){
             if(frames.size()==8)break;
             String source=e.getClassName();
-            if(source.matches("(?:shared|toys|capabilities|ganglion|overtone)\\.[A-Za-z_$][A-Za-z0-9_$]{0,100}")
+            if(source.matches("(?:shared|toys|capabilities|ganglion|overtone|maritime)\\.[A-Za-z_$][A-Za-z0-9_$]{0,100}")
                     &&e.getLineNumber()>0)
                 frames.add(Map.of("source",source,"line",e.getLineNumber()));
         }

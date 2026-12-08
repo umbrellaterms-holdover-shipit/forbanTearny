@@ -84,3 +84,6 @@ The generated jobs/colony-management.json is the only authorized Git-trackable m
 
 ## Native application integration (latest user direction)
 Overtone and Ganglion must be normal packages under java/src and directly opened by the existing Playground; do not restore the runtime javac/child-JVM launch path or sibling linking for these apps. Use canonical shared imports, preserve their local saves and original tests. Maritime Age/Chatterbox child launch paths are unchanged in this migration. No new ant jobs.
+
+
+Maritime Age is also required to be an ordinary native module package (java/src/maritime). Do not restore its runtime compiler or child JVM. Keep world data paths, one shared GLFW owner with Genefall, and shared Jolt factory initialization. Chatterbox alone retains its child launcher for now.

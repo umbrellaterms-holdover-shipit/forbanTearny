@@ -1,3 +1,4 @@
 Imported from umbrellaterms-holdover-shipit/MaritimeAge
 Commit f851862d3737f5d535aac5132a50254369164ea1
 Java source and tests; no private data or binaries.
+Current implementation moved to java/src/maritime; tests java/tests/maritime. This directory retains provenance only.

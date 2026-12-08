@@ -154,6 +154,7 @@ public final class GenefallNative {
         GLFWErrorCallback errors=GLFWErrorCallback.createPrint(System.err);errors.set();boolean context=false;
         try{
             if(!glfwInit())throw new IllegalStateException("GLFW initialization failed");
+            glfwDefaultWindowHints();
             glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
             glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);glfwWindowHint(GLFW_DEPTH_BITS,24);
             window=glfwCreateWindow(1152,720,"Genefall",0,0);if(window==0)throw new IllegalStateException("OpenGL 3.3 unavailable");

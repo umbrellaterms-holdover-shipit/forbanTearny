@@ -13,7 +13,6 @@ import java.util.stream.Stream;
  * model calls, or package manager are invoked by this launcher. */
 public final class IntegratedApplications {
     public enum App {
-        MARITIME("MaritimeAge","MaritimeGPU",List.of("src"),List.of("lib"),List.of("--enable-native-access=ALL-UNNAMED"),null),
         CHATTERBOX("Chatterbox","chatterbox.Main",List.of("oxygen/src","oxygen/jvm-src","desktop/src"),
             List.of("lib"),List.of(),"desktop/resources");
         public final String folder,main;
@@ -88,7 +87,6 @@ public final class IntegratedApplications {
     // The normal Playground build already compiles these files in java/src.
     static List<String> sharedSources(App app){
         return switch(app){
-            case MARITIME -> List.of("capabilities/KeflexBits.java","capabilities/GenomeMaskBlend.java","capabilities/Pcm16.java","capabilities/AudioMath.java","capabilities/NativeFft.java");
             case CHATTERBOX -> List.of("capabilities/Pcm16.java","capabilities/AudioMath.java","capabilities/TextIdentity.java","capabilities/TextTokens.java");
         };
     }
@@ -107,8 +105,7 @@ public final class IntegratedApplications {
     static boolean javafx(Path jar){return jar.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("javafx");}
     static boolean runtimeJar(App app,Path jar){
         String n=jar.getFileName().toString().toLowerCase(Locale.ROOT);
-        if(app==App.CHATTERBOX)return javafx(jar)||n.startsWith("lwjgl");
-        return n.startsWith("lwjgl")||n.startsWith("joml")||n.startsWith("jolt");
+        return javafx(jar)||n.startsWith("lwjgl");
     }
     static List<Path> libraries(Layout layout,boolean compile)throws IOException{
         Path dir=layout.libraries;
