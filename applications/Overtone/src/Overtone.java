@@ -73,5 +73,24 @@ public final class Overtone extends JPanel {
         void refresh(){if(amplifier!=null){amplifier.refresh();return;}if(mixer!=null){mixer.refresh();return;}if(seeker!=null){seeker.refresh();return;}if(source!=null&&(source.live||graph.lastFrame!=source.frame||!graph.lastStatus.equals(source.status)))graph.repaint();}
         void sourceMenu(){JPopupMenu menu=new JPopupMenu();for(AudioSources.Source s:sources.available()){if(amplifier!=null&&!AudioSources.canRoute(amplifier.output,s))continue;JRadioButtonMenuItem i=new JRadioButtonMenuItem(s.name,s==source);i.addActionListener(e->setSource(s));menu.add(i);}menu.addSeparator();item(menu,"Open WAV…",()->{JFileChooser chooser=new JFileChooser();chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("WAV audio","wav","wave"));if(chooser.showOpenDialog(this)==JFileChooser.APPROVE_OPTION){File f=chooser.getSelectedFile();setSource(sources.wav(f));}});item(menu,"Refresh microphones",()->{sources.discover();sourceMenu();});if(source!=null&&source.live&&!source.derived)item(menu,"Reconnect selected microphone",()->source.restart());menu.show(sourceButton,0,sourceButton.getHeight());}
     }
-    public static void main(String[] args){SwingUtilities.invokeLater(()->{Chrome.install();JFrame f=new JFrame("Overtone");Overtone view=new Overtone();WorkspaceState.restoreDefault(view);f.setContentPane(view);f.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);f.addWindowListener(new WindowAdapter(){public void windowClosing(WindowEvent e){WorkspaceState.saveDefault(view);}public void windowClosed(WindowEvent e){view.disposeWorkspace();}});f.setMinimumSize(new Dimension(650,400));f.setSize(1280,780);f.setLocationRelativeTo(null);shared.UsageTelemetry.register(f);f.setVisible(true);});}
+    public static void main(String[] args){
+        SwingUtilities.invokeLater(()->{
+            Chrome.install();JFrame f=new JFrame("Overtone");Overtone view=new Overtone();
+            f.setContentPane(view);f.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            f.setMinimumSize(new Dimension(650,400));f.setSize(1280,780);f.setLocationRelativeTo(null);
+            shared.UsageTelemetry.register(f);
+            boolean writable=WorkspaceState.restoreDefault(view,f);
+            WorkspaceState.Autosave autosave=writable?new WorkspaceState.Autosave(view,f,WorkspaceState.path()):null;
+            f.addWindowListener(new WindowAdapter(){
+                public void windowClosing(WindowEvent e){if(autosave!=null)autosave.finish();}
+                public void windowClosed(WindowEvent e){if(autosave!=null)autosave.stop();view.disposeWorkspace();}
+            });
+            f.setVisible(true);
+            SwingUtilities.invokeLater(()->{
+                if(!f.isDisplayable())return;
+                f.validate();WorkspaceState.restoreDividers(view.root);
+                if(autosave!=null)autosave.start();
+            });
+        });
+    }
 }

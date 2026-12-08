@@ -31,6 +31,20 @@ public final class WorkspacePersistenceTest {
                     check(!m.mixer.monitor&&m.mixer.selectedMonitorKey.equals("missing-test-device"));
                     check(am.amplifier.db==9&&am.amplifier.bypass&&am.amplifier.bypassButton.isSelected());
                     check(sw.seeker.intervalSeconds==.7&&sw.seeker.explicitSamples==100);
+                    // Checkpoint during a running session, without closing the window.
+                    WorkspaceState.Checkpoint checkpoint=new WorkspaceState.Checkpoint(file);
+                    check(checkpoint.saveIfChanged(a));
+                    check(!checkpoint.saveIfChanged(a));
+                    amp.amplifier.setGain(13);
+                    check(checkpoint.saveIfChanged(a));
+                    check(!checkpoint.saveIfChanged(a));
+                    WorkspaceState.restore(b,file);
+                    check(b.panes.get(2).amplifier.db==13);
+                    check(b.panes.size()==4&&b.groups.size()==3);
+                    a.close(side);
+                    check(checkpoint.saveIfChanged(a));
+                    WorkspaceState.restore(b,file);
+                    check(b.panes.size()==3&&b.groups.size()==2);
                 }catch(Exception e){throw new RuntimeException(e);}
                 finally{a.disposeWorkspace();b.disposeWorkspace();}
             });

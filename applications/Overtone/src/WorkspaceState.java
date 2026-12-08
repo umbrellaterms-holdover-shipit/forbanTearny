@@ -6,12 +6,58 @@ import java.util.*;
 /** Versioned local workspace metadata. Called on the Swing event thread. */
 final class WorkspaceState {
     static Path path(){return Path.of(System.getProperty("user.home"),".overtone","workspace.xml");}
-    static void saveDefault(Overtone o){
-        try{save(o,path());}catch(Exception e){System.err.println("Could not save workspace: "+e);JOptionPane.showMessageDialog(o,"Could not save workspace: "+e.getMessage(),"Overtone",JOptionPane.WARNING_MESSAGE);}
+    /** Restore the existing user workspace. Never overwrite an unreadable original without preserving it. */
+    static boolean restoreDefault(Overtone o,JFrame frame){
+        Path file=path();
+        if(!Files.exists(file))return true;
+        try{restore(o,file);return true;}catch(Exception e){
+            shared.UsageTelemetry.reportFailure(frame,"overtone-workspace-restore",e);
+            System.err.println("Could not restore workspace: "+e);
+            boolean preserved=false;
+            try{Path backup=Files.createTempFile(file.getParent(),"workspace-recovery-",".xml");Files.copy(file,backup,StandardCopyOption.REPLACE_EXISTING);preserved=true;}
+            catch(Exception backupError){shared.UsageTelemetry.reportFailure(frame,"overtone-workspace-save",backupError);}
+            reset(o);o.addProcessor(Overtone.Side.CENTER);
+            JOptionPane.showMessageDialog(frame,preserved?"Could not restore workspace. The original was backed up beside workspace.xml; a fresh workspace was opened.":"Could not restore workspace or back it up. Saving is disabled for this run to protect the original.","Overtone",JOptionPane.WARNING_MESSAGE);
+            return preserved;
+        }
     }
-    static void restoreDefault(Overtone o){
-        if(!Files.isRegularFile(path()))return;
-        try{restore(o,path());}catch(Exception e){System.err.println("Could not restore workspace: "+e);reset(o);o.addProcessor(Overtone.Side.CENTER);JOptionPane.showMessageDialog(o,"Could not restore workspace. A fresh workspace was opened.","Overtone",JOptionPane.WARNING_MESSAGE);}
+    /** Checkpoints are compared by configuration, not XML serialization timestamps.
+     * All Swing reads happen on the EDT; only a changed, small metadata file is written. */
+    static final class Checkpoint {
+        private final Path file;
+        private Properties saved;
+        Checkpoint(Path file){this.file=file;}
+        boolean saveIfChanged(Overtone o)throws IOException{
+            Properties next=snapshot(o);
+            if(next.equals(saved)&&Files.isRegularFile(file))return false;
+            write(next,file);saved=next;return true;
+        }
+    }
+    static final class Autosave {
+        private final Overtone view;
+        private final JFrame frame;
+        private final Checkpoint checkpoint;
+        private final javax.swing.Timer timer;
+        private boolean failed;
+        Autosave(Overtone view,JFrame frame,Path file){
+            this.view=view;this.frame=frame;checkpoint=new Checkpoint(file);
+            timer=new javax.swing.Timer(1500,e->checkpoint(false));timer.setCoalesce(true);
+        }
+        void start(){if(frame.isDisplayable()){checkpoint(false);timer.start();}}
+        void finish(){timer.stop();checkpoint(true);}
+        void stop(){timer.stop();}
+        private void checkpoint(boolean closing){
+            try{checkpoint.saveIfChanged(view);failed=false;}
+            catch(Exception e){
+                if(!failed||closing){
+                    if(closing)shared.UsageTelemetry.reportFailure(frame,"overtone-workspace-save",e);
+                    else shared.UsageTelemetry.reportBackgroundFailure(frame,"overtone-workspace-save",e);
+                    System.err.println("Could not save workspace: "+e);
+                }
+                failed=true;
+                if(closing)JOptionPane.showMessageDialog(frame,"Could not save workspace. The previous saved file was retained.","Overtone",JOptionPane.WARNING_MESSAGE);
+            }
+        }
     }
     static void put(Properties p,String key,Object v){p.setProperty(key,String.valueOf(v));}
     static int integer(Properties p,String key,int fallback){return Integer.parseInt(p.getProperty(key,""+fallback));}
@@ -29,7 +75,8 @@ final class WorkspaceState {
         AudioSources.Source missing=new AudioSources.Source("Missing: "+key,new File("unused"));
         missing.status="Source unavailable · reselect a connected device";o.sources.entries.put(key,missing);return missing;
     }
-    static void save(Overtone o,Path file)throws IOException{
+    static void save(Overtone o,Path file)throws IOException{write(snapshot(o),file);}
+    static Properties snapshot(Overtone o){
         Properties p=new Properties();put(p,"version",1);put(p,"active",o.active==null?-1:o.active.id);put(p,"nextId",o.nextId);
         writeNode(o.root,p,"root");
         put(p,"count",o.panes.size());
@@ -41,12 +88,15 @@ final class WorkspaceState {
             if(pane.amplifier!=null){put(p,k+"gain",pane.amplifier.db);put(p,k+"bypass",pane.amplifier.bypass);}
             if(pane.mixer!=null){MixerPanel m=pane.mixer;put(p,k+"master",m.masterDb);put(p,k+"device",m.selectedMonitorKey);put(p,k+"channels",m.channels.size());for(int j=0;j<m.channels.size();j++){MixerPanel.Channel ch=m.channels.get(j);String x=k+"ch."+j+".";put(p,x+"source",sourceKey(o,ch.source));put(p,x+"db",ch.db);put(p,x+"pan",ch.pan);put(p,x+"mute",ch.mute);put(p,x+"solo",ch.solo);}}
         }
+        return p;
+    }
+    static void write(Properties p,Path file)throws IOException{
         Path parent=file.toAbsolutePath().getParent();Files.createDirectories(parent);Path tmp=Files.createTempFile(parent,"workspace-",".tmp");
         try{try(OutputStream out=Files.newOutputStream(tmp)){p.storeToXML(out,"Overtone workspace");}try{Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);}}finally{Files.deleteIfExists(tmp);}
     }
     static void writeNode(JComponent node,Properties p,String k){
         if(node instanceof Overtone.Group g){put(p,k+".type","group");put(p,k+".count",g.getTabCount());put(p,k+".selected",g.getSelectedIndex());for(int i=0;i<g.getTabCount();i++)put(p,k+"."+i,((Overtone.ProcessorPane)g.getComponentAt(i)).id);}
-        else if(node instanceof JSplitPane sp){put(p,k+".type","split");put(p,k+".orientation",sp.getOrientation());int size=(sp.getOrientation()==JSplitPane.HORIZONTAL_SPLIT?sp.getWidth():sp.getHeight())-sp.getDividerSize();put(p,k+".ratio",size>0?Math.max(0,Math.min(1,sp.getDividerLocation()/(double)size)):.5);writeNode((JComponent)sp.getLeftComponent(),p,k+".left");writeNode((JComponent)sp.getRightComponent(),p,k+".right");}
+        else if(node instanceof JSplitPane sp){put(p,k+".type","split");put(p,k+".orientation",sp.getOrientation());int size=(sp.getOrientation()==JSplitPane.HORIZONTAL_SPLIT?sp.getWidth():sp.getHeight())-sp.getDividerSize();put(p,k+".ratio",sp.getClientProperty("workspace.ratio") instanceof Double pending?pending:size>0?Math.max(0,Math.min(1,sp.getDividerLocation()/(double)size)):.5);writeNode((JComponent)sp.getLeftComponent(),p,k+".left");writeNode((JComponent)sp.getRightComponent(),p,k+".right");}
         else put(p,k+".type","empty");
     }
     static void reset(Overtone o){for(Overtone.ProcessorPane pane:new ArrayList<>(o.panes))pane.disposeProcessor();o.panes.clear();o.groups.clear();o.active=null;o.nextId=1;o.setRoot(null);}
@@ -82,5 +132,5 @@ final class WorkspaceState {
             default:throw new IOException("Unknown layout node");
         }
     }
-    static void restoreDividers(JComponent node){if(node instanceof JSplitPane sp){Object r=sp.getClientProperty("workspace.ratio");if(r instanceof Double ratio){sp.setDividerLocation(ratio);sp.doLayout();}restoreDividers((JComponent)sp.getLeftComponent());restoreDividers((JComponent)sp.getRightComponent());}}
+    static void restoreDividers(JComponent node){if(node instanceof JSplitPane sp){Object r=sp.getClientProperty("workspace.ratio");if(r instanceof Double ratio){int size=(sp.getOrientation()==JSplitPane.HORIZONTAL_SPLIT?sp.getWidth():sp.getHeight())-sp.getDividerSize();if(size>0){sp.setDividerLocation((int)Math.round(size*ratio));sp.doLayout();sp.putClientProperty("workspace.ratio",null);}}restoreDividers((JComponent)sp.getLeftComponent());restoreDividers((JComponent)sp.getRightComponent());}}
 }
