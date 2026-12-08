@@ -401,3 +401,8 @@ Added AtlasTrace bounded distinct-frame snapshots (64 maximum) captured at inter
 
 ## Full Overtone application import
 Explicit user request: move actual Overtone into Playground, not recreate its features. Imported 80367e351626fe4e41db09db2df488e3082afa60 (nine source and five test classes, README/design) after checking upstream blob identities. Existing grid and isolated Java 17 cache/launcher extended; no sibling source, merged libraries, Python or downloads required. Preserve existing ~/.overtone/workspace.xml and original repository. Added shared Overtone window/input and fixed processor add/dock/close/source and launch operation IDs, without payloads. Detailed mixer/Sidewinder action telemetry and real session checks outstanding. Added synthetic no-lib source/launch/cache fixture; original tests retained. Source-only checkpoint: compile and Windows/audio/runtime tests not executed here. No ant board or budget changes.
+
+
+## Keflex Atlas — time as routable material
+
+Added AtlasHistory with separate 2–64 distinct compatible frame recording, shape-change reset, mean, first difference between distinct frames (not physical derivative), bounding-box center history, complete recent-frame waterfall and per-value range. Output modes affect live routes, secondary mix inputs, delayed capture, material promotion and export consistently. Nonmodal actual-output inspector displays the selected numerical output and encoded size; separate history settings and reset. Configuration persists but material/history does not. New fixed telemetry IDs. Added AtlasHistoryTest for shape resets, distinct frames, output math, bounded waterfall and source preservation. Full application compilation and Windows behavior remain unverified; no new dependencies.
