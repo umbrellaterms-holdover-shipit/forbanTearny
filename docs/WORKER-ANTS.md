@@ -156,3 +156,8 @@ New supervised corpus repair `supervisor-corpus-index-io` writes only NativeCorp
 ### Native-text edits for existing files
 
 New destinations receive complete native source. Existing destinations receive numbered source and return raw changed sections: `@@ REPLACE start end @@` followed by replacement lines and `@@ END @@`. Start is inclusive, end exclusive; equal endpoints insert, empty body deletes. All ranges refer to the same original snapshot, must be sorted, bounded and nonoverlapping. No whole-file fallback for existing files. `NO_CHANGE` relinquishes an unfinished objective without marking it delivered. The host reconstructs the full candidate locally, preserves untouched lines and checks the existing source hash, scope, compiler and acceptance gates. Raw responses and rejection history remain archived. Removed Flight Recorder measurement from the supervisor fixture; its new Git blob pin checks correctness, not a speedup. Regression tests extended.
+
+
+## Macro review: delivery bottlenecks and escalation (2026-12-07)
+
+See [COLONY-DELIVERY.md](COLONY-DELIVERY.md) for the historical management-report analysis, distinction between contract/source/integration readiness, proposed repeated-diagnostic escalation, and exact candidate recovery procedure. [Macro roadmap M05/M13](IMPROVEMENT-ROADMAP.md) records acceptance. These are proposed scheduler/supervisor changes, not permission to restart paid workers or change budgets. The existing direct-development decision and plan-linked job authority remain in force.
