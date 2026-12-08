@@ -76,7 +76,7 @@ final class GraphArchive {
                     zip.putNextEntry(new ZipEntry("weights/"+i+".weights.h5"));
                     Files.copy(layer,zip);zip.closeEntry();Files.delete(layer);weights++;
                 }
-                graph.setProperty("format","ganglion-1");
+                graph.setProperty("format","ganglion-2");
                 zip.putNextEntry(new ZipEntry(GRAPH));graph.store(zip,"Ganglion graph and Keras checkpoints");zip.closeEntry();
             }
             try{Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
@@ -94,7 +94,7 @@ final class GraphArchive {
                 ZipEntry entry=zip.getEntry(GRAPH);if(entry==null||entry.getSize()<0||entry.getSize()>4*1024*1024)throw new IOException("Invalid graph manifest");
                 try(InputStream in=zip.getInputStream(entry)){byte[] data=in.readNBytes(4*1024*1024+1);if(data.length>4*1024*1024)throw new IOException("Oversized graph");props.load(new ByteArrayInputStream(data));}
             }
-            if(!"ganglion-1".equals(props.getProperty("format")))throw new IOException("Unsupported project format");
+            if(!"ganglion-2".equals(props.getProperty("format")))throw new IOException("Unsupported project format");
         }else{
             if(Files.size(path)>4*1024*1024)throw new IOException("Graph manifest too large");
             try(InputStream in=Files.newInputStream(path)){props.load(in);}

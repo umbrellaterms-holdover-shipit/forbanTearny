@@ -7,7 +7,7 @@ import java.util.*;
 final class GraphFixer {
     record Issue(String node,String port,String message){}
     record Result(List<Engine.Node> nodes,int added,int removed,List<Issue> issues){}
-    enum Port {DATA,ACTIVATION,REWARD,MUTATION}
+    enum Port {DATA,REWARD,MUTATION}
     enum Signal {MONO,CHANNELS,TENSOR,UNKNOWN}
     static boolean required(Engine.Node n){
         return switch(n.kind()){
@@ -18,19 +18,19 @@ final class GraphFixer {
         };
     }
     static boolean multi(Engine.Node n){return Set.of("Mixer","Concatenate","Dense","Conv1D","Conv2D").contains(n.kind());}
-    static String get(Engine.Node n,Port p){return switch(p){case DATA->n.input();case ACTIVATION->n.function();case REWARD->n.learning().reward();case MUTATION->n.learning().mutation();};}
+    static String get(Engine.Node n,Port p){return switch(p){case DATA->n.input();case REWARD->n.learning().reward();case MUTATION->n.learning().mutation();};}
     static Engine.Node set(Engine.Node n,Port p,String value){return switch(p){
-        case DATA->n.wire(value);case ACTIVATION->n.function(value);
+        case DATA->n.wire(value);
         case REWARD->n.learn(n.learning().reward(value));case MUTATION->n.learn(n.learning().mutation(value));
     };}
     static boolean allowed(List<Engine.Node> nodes,Engine.Node n,Port p,String ref){
-        return switch(p){case DATA->Engine.canWire(nodes,ref,n.id());case ACTIVATION->Engine.canFunction(nodes,ref,n.id());case REWARD,MUTATION->Engine.canLearningFunction(nodes,ref,n.id());};
+        return switch(p){case DATA->Engine.canWire(nodes,ref,n.id());case REWARD,MUTATION->Engine.canLearningFunction(nodes,ref,n.id());};
     }
     static Map<String,Engine.Node> index(List<Engine.Node> nodes){
         Map<String,Engine.Node> m=new LinkedHashMap<>();for(var n:nodes)m.put(n.id(),n);return m;
     }
     static boolean referencedAsFunction(String id,List<Engine.Node> nodes){
-        for(var n:nodes)for(Port p:List.of(Port.ACTIVATION,Port.REWARD,Port.MUTATION))if(Objects.equals(id,Engine.refNode(get(n,p))))return true;
+        for(var n:nodes)for(Port p:List.of(Port.REWARD,Port.MUTATION))if(Objects.equals(id,Engine.refNode(get(n,p))))return true;
         return false;
     }
     static boolean ready(Engine.Node n,Map<String,Engine.Node> m,Set<String> stack){
@@ -76,7 +76,7 @@ final class GraphFixer {
             case "Sine","Microphone","Webcam","Audio Fit","Mixer","Audio Mix","Repeat"->Signal.MONO;
             case "File","Keflex"->n.units()==0?Signal.MONO:Signal.TENSOR;
             case "WAV"->n.input()==null?Signal.MONO:input;
-            case "Observe","Gain","Activation"->input;
+            case "Observe","Gain"->input;
             case "Conv1D"->input==Signal.MONO||input==Signal.CHANNELS?Signal.CHANNELS:Signal.UNKNOWN;
             case "Dense"->input==Signal.CHANNELS?Signal.CHANNELS:Signal.TENSOR;
             case "GRU","RMS","Concatenate"->Signal.TENSOR;
@@ -95,7 +95,7 @@ final class GraphFixer {
         return GraphTraversal.reaches(start,target,seen,key->{
             Engine.Node n=m.get(key);if(n==null||n.kind().equals("Delay"))return List.of();
             var dependencies=new ArrayList<>(Engine.dataDependencies(n));
-            for(Port p:List.of(Port.ACTIVATION,Port.REWARD,Port.MUTATION)){
+            for(Port p:List.of(Port.REWARD,Port.MUTATION)){
                 String ref=get(n,p),id=Engine.refNode(ref);if(id==null)continue;
                 Engine.Node f=m.get(id);
                 boolean immediate=!Engine.signalRef(ref)||Engine.argumentRoot(id,m)!=null||f!=null&&Engine.providesFunction(f.kind())&&(f.kind().equals("Keflex")||f.input()==null);
@@ -110,7 +110,7 @@ final class GraphFixer {
     }
     static int uses(String id,List<Engine.Node> nodes){
         int count=0;for(var n:nodes){if(id.equals(n.input()))count++;for(String extra:n.extraInputs())if(id.equals(extra))count++;
-            for(Port p:List.of(Port.ACTIVATION,Port.REWARD,Port.MUTATION))if(id.equals(Engine.refNode(get(n,p))))count++;
+            for(Port p:List.of(Port.REWARD,Port.MUTATION))if(id.equals(Engine.refNode(get(n,p))))count++;
         }return count;
     }
     /** All ports count toward reuse, regardless of whether a source is a signal or callable. */
@@ -272,8 +272,8 @@ final class GraphFixer {
         }
         for(int i:order){
             Engine.Node n=nodes.get(i);
-            for(Port p:List.of(Port.ACTIVATION,Port.REWARD,Port.MUTATION)){
-                if(p==Port.ACTIVATION?!Engine.acceptsFunction(n.kind()):!Engine.trainable(n.kind()))continue;
+            for(Port p:List.of(Port.REWARD,Port.MUTATION)){
+                if(!Engine.trainable(n.kind()))continue;
                 if(get(n,p)!=null)continue;
                 String ref=candidate(nodes,n,p);
                 if(ref!=null){n=set(n,p,ref);nodes.set(i,n);added++;}
@@ -285,7 +285,7 @@ final class GraphFixer {
             for(int i:order){
                 Engine.Node n=nodes.get(i);Set<String> used=new HashSet<>();
                 if(n.input()!=null)used.add(n.input());used.addAll(n.extraInputs());
-                for(Port p:List.of(Port.ACTIVATION,Port.REWARD,Port.MUTATION)){
+                for(Port p:List.of(Port.REWARD,Port.MUTATION)){
                     String ref=get(n,p);if(ref==null)continue;
                     String id=Engine.refNode(ref);
                     if(used.add(id))continue;
@@ -308,9 +308,9 @@ final class GraphFixer {
                 ArrayList<String> inputs=new ArrayList<>(n.extraInputs());if(n.input()!=null)inputs.add(n.input());
                 for(String id:inputs)if(failed.contains(id))issues.add(new Issue(n.id(),"Mixer input","A connected source failed in the last frame; it will be skipped until it recovers."));
             }
-            for(Port p:List.of(Port.ACTIVATION,Port.REWARD,Port.MUTATION)){
-                if(p==Port.ACTIVATION?!Engine.acceptsFunction(n.kind()):!Engine.trainable(n.kind()))continue;
-                String label=switch(p){case ACTIVATION->"Activation";case REWARD->"Reward";default->"Mutation";};
+            for(Port p:List.of(Port.REWARD,Port.MUTATION)){
+                if(!Engine.trainable(n.kind()))continue;
+                String label=switch(p){case REWARD->"Reward";default->"Mutation";};
                 String ref=get(n,p);
                 if(ref==null)issues.add(new Issue(n.id(),label,"No independent compatible output to fill this slot. Built-in default remains active."));
                 else{

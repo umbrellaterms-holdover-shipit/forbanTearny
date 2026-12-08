@@ -53,12 +53,12 @@ final class GraphGrowth {
             Engine.Node n=new Engine.Node(UUID.randomUUID().toString(),kind,0,0,units,"linear","",false,parent.node().id());
             n=place(n,parent.node(),nodes,random);
             HashSet<String> used=new HashSet<>();used.add(parent.node().id());
-            String activation=pickFunction(functions,used,random,nodes),reward=pickFunction(functions,used,random,nodes),mutation=pickFunction(functions,used,random,nodes);
-            n=n.function(activation).learn(n.learning().reward(reward).mutation(mutation));
+            String reward=pickFunction(functions,used,random,nodes),mutation=pickFunction(functions,used,random,nodes);
+            n=n.learn(n.learning().reward(reward).mutation(mutation));
             nodes.add(n);added.add(n);
             int[] output=kind.equals("Conv2D")?new int[]{1024,units}:kind.equals("Dense")&&input.length==1?new int[]{units}:new int[]{rows,units};
             available.add(new Source(n,output));functions.add(n);
-            if(!Engine.canWire(nodes,n.input(),n.id())||activation!=null&&!Engine.canFunction(nodes,activation,n.id())||reward!=null&&!Engine.canLearningFunction(nodes,reward,n.id())||mutation!=null&&!Engine.canLearningFunction(nodes,mutation,n.id()))
+            if(!Engine.canWire(nodes,n.input(),n.id())||reward!=null&&!Engine.canLearningFunction(nodes,reward,n.id())||mutation!=null&&!Engine.canLearningFunction(nodes,mutation,n.id()))
                 throw new IllegalStateException("Growth produced an invalid connection");
         }
         return new Result(List.copyOf(nodes),List.copyOf(added));
@@ -110,7 +110,7 @@ final class GraphGrowth {
             case "GRU"->in==null?null:new int[]{n.units()};
             case "Audio Mix"->in==null?null:new int[]{in[0]};
             case "RMS"->new int[]{1};
-            case "Observe","Gain","Activation"->in;
+            case "Observe","Gain"->in;
             default->null;
         };
         visiting.remove(n.id());cache.put(n.id(),out);return out;

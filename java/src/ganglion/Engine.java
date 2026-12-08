@@ -21,20 +21,20 @@ final class Engine implements AutoCloseable {
         Learning mutation(String id){return new Learning(reward,id,enabled,rate,every);}
         Learning config(boolean on,double step,int cadence){return new Learning(reward,mutation,on,step,cadence);}
     }
-    record Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,String function,boolean scalarFunction,Learning learning,List<String> extraInputs,int width,int height) {
+    record Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,boolean scalarFunction,Learning learning,List<String> extraInputs,int width,int height) {
         Node{extraInputs=List.copyOf(extraInputs);width=Math.max(154,Math.min(1600,width));height=Math.max(kind.equals("Conv2D")?180:trainable(kind)?153:100,Math.min(1200,height));}
-        Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,String function,boolean scalarFunction,Learning learning,List<String> extraInputs){this(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,extraInputs,kind.equals("Conv2D")?340:154,kind.equals("Conv2D")?285:trainable(kind)?153:100);}
-        Node resize(int w,int h){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,extraInputs,w,h);}
-        Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,String function,boolean scalarFunction,Learning learning){this(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,List.of());}
-        Node extras(List<String> ids){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,ids,width,height);}
-        Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input){this(id,kind,x,y,units,activation,file,ingest,input,null,false,Learning.forKind(kind));}
-        Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,String function,boolean scalarFunction){this(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,Learning.forKind(kind));}
-        Node move(int x,int y){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,extraInputs,width,height);}
-        Node wire(String source){return new Node(id,kind,x,y,units,activation,file,ingest,source,function,scalarFunction,learning,extraInputs,width,height);}
-        Node config(int u,String a,String f,boolean i){return new Node(id,kind,x,y,u,a,f,i,input,function,scalarFunction,learning,extraInputs,width,height);}
-        Node function(String source){return new Node(id,kind,x,y,units,activation,file,ingest,input,source,scalarFunction,learning,extraInputs,width,height);}
-        Node scalar(boolean scalar){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalar,learning,extraInputs,width,height);}
-        Node learn(Learning l){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,l,extraInputs,width,height);}
+        Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,boolean scalarFunction,Learning learning,List<String> extraInputs){this(id,kind,x,y,units,activation,file,ingest,input,scalarFunction,learning,extraInputs,kind.equals("Conv2D")?340:154,kind.equals("Conv2D")?285:trainable(kind)?153:100);}
+        Node resize(int w,int h){return new Node(id,kind,x,y,units,activation,file,ingest,input,scalarFunction,learning,extraInputs,w,h);}
+        Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,boolean scalarFunction,Learning learning){this(id,kind,x,y,units,activation,file,ingest,input,scalarFunction,learning,List.of());}
+        Node extras(List<String> ids){return new Node(id,kind,x,y,units,activation,file,ingest,input,scalarFunction,learning,ids,width,height);}
+        Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input){this(id,kind,x,y,units,activation,file,ingest,input,false,Learning.forKind(kind));}
+        Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,boolean scalarFunction){this(id,kind,x,y,units,activation,file,ingest,input,scalarFunction,Learning.forKind(kind));}
+        Node move(int x,int y){return new Node(id,kind,x,y,units,activation,file,ingest,input,scalarFunction,learning,extraInputs,width,height);}
+        Node wire(String source){return new Node(id,kind,x,y,units,activation,file,ingest,source,scalarFunction,learning,extraInputs,width,height);}
+        Node config(int u,String a,String f,boolean i){return new Node(id,kind,x,y,u,a,f,i,input,scalarFunction,learning,extraInputs,width,height);}
+
+        Node scalar(boolean scalar){return new Node(id,kind,x,y,units,activation,file,ingest,input,scalar,learning,extraInputs,width,height);}
+        Node learn(Learning l){return new Node(id,kind,x,y,units,activation,file,ingest,input,scalarFunction,l,extraInputs,width,height);}
     }
     record Frame(Map<String,float[]> values,Map<String,int[]> shapes,Map<String,String> errors,double millis,long ticks,Map<String,float[]> callableOutputs,Map<String,String> warnings){
         Frame(Map<String,float[]> values,Map<String,int[]> shapes,Map<String,String> errors,double millis,long ticks){this(values,shapes,errors,millis,ticks,Map.of(),Map.of());}
@@ -155,7 +155,7 @@ final class Engine implements AutoCloseable {
             Set<String> visiting=new HashSet<>();
             Set<String> dataUsed=new HashSet<>(),functionUsed=new HashSet<>();
             for(Node n:nodes){if(n.input!=null)dataUsed.add(n.input);dataUsed.addAll(n.extraInputs);
-                for(String ref:new String[]{n.function,n.learning.reward,n.learning.mutation})if(ref!=null){
+                for(String ref:new String[]{n.learning.reward,n.learning.mutation})if(ref!=null){
                     Node f=index.get(refNode(ref));
                     if(signalRef(ref)&&f!=null&&!(providesFunction(f.kind)&&(f.kind.equals("Keflex")||f.input==null)))dataUsed.add(refNode(ref));else functionUsed.add(refNode(ref));
                 }
@@ -319,7 +319,7 @@ final class Engine implements AutoCloseable {
                 }
                 case "Audio Mix" -> {require(in);out=SampleStream.mono(in,inShape);if(graphCallDepth==0&&audioStamps.containsKey(n.input))audioStamps.put(n.id,audioStamps.get(n.input));else if(activeFrames>0&&out.length==activeFrames)markAudio(n,out.length);else throw new IOException("Audio Mix requires a preserved time axis; use Sonify for arbitrary tensors");}
                 case "RMS" -> {require(in);double sum=0;for(float x:in)sum+=(double)x*x;out=new float[]{(float)Math.sqrt(sum/in.length)};}
-                case "Activation" -> {require(in);shape=inShape;out=activate(n,in,shape,index);}
+
                 case "Dense","Conv1D","Conv2D","GRU" -> {
                     require(in);int[] inputShape=inShape;
                     if(trainable(n.kind)&&(n.kind.equals("Conv2D")||!n.extraInputs.isEmpty()||inputShape.length>2&&n.kind.equals("Conv1D"))){ArrayList<float[]> parts=new ArrayList<>();ArrayList<int[]> dims=new ArrayList<>();parts.add(in);dims.add(inputShape);for(String id:n.extraInputs){Input data=input(n,id,index,values,shapes,errors,visiting);float[] v=data.values();if(v==null)throw new IOException("Extra input unavailable: "+errors.getOrDefault(id,id+" has no output"));parts.add(v);dims.add(data.shape());}Tensor combined=n.kind.equals("Conv2D")?SignalSurface.surface(n,parts,dims):SignalSurface.combine(n.kind,parts,dims);in=combined.values;inputShape=combined.shape;}
@@ -333,13 +333,13 @@ final class Engine implements AutoCloseable {
                         result=w.eval(request,in,inputShape);pythonNodes.add(n.id);
                     }
                     out=result.values;shape=result.shape;
-                    if(!n.kind.equals("GRU"))out=graphCallDepth==0&&n.learning.enabled&&functionsReady(n,index)&&shouldLearn(n,in,inputShape)?learn(n,w,local,spec,in,inputShape,out,shape,index):activate(n,out,shape,index);
+                    if(!n.kind.equals("GRU"))out=graphCallDepth==0&&n.learning.enabled&&functionsReady(n,index)&&shouldLearn(n,in,inputShape)?learn(n,w,local,spec,in,inputShape,out,shape,index):out;
                 }
                 default -> throw new IOException("Unknown node "+n.kind);
             }
             for(float f:out)if(!Float.isFinite(f))throw new IOException("Nonfinite output");
             if(shape==null)shape=new int[]{out.length};validateShape(shape,out.length);
-            if(graphCallDepth==0&&n.input!=null&&audioStamps.containsKey(n.input)&&(Set.of("Observe","WAV","Gain","Activation","Conv1D").contains(n.kind)||n.kind.equals("Dense")&&inShape.length>=2)){
+            if(graphCallDepth==0&&n.input!=null&&audioStamps.containsKey(n.input)&&(Set.of("Observe","WAV","Gain","Conv1D").contains(n.kind)||n.kind.equals("Dense")&&inShape.length>=2)){
                 SampleStream.Stamp stamp=audioStamps.get(n.input);if(shape[0]==stamp.frames())audioStamps.put(n.id,stamp);
             }
             shapes.put(n.id,shape);values.put(n.id,out);if(graphCallDepth>0)noteCallable(n.id,out);return out;
@@ -467,12 +467,12 @@ final class Engine implements AutoCloseable {
         Node n=index.get(id);
         if(n==null)throw new IOException("Missing callable function");
         if(n.kind.equals("Keflex")){Keflex k=keflex(n);if(!result.contains(k))result.add(k);}
-        if(n.kind.equals("Activation"))collectFunction(n.function,index,seen,result);
+
     }
     void collectGraph(String id,Map<String,Node> index,Set<String> seen,List<Keflex> result)throws IOException{
         if(id==null||!seen.add("graph:"+id))return;Node n=index.get(id);if(n==null)throw new IOException("Missing graph node");
         if(n.kind.equals("Keflex")){Keflex k=keflex(n);if(!result.contains(k))result.add(k);}
-        collectFunction(n.function,index,seen,result);
+
         collectGraph(n.input,index,seen,result);
     }
     static List<KeflexState> snapshot(List<Keflex> instances){
@@ -509,14 +509,14 @@ final class Engine implements AutoCloseable {
             else{delta=new float[weights.length];for(int i=0;i<delta.length;i++)delta[i]=(float)mutationRandom.nextGaussian();}
             for(int i=0;i<delta.length;i++){if(!Float.isFinite(delta[i]))throw new IOException("Mutation is nonfinite");delta[i]=(float)(Math.max(-1,Math.min(1,delta[i]))*n.learning.rate);}
             List<Keflex> instances=new ArrayList<>();Set<String> seen=new HashSet<>();
-            collectFunction(n.function,index,seen,instances);collectFunction(n.learning.reward,index,seen,instances);
+            collectFunction(n.learning.reward,index,seen,instances);
             initial=snapshot(instances);
-            float[] baseline=activate(n,raw,shape,index);double baselineScore=reward(n,baseline,shape,index);
+            float[] baseline=raw;double baselineScore=reward(n,baseline,shape,index);
             List<KeflexState> baselineState=snapshot(instances);
             restore(initial);
             Tensor trial=local==null?w.trial(n,input,inputShape,start,delta):localTrial(local,input,spec,start,delta);
             if(!Arrays.equals(shape,trial.shape))throw new IOException("Trial shape changed");
-            float[] candidate=activate(n,trial.values,shape,index);double candidateScore=reward(n,candidate,shape,index);
+            float[] candidate=trial.values;double candidateScore=reward(n,candidate,shape,index);
             boolean accept=improvement(baselineScore,candidateScore)&&rms(delta)>0;
             if(accept){if(local!=null)local.apply(start,delta);else w.request("APPLY\t"+n.id+"\t"+start+"\t"+Base64.getEncoder().encodeToString(bytes(delta)));}
             else restore(baselineState);
@@ -525,7 +525,7 @@ final class Engine implements AutoCloseable {
         }catch(Exception ex){
             restore(initial);
             learningStats.put(n.id,new LearningStats(old.trials,old.accepted,old.baseline,old.candidate,old.deltaRms,"Learning error: "+Objects.toString(ex.getMessage(),ex.toString())));
-            return activate(n,raw,shape,index);
+            return raw;
         }
     }
     // A data output is also a function reference. Explicit argument roots make whole patches callable.
@@ -569,26 +569,10 @@ final class Engine implements AutoCloseable {
         if(values.length==1){float[] result=new float[length];Arrays.fill(result,values[0]);return result;}
         return AudioMath.fitEndpoints(values,length);
     }
-    static boolean providesFunction(String kind){return Set.of("Activation","Gain","Keflex").contains(kind);}
-    static boolean acceptsFunction(String kind){return Set.of("Dense","Conv1D","Conv2D","Activation").contains(kind);}
-    static boolean canFunction(List<Node> nodes,String source,String dest){
-        Map<String,Node> map=new HashMap<>();for(Node n:nodes)map.put(n.id,n);
-        Node s=map.get(refNode(source)),d=map.get(dest);
-        if(s==null||d==null||!acceptsFunction(d.kind))return false;
-        if(signalRef(source))return true;
-        if(!providesFunction(s.kind))return false;
-        Set<String> seen=new HashSet<>();
-        for(Node n=s;n!=null;n=signalRef(n.function)?null:map.get(n.function)){if(n.id.equals(dest)||!seen.add(n.id))return false;}
-        return true;
-    }
+    static boolean providesFunction(String kind){return Set.of("Gain","Keflex").contains(kind);}
     boolean delayedSignal(String ref,Map<String,Node> index){if(!signalRef(ref))return false;Node f=index.get(refNode(ref));return f!=null&&argumentRoot(f.id,index)==null&&!(providesFunction(f.kind)&&(f.kind.equals("Keflex")||f.input==null));}
     boolean signalReady(String ref,Map<String,Node> index){return !delayedSignal(ref,index)||frame.values.containsKey(refNode(ref));}
-    boolean functionsReady(Node n,Map<String,Node> index){boolean ready=signalReady(n.function,index)&&signalReady(n.learning.reward,index)&&signalReady(n.learning.mutation,index);if(!ready)mixerWarnings.put(n.id,"Learning waiting for previous-tick function field");return ready;}
-    float[] activate(Node n,float[] in,int[] shape,Map<String,Node> index)throws IOException{
-        if(n.function==null)return trainable(n.kind)?in:builtin(n.activation,in,shape);
-        if(!signalReady(n.function,index)){if(graphCallDepth==0)mixerWarnings.put(n.id,"Feedback activation warming up; passing through until its previous-tick field is available");return in;}
-        return invoke(n.function,in,shape,index,new HashSet<>());
-    }
+    boolean functionsReady(Node n,Map<String,Node> index){boolean ready=signalReady(n.learning.reward,index)&&signalReady(n.learning.mutation,index);if(!ready)mixerWarnings.put(n.id,"Learning waiting for previous-tick function field");return ready;}
     float[] invoke(String id,float[] in,int[] shape,Map<String,Node> index,Set<String> stack)throws IOException{
         return fitFunctionOutput(invokeRaw(id,in,shape,index,stack),in.length);
     }
@@ -599,11 +583,11 @@ final class Engine implements AutoCloseable {
     float[] previousFunction(String id,float[] in,int[] shape){float[] field=frame.values.get(refNode(id));int[] dims=frame.shapes.get(refNode(id));if(field==null){field=frame.callableOutputs.get(refNode(id));dims=null;}return field==null?in.clone():SignalSurface.transfer(field,dims,in,shape);}
     float[] invokeRawImpl(String id,float[] in,int[] shape,Map<String,Node> index,Set<String> stack)throws IOException{
         if(signalRef(id)){if(!stack.add(id))return previousFunction(id,in,shape);try{return invokeGraph(refNode(id),in,shape,index,stack);}finally{stack.remove(id);}}
-        Node f=index.get(id);if(f==null||!providesFunction(f.kind))throw new IOException("Activation function unavailable");
+        Node f=index.get(id);if(f==null||!providesFunction(f.kind))throw new IOException("Learning function unavailable");
         if(!stack.add(id))return previousFunction(id,in,shape);
         try {
             float[] result=switch(f.kind){
-                case "Activation" -> f.function==null?builtin(f.activation,in,shape):invokeRaw(f.function,in,shape,index,stack);
+
                 case "Gain" -> {float[] out=in.clone();for(int i=0;i<out.length;i++)out[i]*=f.units/100f;yield out;}
                 case "Keflex" -> {
                     Keflex k=keflex(f);float[] out=new float[in.length];
@@ -617,26 +601,6 @@ final class Engine implements AutoCloseable {
             };
             noteCallable(id,result);return result;
         }finally{stack.remove(id);}
-    }
-    static final List<String> FUNCTIONS=List.of("linear","relu","tanh","sigmoid","softmax","sin","cos","abs","square","softplus","swish");
-    static float[] builtin(String name,float[] in,int[] shape)throws IOException{
-        float[] out=in.clone();
-        if(name.equals("softmax")){
-            int width=shape[shape.length-1];
-            for(int start=0;start<in.length;start+=width){
-                float max=-Float.MAX_VALUE;for(int j=start;j<start+width;j++)max=Math.max(max,in[j]);
-                double sum=0;for(int j=start;j<start+width;j++){out[j]=(float)Math.exp((double)in[j]-max);sum+=out[j];}
-                for(int j=start;j<start+width;j++)out[j]/=(float)sum;
-            }
-            return out;
-        }
-        for(int i=0;i<in.length;i++){double x=in[i];out[i]=(float)switch(name){
-            case "linear"->x;case "relu"->Math.max(0,x);case "tanh"->Math.tanh(x);case "sigmoid"->1/(1+Math.exp(-x));
-            case "sin"->Math.sin(x);case "cos"->Math.cos(x);case "abs"->Math.abs(x);case "square"->x*x;
-            case "softplus"->Math.max(0,x)+Math.log1p(Math.exp(-Math.abs(x)));case "swish"->x/(1+Math.exp(-x));
-            default->throw new IOException("Unknown activation "+name);
-        };}
-        return out;
     }
     record Tensor(float[] values,int[] shape){}
     static int arrayLength(long... dimensions)throws IOException{long product=1;for(long dim:dimensions){if(dim<1||product>(Integer.MAX_VALUE-8L)/dim)throw new IOException("Dimensions exceed Java array addressing: "+Arrays.toString(dimensions));product*=dim;}return (int)product;}

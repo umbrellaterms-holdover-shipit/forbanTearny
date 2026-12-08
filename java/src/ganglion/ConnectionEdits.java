@@ -7,13 +7,13 @@ final class ConnectionEdits {
         List<Cable> result=new ArrayList<>();Map<String,Integer> counts=new HashMap<>();
         ArrayList<String> data=new ArrayList<>();if(n.input()!=null)data.add(n.input());data.addAll(n.extraInputs());
         for(String ref:data)result.add(new Cable(n.id(),GraphFixer.Port.DATA,ref,counts.merge(ref,1,Integer::sum)-1));
-        for(var p:List.of(GraphFixer.Port.ACTIVATION,GraphFixer.Port.REWARD,GraphFixer.Port.MUTATION)){String ref=GraphFixer.get(n,p);if(ref!=null)result.add(new Cable(n.id(),p,ref,0));}
+        for(var p:List.of(GraphFixer.Port.REWARD,GraphFixer.Port.MUTATION)){String ref=GraphFixer.get(n,p);if(ref!=null)result.add(new Cable(n.id(),p,ref,0));}
         return result;
     }
     static List<Cable> cables(List<Engine.Node> nodes){return nodes.stream().flatMap(n->cables(n).stream()).toList();}
     static Engine.Node data(Engine.Node n,List<String> refs){return n.wire(refs.isEmpty()?null:refs.get(0)).extras(refs.isEmpty()?List.of():refs.subList(1,refs.size()));}
     static Engine.Node retain(Engine.Node n,Set<Cable> locked){
-        var edges=cables(n);Engine.Node out=n.wire(null).extras(List.of()).function(null).learn(n.learning().reward(null).mutation(null));List<String> data=new ArrayList<>();
+        var edges=cables(n);Engine.Node out=n.wire(null).extras(List.of()).learn(n.learning().reward(null).mutation(null));List<String> data=new ArrayList<>();
         for(Cable c:edges)if(locked.contains(c)){if(c.port()==GraphFixer.Port.DATA)data.add(c.ref());else out=GraphFixer.set(out,c.port(),c.ref());}
         return data(out,data);
     }

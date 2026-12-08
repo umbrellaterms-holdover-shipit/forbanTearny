@@ -38,7 +38,7 @@ final class GraphRewire {
         for(var n:nodes)if(!ready.contains(n.id())&&!sink(n)&&GraphFixer.streamReady(n,index,new HashSet<>())&&!n.kind().equals("Function Input"))ready.add(n.id());
         for(String id:order){Engine.Node n=index.get(id);if(!Engine.trainable(n.kind()))continue;
             Set<String> used=new HashSet<>(n.extraInputs());if(n.input()!=null)used.add(n.input());
-            for(GraphFixer.Port p:List.of(GraphFixer.Port.ACTIVATION,GraphFixer.Port.REWARD,GraphFixer.Port.MUTATION)){
+            for(GraphFixer.Port p:List.of(GraphFixer.Port.REWARD,GraphFixer.Port.MUTATION)){
                 if(GraphFixer.get(n,p)!=null)continue;
                 String src=pick(nodes,n,p,ready,used,groups,locality,competition,random);
                 if(src==null)src=pick(nodes,n,p,ready,Set.of(),groups,locality,competition,random);

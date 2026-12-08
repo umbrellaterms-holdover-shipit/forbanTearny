@@ -27,7 +27,7 @@ final class AdaptiveLearning {
     volatile long skipped;
     boolean same(Engine.Node n,int[] dims){
         return config!=null&&config.kind().equals(n.kind())&&config.units()==n.units()
-            &&Objects.equals(config.input(),n.input())&&config.extraInputs().equals(n.extraInputs())&&Objects.equals(config.function(),n.function())
+            &&Objects.equals(config.input(),n.input())&&config.extraInputs().equals(n.extraInputs())
             &&config.activation().equals(n.activation())&&config.scalarFunction()==n.scalarFunction()
             &&config.learning().equals(n.learning())&&Arrays.equals(shape,dims);
     }

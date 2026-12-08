@@ -17,7 +17,7 @@ final class GraphConnectivity {
                 boolean stream=GraphFixer.streamReady(src,index,new HashSet<>());
                 boolean direct=Engine.providesFunction(src.kind())&&(src.kind().equals("Keflex")||src.input()==null);
                 boolean callable=Engine.argumentRoot(src.id(),index)!=null;
-                for(var port:GraphFixer.Port.values()){
+                for(var port:List.of(GraphFixer.Port.DATA,GraphFixer.Port.REWARD,GraphFixer.Port.MUTATION)){
                     String ref;
                     if(port==GraphFixer.Port.DATA){
                         if(!stream||Engine.dataDependencies(dest).contains(src.id())||Objects.equals(dest.input(),src.id())||dest.input()!=null&&!GraphFixer.multi(dest)||!GraphFixer.compatibleData(dest,src,index))continue;

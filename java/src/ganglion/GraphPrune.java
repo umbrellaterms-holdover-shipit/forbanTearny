@@ -76,7 +76,7 @@ final class GraphPrune {
                 n=n.wire(extras.get(0));extras=extras.subList(1,extras.size());
             }
             if(!extras.equals(n.extraInputs()))n=n.extras(extras);
-            if(removed.contains(Engine.refNode(n.function())))n=n.function(null);
+
             if(removed.contains(Engine.refNode(n.learning().reward())))n=n.learn(n.learning().reward(null));
             if(removed.contains(Engine.refNode(n.learning().mutation())))n=n.learn(n.learning().mutation(null));
             result.add(n);

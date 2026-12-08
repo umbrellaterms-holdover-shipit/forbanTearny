@@ -562,8 +562,8 @@ public class GanglionTest {
     static void graphPrune()throws Exception{
         var mic=node("mic","Microphone",null).move(11,22);
         var k=node("k","Keflex",null).move(33,44);
-        var a=node("a","Dense","mic").function("k").move(100,200);
-        var b=node("b","Conv1D","a").function(Engine.signal("a")).move(300,400);
+        var a=node("a","Dense","mic").move(100,200);
+        var b=node("b","Conv1D","a") .move(300,400);
         b=b.learn(b.learning().reward("k").mutation(Engine.signal("a")));
         var mixer=node("m","Mixer","a").extras(List.of("b","mic")).move(500,200);
         var out=node("o","Observe","m").move(700,200);
@@ -571,7 +571,7 @@ public class GanglionTest {
         var exact=GraphPrune.remove(original,Set.of("a"));
         var m=GraphFixer.index(exact.nodes());
         check(exact.nodes().size()==5&&exact.removed().equals(Set.of("a")));
-        check(m.get("b").input()==null&&m.get("b").function()==null&&m.get("b").learning().mutation()==null);
+        check(m.get("b").input()==null&&m.get("b").learning().mutation()==null);
         check(m.get("b").learning().reward().equals("k")&&m.get("b").learning().enabled());
         check(m.get("m").input().equals("b")&&m.get("m").extraInputs().equals(List.of("mic")));
         check(m.get("b").x()==300&&m.get("b").y()==400&&m.get("o").equals(out));
@@ -607,13 +607,13 @@ public class GanglionTest {
             if(n.kind().equals("Repeat")){check(RepeatMemory.Config.parse(n.file()).samples()>0);known.add(n.id());continue;}
             check(Engine.trainable(n.kind())&&n.learning().enabled());
             Set<String> local=new HashSet<>();local.add(n.input());
-            for(String ref:List.of(n.function(),n.learning().reward(),n.learning().mutation())){check(known.contains(Engine.refNode(ref)));local.add(Engine.refNode(ref));}
-            check(local.size()==4);known.add(n.id());
+            for(String ref:List.of(n.learning().reward(),n.learning().mutation())){check(known.contains(Engine.refNode(ref)));local.add(Engine.refNode(ref));}
+            check(local.size()==3);known.add(n.id());
         }
         var continued=GraphGrowth.grow(grown.nodes(),10,4800,new Random(9));
         check(continued.nodes().subList(0,44).equals(grown.nodes())&&continued.added().size()==10);
         check(Ganglion.decodeGraph(Ganglion.graphProperties(continued.nodes(),100,null)).nodes().size()==54);
-        var scarce=GraphGrowth.grow(List.of(mic),5,4800,new Random(3));check(scarce.added().stream().allMatch(n->n.input()!=null&&(Set.of("Delay","Repeat").contains(n.kind())||n.function()!=null)));
+        var scarce=GraphGrowth.grow(List.of(mic),5,4800,new Random(3));check(scarce.added().stream().allMatch(n->n.input()!=null&&(Set.of("Delay","Repeat").contains(n.kind())||n.learning().reward()!=null)));
         try{GraphGrowth.grow(List.of(),1,4800,new Random());throw new AssertionError("Missing source");}catch(IllegalArgumentException expected){}
         var longBlock=GraphGrowth.grow(List.of(mic),20,240000,new Random(6));check(longBlock.nodes().size()==21);
         check(Ganglion.PALETTE_KINDS.equals(List.of("Body Sensors","Muscle Output","Concatenate","Microphone","Webcam","WAV","Keflex","Conv1D","Conv2D","Dense","Observe","Mixer","Gain","Delay","Repeat")));
@@ -741,10 +741,10 @@ public class GanglionTest {
         var result=GraphFixer.fix(List.of(source,dense,out,fit));
         var m=GraphFixer.index(result.nodes());check(result.nodes().size()==4&&result.issues().isEmpty());
         check(m.get("d").input().equals("s"));check(m.get("f").input().equals("d"));check(m.get("o").input().equals("f"));
-        check(m.get("d").function().equals("signal:s")&&m.get("d").learning().reward().equals("signal:s")&&m.get("d").learning().mutation().equals("signal:s"));
+        check(m.get("d").learning().reward().equals("signal:s")&&m.get("d").learning().mutation().equals("signal:s"));
         check(m.get("d").x()==230&&m.get("d").y()==10);
         check(GraphFixer.fix(result.nodes()).added()==0);
-        var orphan=GraphFixer.fix(List.of(dense,out));check(orphan.added()==0&&orphan.issues().size()>=4);
+        var orphan=GraphFixer.fix(List.of(dense,out));check(orphan.added()==0&&orphan.issues().size()>=3);
         var fan=GraphFixer.fix(List.of(source,dense.wire("s"),node("d2","Dense",null).move(230,300),node("kf","Keflex",null).move(0,300)));
         check(fan.nodes().size()==4&&fan.nodes().stream().filter(n->n.kind().equals("Keflex")).count()==1);
         check(GraphFixer.index(fan.nodes()).get("d").input().equals("s"));
@@ -763,19 +763,19 @@ public class GanglionTest {
         Engine.Node d=GraphFixer.index(diverse.nodes()).get("d");
         Set<String> suppliers=new HashSet<>();
         for(GraphFixer.Port p:GraphFixer.Port.values())suppliers.add(Engine.refNode(GraphFixer.get(d,p)));
-        check(suppliers.size()==4&&diverse.issues().isEmpty());
-        var repeated=dense.wire("s").function("k1").learn(dense.learning().reward("k1").mutation("k1"));
+        check(suppliers.size()==3&&diverse.issues().isEmpty());
+        var repeated=dense.wire("s").learn(dense.learning().reward("k1").mutation("k1"));
         var existing=List.of(source,repeated,k1,k2,k3);
         check(GraphFixer.index(GraphFixer.fix(existing).nodes()).get("d").equals(repeated));
         var rebalanced=GraphFixer.fix(existing,true);
         Engine.Node repaired=GraphFixer.index(rebalanced.nodes()).get("d");
-        check(repaired.input().equals("s")&&repaired.function().equals("k1"));
-        check(Set.of(repaired.learning().reward(),repaired.learning().mutation()).equals(Set.of("k2","k3")));
-        check(rebalanced.nodes().size()==existing.size()&&rebalanced.added()==2&&rebalanced.removed()==2);
+        check(repaired.input().equals("s"));
+        check(!Objects.equals(repaired.learning().reward(),repaired.learning().mutation()));
+        check(rebalanced.nodes().size()==existing.size()&&rebalanced.added()==1&&rebalanced.removed()==1);
         check(GraphFixer.fix(rebalanced.nodes(),true).added()==0);
         var scarce=GraphFixer.fix(List.of(source,dense.wire("s"),k1));
         Engine.Node sd=GraphFixer.index(scarce.nodes()).get("d");
-        check(sd.function()!=null&&sd.learning().reward()!=null&&sd.learning().mutation()!=null&&scarce.issues().isEmpty());
+        check(sd.learning().reward()!=null&&sd.learning().mutation()!=null&&scarce.issues().isEmpty());
     }
     static void randomGraphs()throws Exception{
         for(int seed=0;seed<80;seed++){
@@ -790,7 +790,7 @@ public class GanglionTest {
             Set<String> parents=new HashSet<>(),ids=new HashSet<>(),positions=new HashSet<>();
             for(Engine.Node n:patch.nodes()){
                 check(ids.add(n.id()));check(positions.add(n.x()+":"+n.y()));
-                if(n.input()!=null){check(Engine.canWire(patch.nodes(),n.input(),n.id()));parents.add(n.input());}parents.addAll(n.extraInputs());for(String ref:new String[]{n.function(),n.learning().reward(),n.learning().mutation()})if(ref!=null)parents.add(Engine.refNode(ref));
+                if(n.input()!=null){check(Engine.canWire(patch.nodes(),n.input(),n.id()));parents.add(n.input());}parents.addAll(n.extraInputs());for(String ref:new String[]{n.learning().reward(),n.learning().mutation()})if(ref!=null)parents.add(Engine.refNode(ref));
             }
             check(patch.nodes().stream().filter(n->n.input()!=null&&!n.kind().equals("Observe")).allMatch(n->parents.contains(n.id())));
             check(patch.nodes().size()<=100);
@@ -800,7 +800,7 @@ public class GanglionTest {
             RandomGraph.Patch patch=new RandomGraph(()->value).generate(new RandomGraph.Options(24,100,100,true,"Microphone"));
             check(patch.nodes().size()==27);check(patch.output()!=null);
             check(patch.nodes().stream().noneMatch(n->Set.of("Gain","Concatenate","Activation").contains(n.kind())));
-            check(patch.nodes().stream().filter(n->Engine.trainable(n.kind())).allMatch(n->n.learning().enabled()&&n.function()!=null&&n.learning().reward()!=null&&n.learning().mutation()!=null));
+            check(patch.nodes().stream().filter(n->Engine.trainable(n.kind())).allMatch(n->n.learning().enabled()&&n.learning().reward()!=null&&n.learning().mutation()!=null));
         }
         RandomGraph.Options options=new RandomGraph.Options(8,60,60,true,"Microphone");
         var a=new RandomGraph(new Random(42)::nextDouble).generate(options);
@@ -815,12 +815,12 @@ public class GanglionTest {
     }
     static List<String> signature(RandomGraph.Patch p){
         List<String> ids=p.nodes().stream().map(Engine.Node::id).toList();
-        return p.nodes().stream().map(n->n.kind()+":"+n.units()+":"+n.activation()+":"+n.x()+":"+n.y()+":"+ids.indexOf(n.input())+":"+ids.indexOf(n.function())+":"+ids.indexOf(n.learning().reward())+":"+ids.indexOf(n.learning().mutation())+":"+n.learning().enabled()+":"+n.learning().rate()+":"+n.learning().every()).toList();
+        return p.nodes().stream().map(n->n.kind()+":"+n.units()+":"+n.activation()+":"+n.x()+":"+n.y()+":"+ids.indexOf(n.input())+":"+ids.indexOf(n.learning().reward())+":"+ids.indexOf(n.learning().mutation())+":"+n.learning().enabled()+":"+n.learning().rate()+":"+n.learning().every()).toList();
     }
     static void surfaceTest()throws Exception{var grid=SignalSurface.pack(List.of(new float[]{-1,1},new float[]{1,-1}));check(grid.values()[0]==-1&&grid.values()[511]==1&&grid.values()[512]==1&&grid.values()[1023]==-1);var n=node("surface","Conv2D",null).config(1,"linear","",false);var spec=LinearLayer.spec(n,grid.values(),grid.shape());float[] w=new float[10];w[4]=1;check(Arrays.equals(new LinearLayer(spec,w).evaluate(grid.values(),spec).values(),grid.values()));check(SignalSurface.bilinear(new float[]{0,1,2,3},new int[]{2,2,1},.5,.5,0)==1.5f);}
-    static void rewireTest(){List<Engine.Node> patch=new ArrayList<>();patch.add(node("source","Sine",null));patch.add(node("k","Keflex",null));for(int i=0;i<12;i++)patch.add(node("n"+i,i%3==0?"Conv2D":"Dense",null));patch.add(node("mix","Mixer",null));var first=GraphRewire.rewire(patch,new Random(1));var second=GraphRewire.rewire(first.nodes(),new Random(2));check(first.nodes().size()==patch.size()&&second.changed()>5);check(second.nodes().stream().filter(n->Engine.trainable(n.kind())).allMatch(n->n.input()!=null&&n.function()!=null));for(var n:second.nodes()){if(n.input()!=null)check(Engine.canWire(second.nodes(),n.input(),n.id()));for(String id:n.extraInputs())check(Engine.canWire(second.nodes(),id,n.id()));}}
+    static void rewireTest(){List<Engine.Node> patch=new ArrayList<>();patch.add(node("source","Sine",null));patch.add(node("k","Keflex",null));for(int i=0;i<12;i++)patch.add(node("n"+i,i%3==0?"Conv2D":"Dense",null));patch.add(node("mix","Mixer",null));var first=GraphRewire.rewire(patch,new Random(1));var second=GraphRewire.rewire(first.nodes(),new Random(2));check(first.nodes().size()==patch.size()&&second.changed()>5);check(second.nodes().stream().filter(n->Engine.trainable(n.kind())).allMatch(n->n.input()!=null&&n.learning().reward()!=null));for(var n:second.nodes()){if(n.input()!=null)check(Engine.canWire(second.nodes(),n.input(),n.id()));for(String id:n.extraInputs())check(Engine.canWire(second.nodes(),id,n.id()));}}
     static void cableEditing()throws Exception{
-        var a=node("a","Sine",null);var b=node("b","Dense","a").extras(List.of("a")).function(Engine.signal("a")).resize(500,420);
+        var a=node("a","Sine",null);var b=node("b","Dense","a").extras(List.of("a")).learn(Engine.Learning.defaults().reward(Engine.signal("a"))).resize(500,420);
         var edges=ConnectionEdits.cables(b);var first=edges.get(0);var second=edges.get(1);var fn=edges.get(2);Set<ConnectionEdits.Cable> locks=new HashSet<>(List.of(second,fn));
         var deleted=ConnectionEdits.remove(b,first);check(deleted.input().equals("a")&&deleted.extraInputs().isEmpty());check(ConnectionEdits.afterDelete(locks,first).contains(first));check(deleted.width()==500&&deleted.height()==420);
         var c=node("c","Sine",null);var d=node("d","Mixer","b");var nodes=List.of(a,b,c,d);var reroll=GraphRewire.rewire(nodes,new Random(2),locks);
@@ -894,7 +894,7 @@ public class GanglionTest {
     }
     static void reflowLayout()throws Exception{
         var a=node("a","Sine",null);var d=node("d","Delay","c");var b=node("b","Conv2D","a").extras(List.of("d")).resize(1100,700);
-        var c=node("c","Dense","b").function(Engine.signal("a"));var z=node("z","Observe","c");
+        var c=node("c","Dense","b").learn(Engine.Learning.defaults().reward(Engine.signal("a")));var z=node("z","Observe","c");
         var original=List.of(a,b,c,d,z);var first=GraphReflow.arrange(original,new Random(7));var second=GraphReflow.arrange(original,new Random(12));
         check(!first.nodes().equals(second.nodes()));check(first.nodes().size()==original.size());
         for(var result:List.of(first,second)){
@@ -906,8 +906,8 @@ public class GanglionTest {
     }
     static void automaticFeedback()throws Exception{
         var source=node("s","Sine",null).config(4,"linear","",false);
-        var a=node("a","Dense","s").config(2,"linear","",false).function(Engine.signal("b"));
-        var b=node("b","Dense","s").config(2,"linear","",false).function(Engine.signal("a"));
+        var a=node("a","Dense","s").config(2,"linear","",false).learn(Engine.Learning.defaults().reward(Engine.signal("b")));
+        var b=node("b","Dense","s").config(2,"linear","",false).learn(Engine.Learning.defaults().reward(Engine.signal("a")));
         var index=GraphFixer.index(List.of(source,a,b));
         try(Engine e=new Engine()){
             e.frame=new Engine.Frame(Map.of(),Map.of(),Map.of("a","Input unavailable","b","Input unavailable"),0,1);
@@ -941,11 +941,24 @@ public class GanglionTest {
             gesture(canvas,press,left,shift,100,40);gesture(canvas,release,left,shift,100,40);gesture(canvas,press,left,shift,100,240);gesture(canvas,release,left,shift,100,240);check(app.selectedNodes.equals(Set.of("a","b")));
             gesture(canvas,press,left,shift,320,5);gesture(canvas,drag,0,shift,900,190);gesture(canvas,release,left,shift,900,190);check(app.selectedNodes.equals(Set.of("a","b","c","d")));
             gesture(canvas,press,left,0,100,40);gesture(canvas,drag,0,0,130,70);gesture(canvas,release,left,0,130,70);check(app.find("a").x()==50&&app.find("d").x()==680);
-            app.choose("c");canvas.wire="a";canvas.functionWire=false;var before=List.copyOf(app.nodes);gesture(canvas,press,middle,0,380,94);gesture(canvas,drag,0,0,400,114);gesture(canvas,release,middle,0,400,114);check(app.nodes.equals(before)&&app.selectedNodes.equals(Set.of("c"))&&canvas.ox==20&&canvas.oy==20&&"a".equals(canvas.wire));
+            app.choose("c");canvas.wire="a";var before=List.copyOf(app.nodes);gesture(canvas,press,middle,0,380,94);gesture(canvas,drag,0,0,400,114);gesture(canvas,release,middle,0,400,114);check(app.nodes.equals(before)&&app.selectedNodes.equals(Set.of("c"))&&canvas.ox==20&&canvas.oy==20&&"a".equals(canvas.wire));
             app.increaseConnectivity();check(ConnectionEdits.cables(app.nodes).size()==ConnectionEdits.cables(before).size()+1);app.undoWiring();check(app.nodes.equals(before));
         }finally{app.timer.stop();app.previewRenderer.close();app.engine.close();}});
     }
+    static void bulkInspector()throws Exception{
+        javax.swing.SwingUtilities.invokeAndWait(()->{var app=new Ganglion();try{
+            var a=node("a","Dense",null).config(12,"linear","",false);var b=node("b","Dense",null).config(24,"linear","",false).learn(Engine.Learning.defaults().config(false,.03,5));var c=node("c","Conv1D",null);
+            app.nodes.clear();app.nodes.addAll(List.of(a,b,c));app.publish();app.chooseNodes(List.of("a","b"));
+            check(BulkInspector.common(List.of(a,b),Engine.Node::units)==null);
+            BulkInspector.apply(app,List.of(a,b),n->n.config(48,n.activation(),n.file(),n.ingest()));
+            check(app.find("a").units()==48&&app.find("b").units()==48&&app.find("c").equals(c));
+            check(app.find("b").learning().equals(b.learning())&&app.selectedNodes.equals(Set.of("a","b")));
+            check(GraphFixer.Port.values().length==3);
+            check(!Ganglion.graphProperties(app.nodes,100,null).containsKey("0.function"));
+        }finally{app.timer.stop();app.previewRenderer.close();app.engine.close();}});
+    }
     public static void main(String[] args)throws Exception{
+        bulkInspector();
         condensationAndHistory();
         connectivityAndSelection();
         automaticFeedback();
@@ -976,7 +989,7 @@ public class GanglionTest {
         check(Arrays.equals(Engine.mix(List.of(new float[]{.5f,-.5f},new float[]{-.5f,.5f})),new float[]{0,0}));
         check(node("new","Dense",null).learning().enabled());check(!node("source","Sine",null).learning().enabled());
         var noLearning=new RandomGraph(new Random(4)::nextDouble).generate(new RandomGraph.Options(4,50,100,false,"Microphone"));
-        check(noLearning.nodes().stream().filter(n->Engine.trainable(n.kind())).allMatch(n->!n.learning().enabled()&&n.function()!=null&&n.learning().reward()!=null&&n.learning().mutation()!=null));
+        check(noLearning.nodes().stream().filter(n->Engine.trainable(n.kind())).allMatch(n->!n.learning().enabled()&&n.learning().reward()!=null&&n.learning().mutation()!=null));
         microphoneDevices();
         continuousMicrophoneAudio();
         audioFileNodes();
@@ -994,7 +1007,7 @@ public class GanglionTest {
             Map<String,Engine.Node> graph=Map.of("arg",arg,"gain",gain,"obs",obs);
             check(Arrays.equals(runtime.invoke(Engine.signal("obs"),new float[]{1,2,3},new int[]{3},graph,new HashSet<>()),new float[]{2,4,6}));
             check(Engine.canLearningFunction(List.of(obs,node("target","Dense",null)),Engine.signal("obs"),"target"));
-            check(Engine.canFunction(List.of(obs,node("target","Dense",null)),Engine.signal("obs"),"target"));
+
             check(Engine.remapRef("signal:obs",Map.of("obs","new")).equals("signal:new"));
             check(Arrays.equals(Engine.fitFunctionOutput(new float[]{.5f},3),new float[]{.5f,.5f,.5f}));
         }
@@ -1007,22 +1020,22 @@ public class GanglionTest {
 
         javax.swing.SwingUtilities.invokeAndWait(()->{
             Ganglion app=new Ganglion();try{
-                Engine.Node reward=node("reward-ui","Activation",null).move(10,10),layer=node("layer-ui","Dense",null).move(300,10);
+                Engine.Node reward=node("reward-ui","Gain",null).move(10,10),layer=node("layer-ui","Dense",null).move(300,10);
                 app.nodes.clear();app.nodes.addAll(List.of(reward,layer));app.publish();
                 Ganglion.Canvas c=app.canvas;c.setSize(600,300);
-                c.dispatchEvent(new java.awt.event.MouseEvent(c,java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,164,86,1,false,java.awt.event.MouseEvent.BUTTON1));
+                c.dispatchEvent(new java.awt.event.MouseEvent(c,java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,164,54,1,false,java.awt.event.MouseEvent.BUTTON1));
                 c.dispatchEvent(new java.awt.event.MouseEvent(c,java.awt.event.MouseEvent.MOUSE_RELEASED,0,0,300,116,1,false,java.awt.event.MouseEvent.BUTTON1));
                 check("reward-ui".equals(app.find("layer-ui").learning().reward()));
-                c.dispatchEvent(new java.awt.event.MouseEvent(c,java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,164,86,1,false,java.awt.event.MouseEvent.BUTTON1));
+                c.dispatchEvent(new java.awt.event.MouseEvent(c,java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,164,54,1,false,java.awt.event.MouseEvent.BUTTON1));
                 c.dispatchEvent(new java.awt.event.MouseEvent(c,java.awt.event.MouseEvent.MOUSE_RELEASED,0,0,300,145,1,false,java.awt.event.MouseEvent.BUTTON1));
                 check("reward-ui".equals(app.find("layer-ui").learning().mutation()));
                 c.dispatchEvent(new java.awt.event.MouseEvent(c,java.awt.event.MouseEvent.MOUSE_PRESSED,0,0,164,54,1,false,java.awt.event.MouseEvent.BUTTON1));
                 c.dispatchEvent(new java.awt.event.MouseEvent(c,java.awt.event.MouseEvent.MOUSE_RELEASED,0,0,300,116,1,false,java.awt.event.MouseEvent.BUTTON1));
-                check("signal:reward-ui".equals(app.find("layer-ui").learning().reward()));
+                check("reward-ui".equals(app.find("layer-ui").learning().reward()));
             }finally{app.timer.stop();app.engine.close();}
         });
         check(Engine.improvement(-1,-.5));check(!Engine.improvement(0,0));check(!Engine.improvement(0,Double.NaN));
-        Engine.Node learner=node("learn","Dense",null), reward=node("reward","Activation",null);
+        Engine.Node learner=node("learn","Dense",null), reward=node("reward","Gain",null);
         check(Engine.canLearningFunction(List.of(learner,reward),"reward","learn"));
         check(learner.learn(learner.learning().reward("reward")).learning().enabled());
         try(Engine runtime=new Engine()){
@@ -1043,11 +1056,11 @@ public class GanglionTest {
                 check(runtime.keflex(rerolled)!=first);
             }
         }finally{try(var paths=Files.walk(pool)){for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
-        float[] v=Engine.builtin("square",new float[]{-2,3},new int[]{2});check(Arrays.equals(v,new float[]{4,9}));
-        float[] soft=Engine.builtin("softmax",new float[]{0,0,9,9},new int[]{2,2});check(Arrays.equals(soft,new float[]{.5f,.5f,.5f,.5f}));
-        Engine.Node aFn=node("fn","Activation",null).config(32,"sin","",false), target=node("target","Dense",null).function("fn");
-        check(Engine.canFunction(List.of(aFn,target),"fn","target"));check(!Engine.canFunction(List.of(aFn,target),"fn","fn"));
-        try(Engine runtime=new Engine()){check(Math.abs(runtime.activate(target,new float[]{1},new int[]{1},Map.of("fn",aFn))[0]-Math.sin(1))<1e-6);}
+
+
+
+
+
         Path genome=Files.createTempFile("ganglion-function",".bin");try{Files.write(genome,new byte[]{1,2,3,4});Engine.Node kf=node("kf","Keflex",null).config(32,"linear",genome.toString(),false);try(Engine runtime=new Engine()){float[] out=runtime.invoke("kf",new float[]{1,2,3},new int[]{3},Map.of("kf",kf),new HashSet<>());check(out.length==3);check(runtime.genomes.get("kf").genome.length==12);}}finally{Files.deleteIfExists(genome);}
         Engine.validateShape(new int[]{512,64},32768);
         try{Engine.validateShape(new int[]{512,64},512);throw new AssertionError("shape");}catch(IOException expected){}

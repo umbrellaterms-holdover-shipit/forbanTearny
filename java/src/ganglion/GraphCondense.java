@@ -24,17 +24,16 @@ final class GraphCondense {
     }
     static boolean plain(Engine.Node n){
         return Set.of("Dense","Conv1D","Conv2D").contains(n.kind())&&n.input()!=null&&n.extraInputs().isEmpty()
-            &&n.function()==null&&n.learning().reward()==null&&n.learning().mutation()==null;
+            &&n.learning().reward()==null&&n.learning().mutation()==null;
     }
     static boolean references(Engine.Node n,String id){
         return Objects.equals(n.input(),id)||n.extraInputs().contains(id)
-            ||Objects.equals(Engine.refNode(n.function()),id)
+            
             ||Objects.equals(Engine.refNode(n.learning().reward()),id)
             ||Objects.equals(Engine.refNode(n.learning().mutation()),id);
     }
     static boolean dataOnly(List<Engine.Node> nodes,String id){
-        for(var n:nodes)if(Objects.equals(Engine.refNode(n.function()),id)
-            ||Objects.equals(Engine.refNode(n.learning().reward()),id)
+        for(var n:nodes)if(Objects.equals(Engine.refNode(n.learning().reward()),id)
             ||Objects.equals(Engine.refNode(n.learning().mutation()),id))return false;
         return true;
     }
@@ -137,7 +136,7 @@ final class GraphCondense {
                 double score=fusionScore(la,lb,candidate,test);
                 if(score>=minimum){
                     var next=new ArrayList<Engine.Node>();
-                    for(var n:nodes)if(!n.id().equals(a.id()))next.add(n.id().equals(b.id())?new Engine.Node(b.id(),a.kind(),b.x(),b.y(),b.units(),a.activation(),a.file(),a.ingest(),a.input(),null,false,b.learning(),a.extraInputs(),b.width(),b.height()):n);
+                    for(var n:nodes)if(!n.id().equals(a.id()))next.add(n.id().equals(b.id())?new Engine.Node(b.id(),a.kind(),b.x(),b.y(),b.units(),a.activation(),a.file(),a.ingest(),a.input(),false,b.learning(),a.extraInputs(),b.width(),b.height()):n);
                     Result result=new Result(List.copyOf(next),Map.of(b.id(),candidate),Set.of(a.id()),before,fused,score,"Linear fusion");
                     if(better(result,best,optimize))best=result;
                 }

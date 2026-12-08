@@ -36,7 +36,7 @@ final class RandomGraph {
     Patch generate(Options options){return generate(options,List.of(node("Microphone",4800,"linear")));}
     Patch generate(Options options,List<Engine.Node> inputs){
         if(inputs.isEmpty()||inputs.size()>480)throw new IllegalArgumentException("Select 1–480 inputs (project node budget applies)");
-        if(inputs.stream().anyMatch(n->!Set.of("Microphone","WAV").contains(n.kind())||n.kind().equals("WAV")&&n.file().isBlank()||n.input()!=null||!n.extraInputs().isEmpty()||n.function()!=null||n.learning().reward()!=null||n.learning().mutation()!=null))throw new IllegalArgumentException("Random Graph accepts unconnected Microphone or selected Audio File inputs");
+        if(inputs.stream().anyMatch(n->!Set.of("Microphone","WAV").contains(n.kind())||n.kind().equals("WAV")&&n.file().isBlank()||n.input()!=null||!n.extraInputs().isEmpty()||n.learning().reward()!=null||n.learning().mutation()!=null))throw new IllegalArgumentException("Random Graph accepts unconnected Microphone or selected Audio File inputs");
         ArrayList<Engine.Node> nodes=new ArrayList<>(),data=new ArrayList<>();
         HashMap<String,Integer> columns=new HashMap<>(),nextRow=new HashMap<>();
         // Layout is derived from depth, with unique row slots for data and function nodes.
@@ -60,7 +60,7 @@ final class RandomGraph {
             if(kind.equals("Repeat"))n=RepeatMemory.configure(n,new RepeatMemory.Config(250+pick(9751),2+pick(5)));
             int col=columns.get(parent.id())+1;
             Set<String> used=new HashSet<>();used.add(parent.id());
-            if(Engine.acceptsFunction(kind)&&chance(options.functionPercent()))n=n.function(supplier(data,used));
+
             if(Engine.trainable(kind)){
                 Engine.Learning l=Engine.Learning.defaults().config(options.learning(),one(List.of(.002,.005,.01,.025)),one(List.of(5,10,20)));
                 if(chance(options.functionPercent()))l=l.reward(supplier(data,used));
@@ -99,7 +99,7 @@ final class RandomGraph {
         for(Engine.Node n:nodes){
             for(String extra:n.extraInputs())if(!Engine.canWire(nodes,extra,n.id()))throw new IllegalStateException("Invalid generated extra edge");
             if(n.input()!=null&&!Engine.canWire(nodes,n.input(),n.id()))throw new IllegalStateException("Invalid generated data edge");
-            if(n.function()!=null&&!Engine.canFunction(nodes,n.function(),n.id()))throw new IllegalStateException("Invalid generated activation edge");
+
             if(n.learning().reward()!=null&&!Engine.canLearningFunction(nodes,n.learning().reward(),n.id()))throw new IllegalStateException("Invalid generated reward edge");
             if(n.learning().mutation()!=null&&!Engine.canLearningFunction(nodes,n.learning().mutation(),n.id()))throw new IllegalStateException("Invalid generated mutation edge");
         }
