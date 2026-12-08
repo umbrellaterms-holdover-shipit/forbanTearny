@@ -838,7 +838,18 @@ public class GanglionTest {
             }finally{app.timer.stop();app.engine.close();}
         });
     }
+    static java.util.List<java.awt.Component> descendants(java.awt.Container parent){var result=new ArrayList<java.awt.Component>();for(var child:parent.getComponents()){result.add(child);if(child instanceof java.awt.Container c)result.addAll(descendants(c));}return result;}
+    static void workspaceUx()throws Exception{
+        javax.swing.SwingUtilities.invokeAndWait(()->{var app=new Ganglion();try{
+            check(app.libraryTabs.getTabCount()==3&&app.libraryTabs.getTitleAt(0).equals("Nodes"));app.toggleCanvasOnly();check(app.canvasOnly&&!app.libraryTabs.isVisible());app.toggleCanvasOnly();check(!app.canvasOnly&&app.libraryTabs.isVisible());
+            var node=app.make("Conv2D",0,0);app.nodes.clear();app.nodes.add(node);app.publish();app.choose(node.id());
+            var components=descendants(app.inspector);var mode=(javax.swing.JComboBox<?>)components.stream().filter(c->c instanceof javax.swing.JComboBox<?> combo&&combo.getItemCount()>0&&combo.getItemAt(0) instanceof SurfaceArt.Mode).findFirst().orElseThrow();
+            mode.setSelectedItem(SurfaceArt.Mode.HSV);var changed=app.find(node.id());check(SurfaceArt.config(changed).mode()==SurfaceArt.Mode.HSV&&changed.units()==node.units()&&SurfaceArt.config(changed).width()==SurfaceArt.config(node).width());
+            app.canvas.setSize(800,600);app.addNodeAt("Conv2D",new java.awt.geom.Point2D.Double(170,140));check(app.nodes.size()==2);var added=app.nodes.get(1);check(GraphGrowth.free(added.x(),added.y(),List.of(node),added.width(),added.height()));
+        }finally{app.timer.stop();app.engine.close();}});
+    }
     public static void main(String[] args)throws Exception{
+        workspaceUx();
         zoomedMonitors();
         surfaceArtTest();
         cableEditing();
