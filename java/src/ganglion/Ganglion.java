@@ -155,7 +155,7 @@ public final class Ganglion extends JPanel {
     Engine.Node make(String k,int x,int y){int units=switch(k){case "Microphone","Webcam"->4800;case "Sine","WAV","File"->512;case "Gain"->100;case "Conv2D"->3;default->32;};return new Engine.Node(UUID.randomUUID().toString(),k,x,y,units,k.equals("GRU")?"tanh":"linear",k.equals("Conv2D")?new SurfaceArt.Config(64,64,SurfaceArt.Mode.RGB,SurfaceArt.Range.AUTO,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false).encode():"",false,null);}
     Engine.Node find(String id){for(Engine.Node n:nodes)if(Objects.equals(id,n.id()))return n;return null;}
     void replace(Engine.Node n){for(var c:lockedCables)if(c.dest().equals(n.id())&&!ConnectionEdits.cables(n).contains(c)){notifyAction("Connection locked · unlock it before changing this port");return;}for(int i=0;i<nodes.size();i++)if(nodes.get(i).id().equals(n.id())){nodes.set(i,n);break;}publish();}
-    void publish(){if(!recordEdit())return;selectedNodes.retainAll(nodes.stream().map(Engine.Node::id).toList());if(selected!=null&&!selectedNodes.contains(selected)){selectedNodes.clear();if(find(selected)!=null)selectedNodes.add(selected);else selected=null;}else if(selected==null&&!selectedNodes.isEmpty())selected=selectedNodes.getLast();previewRenderer.retain(nodes.stream().map(Engine.Node::id).collect(java.util.stream.Collectors.toSet()));if(!lockedCables.isEmpty()||selectedCable!=null){var edges=ConnectionEdits.cables(nodes);lockedCables.retainAll(edges);if(!edges.contains(selectedCable))selectedCable=null;}engine.graph=List.copyOf(nodes);publishedLocks=Set.copyOf(lockedCables);signalAura.retain(new HashSet<>(nodes.stream().map(Engine.Node::id).toList()));if(repairReport!=null&&!repairReport.nodes().equals(engine.graph))repairReport=null;canvas.repaint();}
+    void publish(){if(!recordEdit())return;selectedNodes.retainAll(nodes.stream().map(Engine.Node::id).toList());if(selected!=null&&!selectedNodes.contains(selected)){selectedNodes.clear();if(find(selected)!=null)selectedNodes.add(selected);else selected=null;}else if(selected==null&&!selectedNodes.isEmpty())selected=lastSelectedNode();previewRenderer.retain(nodes.stream().map(Engine.Node::id).collect(java.util.stream.Collectors.toSet()));if(!lockedCables.isEmpty()||selectedCable!=null){var edges=ConnectionEdits.cables(nodes);lockedCables.retainAll(edges);if(!edges.contains(selectedCable))selectedCable=null;}engine.graph=List.copyOf(nodes);publishedLocks=Set.copyOf(lockedCables);signalAura.retain(new HashSet<>(nodes.stream().map(Engine.Node::id).toList()));if(repairReport!=null&&!repairReport.nodes().equals(engine.graph))repairReport=null;canvas.repaint();}
     void bodyGraph(){
         if(!nodes.isEmpty()&&JOptionPane.showConfirmDialog(this,"Replace the current patch with a Genefall body graph? Save first if needed.","Body graph",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
         engine.pause();nodes.clear();for(Scope s:pinned.values())instruments.remove(s);pinned.clear();
@@ -304,8 +304,9 @@ public final class Ganglion extends JPanel {
         for(Engine.Node n:patch.nodes())added.add(n.move(n.x()+offset,n.y()));
         nodes.addAll(added);selected=patch.output();publish();refreshInspector();canvas.fit(added);
     }
+    String lastSelectedNode(){String last=null;for(String id:selectedNodes)last=id;return last;}
     void choose(String id){if(Objects.equals(selected,id)&&selectedCable==null&&selectedNodes.size()==(id==null?0:1))return;selectOnly(id);refreshInspector();canvas.repaint();}
-    void chooseNodes(Collection<String> ids){selectedNodes.clear();selectedNodes.addAll(ids);selected=selectedNodes.isEmpty()?null:selectedNodes.getLast();selectedCable=null;refreshInspector();canvas.repaint();}
+    void chooseNodes(Collection<String> ids){selectedNodes.clear();selectedNodes.addAll(ids);selected=lastSelectedNode();selectedCable=null;refreshInspector();canvas.repaint();}
     void toggleNode(String id){var next=new LinkedHashSet<>(selectedNodes);if(!next.remove(id))next.add(id);chooseNodes(next);}
     void selectOnly(String id){selectedNodes.clear();if(id!=null)selectedNodes.add(id);selected=id;selectedCable=null;}
     void chooseCable(ConnectionEdits.Cable c){selectedNodes.clear();selectedCable=c;selected=null;refreshInspector();canvas.repaint();}
@@ -343,7 +344,7 @@ public final class Ganglion extends JPanel {
         if(recording!=null&&removed.contains(recording))finishRecording(recording);
         if(listening!=null&&removed.contains(listening))engine.audio.stopListening();
         for(String id:removed){Scope p=pinned.remove(id);if(p!=null)instruments.remove(p);}
-        selectedNodes.removeAll(removed);if(selected!=null&&removed.contains(selected))selected=selectedNodes.isEmpty()?null:selectedNodes.getLast();
+        selectedNodes.removeAll(removed);if(selected!=null&&removed.contains(selected))selected=lastSelectedNode();
         nodes.clear();nodes.addAll(result.nodes());publish();refreshInspector();
     }
     static JPanel pair(JComponent a,JComponent b){JPanel p=new JPanel(new GridLayout(1,2,5,0));p.setOpaque(false);p.add(a);p.add(b);return p;}
