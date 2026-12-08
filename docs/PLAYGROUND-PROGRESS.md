@@ -443,3 +443,8 @@ Status: documentation only. Source review pinned to main 9d13620359a441800117d2f
 
 
 Documentation follow-up: added ATLAS-GUIDE and INSTRUMENT-GUIDE and indexed them. Concurrent Ganglion commit cefd30f9 added stochastic graph rewiring and Conv2D surfaces; reconciled M08 to IN PROGRESS and updated instrument guide. No code changes by this documentation workstream, no tests executed.
+
+
+## Overtone — material exchange
+
+Added explicit shelf sonification and validated WAV import, plus selected-source/mix PCM16 WAV publication. Raw byte mapping starts at saved offset; 8/24/48 kHz, 480k sample cap. WAV source cached by identity in local Overtone directory so persistent workspace points to a stable asset, not mutable shelf. Reads/writes on SwingWorker; existing read/publish telemetry, no automatic export or monitor playback. Shared source list updated with two canonical dependencies and integration fixture extended. Added MaterialAudioTest. Full application and Windows audio verification outstanding. Ganglion/Maritime conversions not yet implemented.

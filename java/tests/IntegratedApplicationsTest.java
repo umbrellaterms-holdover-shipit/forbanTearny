@@ -91,6 +91,8 @@ public final class IntegratedApplicationsTest {
             check(IntegratedApplications.sources(c).contains(root.resolve("java/src/capabilities/Pcm16.java")),"Chatterbox shares PCM source");
             write(root,"applications/Overtone/src/Overtone.java","public class Overtone { public static void main(String[] args){System.out.println(\"overtone fixture\");} }");
             write(root,"applications/Overtone/PLAYGROUND-SOURCE.txt","fixture");
+            write(root,"java/src/capabilities/MaterialShelf.java","package capabilities; public class MaterialShelf {}");
+            write(root,"java/src/capabilities/MaterialAudio.java","package capabilities; public class MaterialAudio {}");
             for(String name:List.of("UsageTelemetry","RepositoryRoot","ErrorDetails","Json","TelemetryRevision"))
                 write(root,"java/src/shared/"+name+".java","package shared; public class "+name+" {}");
             var o=IntegratedApplications.prepare(root,IntegratedApplications.App.OVERTONE,jdk);

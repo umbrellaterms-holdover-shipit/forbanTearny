@@ -46,3 +46,8 @@ Potential first workflows (not implemented): exact passage to Atlas; Atlas outpu
 ## Acceptance and privacy
 
 Use synthetic fixtures, including zero/maximum offsets, malformed size, truncation, unknown version, integrity mismatch, concurrent write/reload, and independent child processes. Show exact roundtrip versus transformed output. Never publish actual file names, byte payloads, passages or file paths in usage logs or job management reports. Full local private data stays out of Git.
+
+
+### Overtone consumer (implemented source)
+
+Explicit source/mixer menu offers raw-byte sonification at 8/24/48 kHz (unsigned byte centered at 128, one mono sample per byte, circular starting at offset, up to 480,000 samples) or validated WAV at offset zero. Retains exact converted or imported WAV under ~/.overtone/shelf-audio by content identity so workspace restoration cannot silently follow a replaced shelf. Shared selected source/mix is explicitly recent mono PCM16 WAV, bounded to 480,000 samples, original rate, channel downmix as already represented by Overtone. WAV metadata is intrinsic to bytes; no new shelf format. Background I/O and deliberate shared operation telemetry. No cache eviction yet; saved workspaces may refer to retained WAVs. Raw material and sonification are not reversible identity claims.
