@@ -43,20 +43,20 @@ final class SurfaceArt {
         for(int shift=0;shift<=16;shift+=8)result|=(int)Math.round(((a[i]>>shift)&255)*(1-u)+((a[j]>>shift)&255)*u)<<shift;
         return result;
     }
-    static BufferedImage image(float[] values,int[] shape,Config c){
+    static BufferedImage image(float[] values,int[] shape,Config c){return preview(values,shape,c,Integer.MAX_VALUE,Integer.MAX_VALUE);}
+    static BufferedImage preview(float[] values,int[] shape,Config c,int maxWidth,int maxHeight){
         if(shape==null||shape.length!=3||values==null)return null;
         int h=shape[0],w=shape[1],channels=shape[2];if(h<1||w<1||channels<1||(long)w*h*channels!=values.length)return null;
-        double[] lo=new double[channels],hi=new double[channels];Arrays.fill(lo,-1);Arrays.fill(hi,1);
+        int selected=Math.min(c.channel(),channels-1);boolean multi=c.mode()==Mode.RGB||c.mode()==Mode.HSV;int count=multi?Math.min(channels,3):1;double[] lo=new double[count],hi=new double[count];Arrays.fill(lo,-1);Arrays.fill(hi,1);
         if(c.range()==Range.AUTO){
             Arrays.fill(lo,Double.POSITIVE_INFINITY);Arrays.fill(hi,Double.NEGATIVE_INFINITY);
-            for(int i=0;i<values.length;i++){int ch=i%channels;lo[ch]=Math.min(lo[ch],values[i]);hi[ch]=Math.max(hi[ch],values[i]);}
-            for(int j=0;j<channels;j++)if(hi[j]-lo[j]<1e-8){lo[j]=-1;hi[j]=1;}
+            for(int pos=0;pos<values.length;pos+=channels)for(int ch=0;ch<count;ch++){float v=values[pos+(multi?ch:selected)];lo[ch]=Math.min(lo[ch],v);hi[ch]=Math.max(hi[ch],v);}
+            for(int j=0;j<count;j++)if(hi[j]-lo[j]<1e-8){lo[j]=-1;hi[j]=1;}
         }
-        BufferedImage result=new BufferedImage(w,h,BufferedImage.TYPE_INT_RGB);
+        double scale=Math.min(1,Math.min((double)Math.max(1,maxWidth)/w,(double)Math.max(1,maxHeight)/h));int pw=Math.max(1,(int)Math.round(w*scale)),ph=Math.max(1,(int)Math.round(h*scale));BufferedImage result=new BufferedImage(pw,ph,BufferedImage.TYPE_INT_RGB);
         int[] pixels=((java.awt.image.DataBufferInt)result.getRaster().getDataBuffer()).getData();
-        int selected=Math.min(c.channel(),channels-1);
-        for(int i=0;i<pixels.length;i++){
-            int pos=i*channels;double t=normalized(values[pos+selected],lo[selected],hi[selected],c);
+        for(int y=0;y<ph;y++)for(int x=0;x<pw;x++){
+            int i=y*pw+x;int sy=(int)(((long)y*h+h/2)/ph),sx=(int)(((long)x*w+w/2)/pw);int pos=(Math.min(h-1,sy)*w+Math.min(w-1,sx))*channels;double t=multi?0:normalized(values[pos+selected],lo[0],hi[0],c);
             pixels[i]=switch(c.mode()){
                 case RGB -> {double r=normalized(values[pos],lo[0],hi[0],c),g=channels>1?normalized(values[pos+1],lo[1],hi[1],c):r,b=channels>2?normalized(values[pos+2],lo[2],hi[2],c):r;yield rgb(r,g,b);}
                 case HSV -> {double hue=normalized(values[pos],lo[0],hi[0],c),s=channels>1?normalized(values[pos+1],lo[1],hi[1],c):1,v=channels>2?normalized(values[pos+2],lo[2],hi[2],c):1;yield Color.HSBtoRGB((float)hue,(float)s,(float)v);}

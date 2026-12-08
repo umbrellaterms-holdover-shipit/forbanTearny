@@ -94,6 +94,8 @@ final class Engine implements AutoCloseable {
     record LearningStats(long trials,long accepted,double baseline,double candidate,double deltaRms,String status){}
     final Map<String,LearningStats> learningStats=new ConcurrentHashMap<>();
     volatile boolean adaptiveLearning=true;
+    volatile double learningSpeed=1;
+    private double appliedLearningSpeed=1;
     final Map<String,AdaptiveLearning> learningPolicies=new ConcurrentHashMap<>();
     record Adaptation(int throttled,int skippedThisTick,long skippedTotal){}
     volatile Adaptation adaptation=new Adaptation(0,0,0);
@@ -105,7 +107,7 @@ final class Engine implements AutoCloseable {
     long ticks;
     record Perf(double tickMs,double pythonMs,int requests,double learnMs,int trials,double callableMs,int calls,double renderMs,double localMs,int localCalls){}
     volatile Perf perf=new Perf(0,0,0,0,0,0,0,0,0,0);
-    volatile double renderMs;
+    volatile double renderMs,artRenderMs,auraRenderMs;
     long learnNanos,callableNanos;int learningTrials,functionCalls,callDepth;
     Engine(){clock.scheduleWithFixedDelay(this::tick,0,2,TimeUnit.MILLISECONDS);}
     long last;
@@ -146,7 +148,7 @@ final class Engine implements AutoCloseable {
             }
             last=now;activeFrames=frames;audioStamps.clear();callableOutputs.clear();mixerWarnings.clear();snapshotCameras();
             learnNanos=0;callableNanos=0;learningTrials=0;functionCalls=0;callDepth=0;localNanos=0;localCalls=0;skippedLearning=0;
-            if(!adaptiveLearning)learningPolicies.clear();
+            if(!adaptiveLearning||appliedLearningSpeed!=learningSpeed){learningPolicies.clear();appliedLearningSpeed=learningSpeed;}
             Worker initialWorker=worker;long initialRequestNanos=initialWorker==null?0:initialWorker.requestNanos;int initialRequests=initialWorker==null?0:initialWorker.requests;
             Map<String,Node> index=new LinkedHashMap<>();for(Node n:nodes)index.put(n.id,n);
             Map<String,float[]> values=new LinkedHashMap<>(); Map<String,int[]> shapes=new LinkedHashMap<>(); Map<String,String> errors=new LinkedHashMap<>();
@@ -430,14 +432,16 @@ final class Engine implements AutoCloseable {
         }
     }
     boolean shouldLearn(Node n,float[] input,int[] shape){
-        if(!learningDue(n,ticks))return false;
+        int cadence=effectiveCadence(n,learningSpeed);if(!learningDue(n,ticks,cadence))return false;
         if(!adaptiveLearning){learningPolicies.remove(n.id);return true;}
         AdaptiveLearning policy=learningPolicies.computeIfAbsent(n.id,id->new AdaptiveLearning());
         boolean due=policy.due(n,ticks,input,shape);
         if(!due){skippedLearning++;totalSkippedLearning++;}
         return due;
     }
-    static boolean learningDue(Node n,long ticks){return Math.floorMod(ticks,n.learning.every)==Math.floorMod(n.id.hashCode(),n.learning.every);}
+    static int effectiveCadence(Node n,double speed){return (int)Math.max(1,Math.min(Integer.MAX_VALUE,Math.round(n.learning.every/Math.max(Double.MIN_NORMAL,speed))));}
+    static boolean learningDue(Node n,long ticks){return learningDue(n,ticks,n.learning.every);}
+    static boolean learningDue(Node n,long ticks,int cadence){return Math.floorMod(ticks,cadence)==Math.floorMod(n.id.hashCode(),cadence);}
     static boolean trainable(String kind){return Set.of("Dense","Conv1D","Conv2D").contains(kind);}
     static boolean canLearningFunction(List<Node> nodes,String source,String dest){
         Node s=null,d=null;for(Node n:nodes){if(n.id.equals(refNode(source)))s=n;if(n.id.equals(dest))d=n;}
@@ -478,7 +482,7 @@ final class Engine implements AutoCloseable {
         try{return learnImpl(n,w,local,spec,input,inputShape,raw,shape,index);}finally{
             learnNanos+=System.nanoTime()-start;
             AdaptiveLearning policy=learningPolicies.get(n.id);
-            if(adaptiveLearning&&policy!=null){LearningStats after=learningStats.get(n.id);policy.completed(ticks,n.learning.every,after!=null&&after.accepted()>(before==null?0:before.accepted()));}
+            if(adaptiveLearning&&policy!=null){LearningStats after=learningStats.get(n.id);policy.completed(ticks,effectiveCadence(n,learningSpeed),after!=null&&after.accepted()>(before==null?0:before.accepted()));}
         }
     }
     float[] learnImpl(Node n,Worker w,LinearLayer local,LinearLayer.Spec spec,float[] input,int[] inputShape,float[] raw,int[] shape,Map<String,Node> index)throws IOException{

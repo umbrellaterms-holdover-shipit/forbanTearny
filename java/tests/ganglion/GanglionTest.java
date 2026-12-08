@@ -848,7 +848,16 @@ public class GanglionTest {
             app.canvas.setSize(800,600);app.addNodeAt("Conv2D",new java.awt.geom.Point2D.Double(170,140));check(app.nodes.size()==2);var added=app.nodes.get(1);check(GraphGrowth.free(added.x(),added.y(),List.of(node),added.width(),added.height()));
         }finally{app.timer.stop();app.engine.close();}});
     }
+    static void learningTempoAndPreviews()throws Exception{
+        var n=node("tempo","Dense",null);check(Engine.effectiveCadence(n,5)==1);check(Engine.effectiveCadence(n,1)==5);
+        try(Engine e=new Engine()){e.adaptiveLearning=false;e.learningSpeed=5;for(int i=0;i<10;i++){e.ticks=i;check(e.shouldLearn(n,new float[]{1},new int[]{1}));}}
+        var cfg=new SurfaceArt.Config(128,64,SurfaceArt.Mode.RGB,SurfaceArt.Range.FIXED,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false);
+        float[] data=new float[128*64*3];for(int i=0;i<data.length;i+=3){data[i]=1;data[i+1]=data[i+2]=-1;}
+        var image=SurfaceArt.preview(data,new int[]{64,128,3},cfg,32,32);check(image.getWidth()==32&&image.getHeight()==16&&(image.getRGB(0,0)&0xffffff)==0xff0000);
+        try(var renderer=new PreviewRenderer()){renderer.preview("test",data,new int[]{64,128,3},cfg,32,32);long end=System.nanoTime()+3_000_000_000L;while(renderer.images.get("test")==null&&System.nanoTime()<end)Thread.sleep(5);check(renderer.images.get("test")!=null);check(renderer.preview("test",data,new int[]{64,128,3},cfg,32,32).getWidth()==32);}
+    }
     public static void main(String[] args)throws Exception{
+        learningTempoAndPreviews();
         workspaceUx();
         zoomedMonitors();
         surfaceArtTest();
