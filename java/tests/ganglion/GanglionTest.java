@@ -36,6 +36,16 @@ public class GanglionTest {
         check(vote[0]==1&&vote[1]==-1&&vote[2]==0);
         float[] sense=GraphEvolution.sense(new GraphReward.Epoch(1,100,100,10,110),base,20,1000,50,policy.signals());
         check(sense.length==GraphEvolution.SENSE_SIZE&&sense[1]==1&&sense[3]==1&&sense[7]==1);
+        int actions=GraphEvolution.Mutation.values().length;
+        var control=GraphCondense.dense(2,actions,new float[3*actions]);
+        var action=GraphEvolution.Mutation.REWIRE;
+        float[] context={1,.5f};
+        check(GraphEvolution.reinforce(control,context,action,.5,.05));
+        check(control.weights[action.ordinal()]>0&&control.weights[actions*2+action.ordinal()]>0);
+        for(int i=0;i<control.weights.length;i++)if(i%actions!=action.ordinal())check(control.weights[i]==0);
+        check(GraphEvolution.reinforce(control,context,action,-.5,.05));
+        for(float w:control.weights)check(Math.abs(w)<1e-8);
+        check(!GraphEvolution.reinforce(control,new float[]{Float.NaN,1},action,1,.05));
         var sensor=node("self","Self Sense",null);var actuator=node("vote","Mutation Vote","self");
         check(!Engine.canWire(List.of(sensor,actuator),"vote","self"));
         check(Engine.canWire(List.of(sensor,actuator),"self","vote"));
