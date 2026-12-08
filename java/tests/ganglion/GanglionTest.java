@@ -803,7 +803,22 @@ public class GanglionTest {
         var spatial=SignalSurface.surface(node,List.of(new float[]{1,0,-1,1,0,-1,1,0,-1,1,0,-1}),List.of(new int[]{2,2,3}));check(Arrays.equals(spatial.shape(),new int[]{64,128,3}));check(spatial.values()[0]==1&&spatial.values()[1]==0&&spatial.values()[2]==-1);
         var layer=LinearLayer.fresh(spec,new Random(2));var smaller=node.config(3,"linear",SurfaceArt.Config.defaults().encode(),false);
         check(layer.matches(LinearLayer.spec(smaller,new float[1024],new int[]{16,64,1})));
-        try{new SurfaceArt.Config(512,512,SurfaceArt.Mode.RGB,SurfaceArt.Range.AUTO,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false).validate(3,1);throw new AssertionError("surface budget");}catch(IOException expected){}
+        var large=new SurfaceArt.Config(1024,1024,SurfaceArt.Mode.RGB,SurfaceArt.Range.FIXED,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false);
+        large.validate(3,1);large.validate(32,8);
+        var big=node("big","Conv2D",null).config(3,"linear",large.encode(),false).wire("source").learn(Engine.Learning.defaults().config(false,.01,5));
+        try(Engine engine=new Engine()){
+            var source=node("source","Sine",null);var index=Map.of("source",source,"big",big);var values=new HashMap<String,float[]>();var shapes=new HashMap<String,int[]>();var errors=new HashMap<String,String>();
+            float[] output=engine.evaluate(big,index,values,shapes,errors,new HashSet<>());
+            check(output!=null&&output.length==1024*1024*3&&errors.isEmpty()&&engine.worker==null);
+            check(Arrays.equals(shapes.get("big"),new int[]{1024,1024,3}));
+            var image=SurfaceArt.image(output,shapes.get("big"),large);check(image.getWidth()==1024&&image.getHeight()==1024);
+            var saved=Ganglion.graphProperties(List.of(source,big),100,null);check(Ganglion.decodeGraph(saved).nodes().get(1).file().equals(large.encode()));
+            Path png=Files.createTempFile("ganglion-large-surface",".png");try{javax.imageio.ImageIO.write(image,"png",png.toFile());check(javax.imageio.ImageIO.read(png.toFile()).getWidth()==1024);}finally{Files.deleteIfExists(png);}
+        }
+        var six=new float[]{1,2,3,4,5,6};var c6=new SurfaceArt.Config(1,1,SurfaceArt.Mode.RGB,SurfaceArt.Range.FIXED,SurfaceArt.Palette.SPECTRUM,0,100,-3,12,false);
+        var n6=node.config(24,"linear",c6.encode(),false);var all=SignalSurface.surface(n6,List.of(six),List.of(new int[]{1,1,6}));check(Arrays.equals(all.shape(),new int[]{1,1,6})&&Arrays.equals(all.values(),six));
+        check(LinearLayer.spec(n6,all.values(),all.shape()).shape()[2]==24);
+        try{new SurfaceArt.Config(Integer.MAX_VALUE,Integer.MAX_VALUE,SurfaceArt.Mode.RGB,SurfaceArt.Range.AUTO,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false).validate(3,1);throw new AssertionError("unaddressable array");}catch(IOException expected){}
         var props=Ganglion.graphProperties(List.of(node),100,null);check(Ganglion.decodeGraph(props).nodes().get(0).file().equals(config.encode()));
     }
     public static void main(String[] args)throws Exception{

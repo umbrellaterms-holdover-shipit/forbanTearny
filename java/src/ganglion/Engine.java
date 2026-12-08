@@ -214,9 +214,9 @@ final class Engine implements AutoCloseable {
                     RawFile f=rawFiles.get(n.id);if(f==null||!f.path.equals(n.file)){if(f!=null){f.close();rawFiles.remove(n.id);}f=new RawFile(n.file);if(closed){f.close();throw new IOException("Engine closed");}rawFiles.put(n.id,f);}out=f.next(n.units==0?Math.max(1,activeFrames):n.units);if(n.units==0)markAudio(n,out.length);
                 }
                 case "Concatenate" -> {
-                    ArrayList<float[]> parts=new ArrayList<>();int length=0;if(in!=null){parts.add(in);length=in.length;}
-                    for(String id:n.extraInputs){Node source=index.get(id);float[] v=source==null?null:evaluate(source,index,values,shapes,errors,visiting);if(v==null)throw new IOException("Concatenate input unavailable: "+errors.getOrDefault(id,"missing output"));length+=v.length;if(length>262144)throw new IOException("Concatenate exceeds tensor budget");parts.add(v);}
-                    if(length==0)throw new IOException("Connect an input");out=new float[length];int offset=0;for(float[] v:parts){System.arraycopy(v,0,out,offset,v.length);offset+=v.length;}
+                    ArrayList<float[]> parts=new ArrayList<>();long length=0;if(in!=null){parts.add(in);length=in.length;}
+                    for(String id:n.extraInputs){Node source=index.get(id);float[] v=source==null?null:evaluate(source,index,values,shapes,errors,visiting);if(v==null)throw new IOException("Concatenate input unavailable: "+errors.getOrDefault(id,"missing output"));length+=v.length;arrayLength(length);parts.add(v);}
+                    if(length==0)throw new IOException("Connect an input");out=new float[arrayLength(length)];int offset=0;for(float[] v:parts){System.arraycopy(v,0,out,offset,v.length);offset+=v.length;}
                 }
                 case "Function Input" -> throw new IOException("Function Input is supplied by a function call");
                 case "Sine" -> {int count=activeFrames>0&&graphCallDepth==0?activeFrames:n.units;out=new float[count];for(int i=0;i<count;i++)out[i]=(float)Math.sin(2*Math.PI*440*(samplePosition+i)/SampleStream.RATE);markAudio(n,count);}
@@ -244,8 +244,7 @@ final class Engine implements AutoCloseable {
                         int frames=activeFrames>0?activeFrames:Math.max(1,SampleStream.RATE*interval/1000);
                         DelayMemory.Block latest=delayMemory.latest(n.input);
                         int[] initial=latest!=null?latest.shape():GraphGrowth.shape(index.get(n.input),index,new HashMap<>(),new HashSet<>(),frames);
-                        long size=1;if(initial!=null)for(int dim:initial)size*=dim;
-                        if(initial==null||size<1||size>262144){initial=new int[]{n.units};size=n.units;}
+                        int size;if(initial==null){initial=new int[]{n.units};size=n.units;}else{long[] dims=Arrays.stream(initial).asLongStream().toArray();size=arrayLength(dims);}
                         shape=initial;out=new float[(int)size];
                         if(latest!=null&&latest.audio()&&shape[0]==activeFrames)markAudio(n,shape[0]);
                         if(graphCallDepth==0&&delayMemory.missing(n,ticks))mixerWarnings.put(n.id,"Delay history unavailable: source missed that block or the shared 128 MiB history budget was exceeded. Outputting silence, not a shorter delay.");
@@ -326,14 +325,13 @@ final class Engine implements AutoCloseable {
                 }
                 default -> throw new IOException("Unknown node "+n.kind);
             }
-            if(out.length>262144)throw new IOException(n.kind+": output "+out.length+" values exceeds 262,144 limit");
             for(float f:out)if(!Float.isFinite(f))throw new IOException("Nonfinite output");
             if(shape==null)shape=new int[]{out.length};validateShape(shape,out.length);
             if(graphCallDepth==0&&n.input!=null&&audioStamps.containsKey(n.input)&&(Set.of("Observe","WAV","Gain","Activation","Conv1D").contains(n.kind)||n.kind.equals("Dense")&&shapes.get(n.input).length>=2)){
                 SampleStream.Stamp stamp=audioStamps.get(n.input);if(shape[0]==stamp.frames())audioStamps.put(n.id,stamp);
             }
             shapes.put(n.id,shape);values.put(n.id,out);if(graphCallDepth>0)noteCallable(n.id,out);return out;
-        }catch(Exception e){errors.put(n.id,Objects.toString(e.getMessage(),e.toString()));return null;}
+        }catch(OutOfMemoryError e){errors.put(n.id,"JVM ran out of memory while evaluating "+n.kind+"; pause and reduce workload or increase heap");running=false;return null;}catch(Exception e){errors.put(n.id,Objects.toString(e.getMessage(),e.toString()));return null;}
         finally{visiting.remove(n.id);}
     }
     Worker ensureWorker()throws IOException{
@@ -347,7 +345,9 @@ final class Engine implements AutoCloseable {
     LinearLayer localLayer(Node n,LinearLayer.Spec spec)throws Exception{
         LinearLayer old=localLayers.get(n.id);
         if(old!=null&&old.matches(spec))return old;
-        if(spec.operations()>LinearLayer.LOCAL_OPS){if(n.kind.equals("Conv2D"))throw new IOException("Surface exceeds arithmetic budget");return null;}
+        // The threshold selects a backend, never rejects a native spatial tensor.
+        boolean nativeRequired=n.kind.equals("Conv2D")||spec.shape().length==3||(long)spec.rows()*spec.channels()>262144L||(long)spec.rows()*spec.units()>262144L||spec.count()>LinearLayer.MAX_WEIGHTS||n.units>1024;
+        if(!nativeRequired&&spec.operations()>LinearLayer.LOCAL_OPS)return null;
         if(old!=null)localLayers.remove(n.id);
         LinearLayer layer=null;
         if(pythonNodes.contains(n.id)){
@@ -620,9 +620,10 @@ final class Engine implements AutoCloseable {
         return out;
     }
     record Tensor(float[] values,int[] shape){}
+    static int arrayLength(long... dimensions)throws IOException{long product=1;for(long dim:dimensions){if(dim<1||product>(Integer.MAX_VALUE-8L)/dim)throw new IOException("Dimensions exceed Java array addressing: "+Arrays.toString(dimensions));product*=dim;}return (int)product;}
     static void validateShape(int[] shape,int length)throws IOException{
-        long product=1;if(shape.length<1||shape.length>4)throw new IOException("Invalid rank");
-        for(int dim:shape){if(dim<1||dim>262144||product*dim>262144)throw new IOException("Invalid tensor dimensions "+Arrays.toString(shape));product*=dim;}
+        if(shape.length<1||shape.length>4)throw new IOException("Invalid rank");
+        long product=1;for(int dim:shape){if(dim<1||product>Integer.MAX_VALUE/(long)dim)throw new IOException("Tensor dimensions exceed Java array addressing: "+Arrays.toString(shape));product*=dim;}
         if(product!=length)throw new IOException("Shape "+Arrays.toString(shape)+" does not match "+length+" values");
     }
     static float[] mix(List<float[]> inputs)throws IOException{
@@ -632,8 +633,8 @@ final class Engine implements AutoCloseable {
         return result;
     }
     static void require(float[] in)throws IOException{if(in==null||in.length==0)throw new IOException("Connect an input");}
-    static byte[] bytes(float[] x){ByteBuffer b=ByteBuffer.allocate(x.length*4).order(ByteOrder.LITTLE_ENDIAN);b.asFloatBuffer().put(x);return b.array();}
-    static float[] floats(byte[] data)throws IOException{if(data.length%4!=0||data.length>1048576)throw new IOException("Bad tensor payload");FloatBuffer b=ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();float[] x=new float[b.remaining()];b.get(x);return x;}
+    static byte[] bytes(float[] x){ByteBuffer b=ByteBuffer.allocate(Math.multiplyExact(x.length,4)).order(ByteOrder.LITTLE_ENDIAN);b.asFloatBuffer().put(x);return b.array();}
+    static float[] floats(byte[] data)throws IOException{if(data.length%4!=0)throw new IOException("Bad tensor payload");FloatBuffer b=ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();float[] x=new float[b.remaining()];b.get(x);return x;}
     static boolean canWire(List<Node> nodes,String source,String dest){
         Map<String,Node> map=new HashMap<>();for(Node n:nodes)map.put(n.id,n);
         Node d=map.get(dest);if(d==null||!map.containsKey(source))return false;
@@ -685,7 +686,7 @@ final class Engine implements AutoCloseable {
         Keflex(byte[] g){if(g.length==0)throw new IllegalArgumentException("empty genome");genome=g.clone();}
         long next(int k){return cursor.next(genome,k);}
         double random(){return next(53)*0x1.0p-53;}
-        void ingest(byte[] other){int n=Math.max(genome.length,other.length);if(n>16*1024*1024)throw new IllegalArgumentException("Genome too large");genome=KeflexBits.ingest(genome,other,(int)cursor.pointer());}
+        void ingest(byte[] other){genome=KeflexBits.ingest(genome,other,(int)cursor.pointer());}
     }
     /** Resolve an existing project virtual environment; never install or use PATH Python. */
     static Path detectPython(Path root,String override)throws IOException{

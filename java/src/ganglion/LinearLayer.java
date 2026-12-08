@@ -15,18 +15,19 @@ final class LinearLayer {
         int taps(){return kind.equals("Conv2D")?9:kind.equals("Conv1D")?3:1;}
         long operations(){return (long)rows*channels*units*taps();}
         String key(){return kind+","+units+",linear,"+channels;}
-        int count(){return (channels*taps()+1)*units;}
+        int count(){return Math.toIntExact((9L==taps()?9L*channels+1:(long)channels*taps()+1)*units);}
     }
+    static int weightCount(int channels,int units,int taps)throws IOException{return Engine.arrayLength((long)channels*taps+1,units);}
     static Spec spec(Engine.Node n,float[] in,int[] shape)throws IOException{
         Engine.validateShape(shape,in.length);
         int channels,rows;int[] out;
-        if(n.kind().equals("Conv2D")){if(shape.length!=3||shape[0]!=SurfaceArt.config(n).height()||shape[1]!=SurfaceArt.config(n).width()||n.units()>SignalSurface.MAX_FILTERS)throw new IOException("Invalid surface dimensions");channels=shape[2];rows=shape[0]*shape[1];out=new int[]{shape[0],shape[1],n.units()};}else if(n.kind().equals("Conv1D")){
+        if(n.kind().equals("Conv2D")){if(shape.length!=3||shape[0]!=SurfaceArt.config(n).height()||shape[1]!=SurfaceArt.config(n).width())throw new IOException("Invalid surface dimensions");channels=shape[2];rows=shape[0]*shape[1];out=new int[]{shape[0],shape[1],n.units()};}else if(n.kind().equals("Conv1D")){
             if(shape.length>2)throw new IOException("Conv1D needs [time, channels]");
             channels=shape.length==1?1:shape[1];rows=shape[0];out=new int[]{rows,n.units()};
         }else if(n.kind().equals("Dense")){
             channels=shape[shape.length-1];rows=in.length/channels;out=shape.clone();out[out.length-1]=n.units();
         }else throw new IOException("Unsupported local layer");
-        if(n.units()<1||n.units()>1024||(long)rows*n.units()>262144||(long)(channels*(n.kind().equals("Conv2D")?9:n.kind().equals("Conv1D")?3:1)+1)*n.units()>MAX_WEIGHTS)throw new IOException("Linear layer exceeds output or parameter budget");
+        Engine.arrayLength(rows,n.units());weightCount(channels,n.units(),n.kind().equals("Conv2D")?9:n.kind().equals("Conv1D")?3:1);
         return new Spec(n.kind(),channels,n.units(),rows,out);
     }
     LinearLayer(Spec spec,float[] weights)throws IOException{
@@ -37,7 +38,7 @@ final class LinearLayer {
     }
     static LinearLayer fresh(Spec spec,Random random)throws IOException{
         float[] data=new float[spec.count()];
-        double limit=Math.sqrt(6.0/(spec.taps()*(spec.channels()+spec.units())));
+        double limit=Math.sqrt(6.0/(spec.taps()*((double)spec.channels()+spec.units())));
         NeuralWeights.initialize(data,0,data.length-spec.units(),limit,random::nextDouble);
         return new LinearLayer(spec,data);
     }

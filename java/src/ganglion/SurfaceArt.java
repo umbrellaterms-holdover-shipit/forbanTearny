@@ -7,13 +7,12 @@ import java.io.IOException;
 
 /** Persistent display settings are independent of weights and canvas dimensions. */
 final class SurfaceArt {
-    static final int MAX_SIDE=512,MAX_VALUES=262144;
     enum Mode { RGB, HSV, GRAYSCALE, HEATMAP, PALETTE }
     enum Range { AUTO, FIXED }
     enum Palette { SPECTRUM, EMBER, OCEAN, ORCHID, EARTH, NEON }
     record Config(int width,int height,Mode mode,Range range,Palette palette,int channel,double gain,double bias,double gamma,boolean smooth){
         Config{
-            if(width<2||width>MAX_SIDE||height<2||height>MAX_SIDE||channel<0||channel>=16||!Double.isFinite(gain)||gain<.01||gain>20||!Double.isFinite(bias)||Math.abs(bias)>2||!Double.isFinite(gamma)||gamma<.1||gamma>5)throw new IllegalArgumentException("Invalid surface settings");
+            if(width<1||height<1||channel<0||!Double.isFinite(gain)||!Double.isFinite(bias)||!Double.isFinite(gamma)||gamma<=0)throw new IllegalArgumentException("Invalid surface settings");
         }
         static Config defaults(){return new Config(64,16,Mode.RGB,Range.AUTO,Palette.SPECTRUM,0,1,0,1,false);}
         static Config parse(String s){
@@ -24,8 +23,7 @@ final class SurfaceArt {
         }
         String encode(){return "surface:"+width+","+height+","+mode+","+range+","+palette+","+channel+","+gain+","+bias+","+gamma+","+smooth;}
         void validate(int filters,int channels)throws IOException{
-            if(filters<1||filters>SignalSurface.MAX_FILTERS||channels<1||channels>16||(long)width*height*Math.max(filters,channels)>MAX_VALUES)throw new IOException("Surface exceeds 262,144 tensor values: reduce resolution or channels");
-            if((long)width*height*filters*channels*9>LinearLayer.LOCAL_OPS)throw new IOException("Surface exceeds 8 million convolution multiply-adds: reduce resolution or filters");
+            Engine.arrayLength(width,height,filters);Engine.arrayLength(width,height,channels);LinearLayer.weightCount(channels,filters,9);
         }
     }
     static Config config(Engine.Node n){return n!=null&&n.kind().equals("Conv2D")?Config.parse(n.file()):Config.defaults();}
@@ -69,7 +67,7 @@ final class SurfaceArt {
         }
         return result;
     }
-    static double normalized(float v,double lo,double hi,Config c){return Math.pow(clamp(((v-lo)/(hi-lo)-.5)*c.gain()+.5+c.bias()),1/c.gamma());}
+    static double normalized(float v,double lo,double hi,Config c){double t=clamp(((v-lo)/(hi-lo)-.5)*c.gain()+.5+c.bias());return c.gamma()==1?t:Math.pow(t,1/c.gamma());}
     static void draw(Graphics2D g,BufferedImage image,Config c,int x,int y,int w,int h){
         if(image==null||w<1||h<1)return;
         double scale=Math.min((double)w/image.getWidth(),(double)h/image.getHeight());int iw=Math.max(1,(int)Math.round(image.getWidth()*scale)),ih=Math.max(1,(int)Math.round(image.getHeight()*scale));
