@@ -13,6 +13,10 @@ Start here for current technical orientation. The repository contains historical
 | [Resource layout](RESOURCE_LAYOUT.md) | Assets, local state and migration history |
 | [Workspace synchronization](WORKSPACE_SYNC.md) | Existing local source submission/update workflow |
 
+## Instrument guides
+
+[Playground instrument guide](INSTRUMENT-GUIDE.md) explains what to open and how to begin. [Keflex Atlas guide](ATLAS-GUIDE.md) documents Prism, Expedition, Laboratory, Cabinet and Shelf workflows. These are source-observed controls; Windows validation is separate.
+
 ## Development plans
 
 | Document | Use it for |
