@@ -37,6 +37,12 @@ public final class KeflexAtlas extends JPanel {
     private final JTextField text=new JTextField("wood water sky stone light",23);
     private byte[] material=FileCreature.sample(),original=material;
     private String name="Built-in specimen";
+    private AtlasCabinet cabinet=new AtlasCabinet();private boolean cabinetWritable=true;
+    private String ancestorId,materialRecipe="Imported material";
+    private final CardLayout experiences=new CardLayout();private final JPanel experienceDeck=new JPanel(experiences);
+    private JPanel labTools,cabinetPanel;private Prism prism;private boolean inPrism=true;
+    private final DefaultListModel<AtlasCabinet.Specimen> cabinetModel=new DefaultListModel<>();
+    private final JList<AtlasCabinet.Specimen> cabinetList=new JList<>(cabinetModel);
     private Group active;
     private JComponent root;
     private boolean changing,loading,restoring;
@@ -46,7 +52,7 @@ public final class KeflexAtlas extends JPanel {
     private final java.util.Random discoveryRandom=new java.util.Random();
     private Path discoveryFolder;
     private final PondAudio creatureAudio=new PondAudio(this::audioStatus);
-    private final Timer creatureClock=new Timer(33,e->{for(Pane p:panes)if(p.creature!=null)p.creature.tick();});
+    private final Timer creatureClock=new Timer(33,e->{for(Pane p:panes)if(p.creature!=null)p.creature.tick();if(prism!=null)prism.creature.tick();});
     private final Timer clock=new Timer(250,e->tickFeedback());
     private int sweepStride=1;
     private final Timer sweep=new Timer(200,e->moveOffset(sweepStride));
@@ -67,15 +73,17 @@ public final class KeflexAtlas extends JPanel {
         JLabel subtitle=new JLabel("INTERPRETATION STUDIO");subtitle.setFont(new Font(Font.SANS_SERIF,Font.BOLD,10));subtitle.setForeground(AtlasChrome.MUTED);
         JPanel identity=new JPanel(new BorderLayout(9,0));identity.setOpaque(false);identity.add(title);identity.add(subtitle,BorderLayout.SOUTH);head.add(identity,BorderLayout.WEST);
         JPanel headActions=AtlasChrome.row();headActions.add(AtlasChrome.button("Save layout",()->act("atlas-layout-save",()->{if(!saveLayout())throw new IllegalStateException("Layout save failed");})));
+        headActions.add(AtlasChrome.button("Cabinet",()->act("atlas-cabinet-toggle",()->{cabinetPanel.setVisible(!cabinetPanel.isVisible());revalidate();})));
+        headActions.add(AtlasChrome.button("Prism",()->act("atlas-prism",()->switchExperience(true))));headActions.add(AtlasChrome.button("Laboratory",()->act("atlas-lab",()->switchExperience(false))));
         headActions.add(AtlasChrome.button("Settings",()->shared.PlaygroundSettings.show(frame)));head.add(headActions,BorderLayout.EAST);
         JPanel dock=AtlasChrome.row();
         dock.add(AtlasChrome.section("MATERIAL",AtlasChrome.button("Open A",()->open(0)),AtlasChrome.button("B",()->open(1)),AtlasChrome.button("C",()->open(2)),
-            AtlasChrome.button("Sample",()->install(FileCreature.sample(),"Built-in specimen")),AtlasChrome.button("Discover",this::discoverFile),AtlasChrome.button("Rewind",()->act("rewind",()->{material=original;setOffset(0);refresh();}))));
+            AtlasChrome.button("Sample",()->install(FileCreature.sample(),"Built-in specimen")),AtlasChrome.button("Discover",this::discoverFile),AtlasChrome.button("Rewind",()->act("rewind",()->{material=original;materialRecipe="Rewind";setOffset(0);refresh();}))));
         offset.setPreferredSize(new Dimension(112,24));offset.setOpaque(false);
         JToggleButton play=new JToggleButton("Sweep");AtlasChrome.style(play);play.addActionListener(e->act("atlas-sweep",()->{if(play.isSelected())sweep.start();else sweep.stop();}));
         dock.add(AtlasChrome.section("CURSOR",AtlasChrome.button("−",()->act("atlas-offset",()->moveOffset(-1))),offset,AtlasChrome.button("+",()->act("atlas-offset",()->moveOffset(1))),play,count));
         text.setPreferredSize(new Dimension(165,26));dock.add(AtlasChrome.section("CONDITION",text,AtlasChrome.button("Ingest",()->act("ingest",()->{
-            material=KeflexBits.ingest(material,NativeKeflex.strand(text.getText()),offset.getValue());setOffset(offset.getValue());refresh();
+            material=KeflexBits.ingest(material,NativeKeflex.strand(text.getText()),offset.getValue());materialRecipe="Text ingestion";setOffset(offset.getValue());refresh();
         })),AtlasChrome.button("Apply",()->act("render",this::refresh))));
         JToggleButton runClock=new JToggleButton("Run");AtlasChrome.style(runClock);runClock.addActionListener(e->act("atlas-feedback-run",()->{if(runClock.isSelected())clock.start();else clock.stop();}));
         dock.add(AtlasChrome.section("FEEDBACK",AtlasChrome.button("Step",()->act("atlas-feedback-step",this::tickFeedback)),runClock,AtlasChrome.button("Reset",()->act("atlas-feedback-reset",this::resetFeedback)),AtlasChrome.button("Timing",this::timing)));
@@ -84,8 +92,11 @@ public final class KeflexAtlas extends JPanel {
             JLabel tile=AtlasChrome.grip(lens.toString());tile.setToolTipText("Click to add a tab; drag to any pane edge to split.");bindDrag(tile,null,lens);palette.add(tile);
         }
         JPanel strips=new JPanel(new BorderLayout(0,0));strips.setOpaque(false);strips.add(AtlasChrome.strip(dock),BorderLayout.NORTH);strips.add(AtlasChrome.strip(palette),BorderLayout.SOUTH);
-        top.add(head,BorderLayout.NORTH);top.add(strips,BorderLayout.CENTER);
-        status.setForeground(AtlasChrome.MUTED);status.setFont(AtlasChrome.SMALL);add(top,BorderLayout.NORTH);add(workspace,BorderLayout.CENTER);add(status,BorderLayout.SOUTH);
+        top.add(head,BorderLayout.NORTH);top.add(strips,BorderLayout.CENTER);labTools=strips;
+        status.setForeground(AtlasChrome.MUTED);status.setFont(AtlasChrome.SMALL);add(top,BorderLayout.NORTH);
+        loadCabinet();cabinetPanel=buildCabinet();add(cabinetPanel,BorderLayout.WEST);
+        prism=new Prism();experienceDeck.add(prism,"prism");experienceDeck.add(workspace,"lab");add(experienceDeck,BorderLayout.CENTER);add(status,BorderLayout.SOUTH);
+        labTools.setVisible(false);
         setOffset(0);
         if(!restoreLayout()){
             groups.clear();panes.clear();active=null;setRoot(null);nextId=1;
@@ -96,6 +107,135 @@ public final class KeflexAtlas extends JPanel {
         }
         offset.addChangeListener(e->{if(!changing&&!offset.getValueIsAdjusting())refresh();});
         count.addChangeListener(e->refresh());text.addActionListener(e->refresh());refresh();
+    }
+    private static Path cabinetPath(){return Path.of(System.getProperty("user.home"),".forbantearny","atlas-cabinet.bin");}
+    private void loadCabinet(){
+        try{cabinet=AtlasCabinet.load(cabinetPath());}
+        catch(Exception ex){cabinetWritable=false;UsageTelemetry.reportFailure(frame,"atlas-cabinet-load",ex);}
+    }
+    private void switchExperience(boolean usePrism){
+        inPrism=usePrism;labTools.setVisible(!usePrism);experiences.show(experienceDeck,usePrism?"prism":"lab");
+        refresh();revalidate();repaint();
+    }
+    private void rebuildCabinet(){
+        cabinetModel.clear();for(var s:cabinet.all())cabinetModel.addElement(s);
+        if(cabinetModel.size()>0)cabinetList.setSelectedIndex(cabinetModel.size()-1);
+    }
+    private JPanel buildCabinet(){
+        JPanel p=new JPanel(new BorderLayout(0,8));p.setPreferredSize(new Dimension(218,300));p.setBackground(AtlasChrome.PANEL);p.setBorder(BorderFactory.createEmptyBorder(12,10,10,10));
+        JLabel title=new JLabel("The Cabinet");title.setFont(new Font(Font.SERIF,Font.PLAIN,23));title.setForeground(AtlasChrome.INK);
+        JLabel hint=new JLabel(cabinetWritable?"A collection of forms":"Cabinet unreadable · read-only");hint.setForeground(AtlasChrome.MUTED);hint.setFont(AtlasChrome.SMALL);
+        JPanel head=new JPanel(new GridLayout(0,1,0,4));head.setOpaque(false);head.add(title);head.add(hint);p.add(head,BorderLayout.NORTH);
+        cabinetList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);cabinetList.setBackground(AtlasChrome.BG);cabinetList.setForeground(AtlasChrome.INK);cabinetList.setFixedCellHeight(66);
+        cabinetList.setCellRenderer((list,s,index,selected,focus)->{
+            JPanel card=new JPanel(new BorderLayout(8,2));card.setBorder(BorderFactory.createEmptyBorder(6,5,6,5));card.setBackground(selected?new Color(33,64,69):AtlasChrome.BG);
+            JLabel emblem=new JLabel(new SpecimenIcon(s.id()));card.add(emblem,BorderLayout.WEST);
+            JPanel labels=new JPanel(new GridLayout(0,1));labels.setOpaque(false);JLabel label=new JLabel(s.name());label.setForeground(AtlasChrome.INK);label.setFont(new Font(Font.SERIF,Font.PLAIN,16));labels.add(label);
+            JLabel meta=new JLabel(s.size()+" B · byte "+s.offset());meta.setForeground(AtlasChrome.MUTED);meta.setFont(AtlasChrome.SMALL);labels.add(meta);
+            JLabel family=new JLabel(s.parents().isEmpty()?"Origin":s.parents().size()==1?"Descendant":"Hybrid");family.setForeground(AtlasChrome.ACCENT);family.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,10));labels.add(family);
+            card.add(labels);card.setToolTipText(s.recipe());return card;
+        });
+        cabinetList.addMouseListener(new MouseAdapter(){public void mouseClicked(MouseEvent e){if(e.getClickCount()==2)act("atlas-cabinet-open",()->openCabinet(cabinetList.getSelectedValue()));}});
+        cabinetList.getInputMap().put(KeyStroke.getKeyStroke("ENTER"),"open");cabinetList.getActionMap().put("open",new AbstractAction(){public void actionPerformed(ActionEvent e){act("atlas-cabinet-open",()->openCabinet(cabinetList.getSelectedValue()));}});
+        JScrollPane scroll=new JScrollPane(cabinetList);scroll.setBorder(null);p.add(scroll);
+        JPanel buttons=new JPanel(new GridLayout(0,1,3,3));buttons.setOpaque(false);
+        buttons.add(AtlasChrome.button("Keep current material",()->act("atlas-cabinet-keep",()->keepCurrent())));
+        buttons.add(AtlasChrome.button("Open in Prism",()->act("atlas-cabinet-open",()->openCabinet(cabinetList.getSelectedValue()))));
+        buttons.add(AtlasChrome.button("Family",()->act("atlas-cabinet-family",this::family)));
+        buttons.add(AtlasChrome.button("Export material…",()->act("atlas-cabinet-export",this::exportCabinet)));
+        buttons.add(AtlasChrome.button("Remove leaf…",()->act("atlas-cabinet-remove",this::removeCabinet)));
+        p.add(buttons,BorderLayout.SOUTH);rebuildCabinet();return p;
+    }
+    private static final class SpecimenIcon implements Icon{
+        final int seed;SpecimenIcon(String id){seed=id.hashCode();}
+        public int getIconWidth(){return 42;}public int getIconHeight(){return 42;}
+        public void paintIcon(Component c,Graphics graphics,int x,int y){
+            Graphics2D g=(Graphics2D)graphics.create();g.translate(x,y);g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            Color col=Color.getHSBColor((seed&65535)/65536f,.46f,.88f);g.setColor(new Color(col.getRed(),col.getGreen(),col.getBlue(),30));g.fillOval(1,1,40,40);g.setColor(col);
+            g.setStroke(new BasicStroke(1.25f));java.util.Random random=new java.util.Random(seed);for(int i=0;i<7;i++){
+                double a=i*2*Math.PI/7,r=9+random.nextInt(9);Path2D path=new Path2D.Double();path.moveTo(21,21);path.quadTo(21+Math.cos(a+.5)*r/2,21+Math.sin(a+.5)*r/2,21+Math.cos(a)*r,21+Math.sin(a)*r);g.draw(path);
+            }g.fillOval(18,18,6,6);g.dispose();
+        }
+    }
+    private void keepCurrent(){keepBytes(material,offset.getValue(),name,materialRecipe,ancestorId==null?List.of():List.of(ancestorId));}
+    private void keepBytes(byte[] bytes,int at,String suggested,String recipe,List<String> parents){
+        if(!cabinetWritable){status.setText("Cabinet is read-only; existing file preserved.");return;}
+        String title=JOptionPane.showInputDialog(frame,"Name this specimen",suggested.length()>160?suggested.substring(0,160):suggested);
+        if(title==null||title.isBlank())return;title=title.strip();
+        AtlasCabinet.Specimen s=cabinet.keep(title,bytes,at,parents,recipe);
+        try{cabinet.save(cabinetPath());}
+        catch(java.io.IOException e){cabinet.remove(s.id());UsageTelemetry.reportFailure(frame,"atlas-cabinet-save",e);throw new IllegalStateException("Cabinet write failed",e);}
+        rebuildCabinet();cabinetList.setSelectedValue(s,true);status.setText("Kept "+s.name()+" in the Cabinet.");
+    }
+    private void openCabinet(AtlasCabinet.Specimen s){
+        if(s==null)return;
+        original=s.bytes();material=original;name=s.name();ancestorId=s.id();materialRecipe="Reopened specimen";
+        setOffset(s.offset());switchExperience(true);
+    }
+    private void family(){
+        var s=cabinetList.getSelectedValue();if(s==null)return;
+        StringBuilder out=new StringBuilder(s.name()).append("\n").append(s.recipe()).append("\n\nParents:\n");
+        for(String id:s.parents()){var parent=cabinet.get(id);if(parent!=null)out.append("  ").append(parent.name()).append("\n");}
+        if(s.parents().isEmpty())out.append("  (origin)\n");
+        out.append("\nChildren:\n");for(var child:cabinet.all())if(child.parents().contains(s.id()))out.append("  ").append(child.name()).append("\n");
+        JTextArea area=new JTextArea(out.toString(),12,28);area.setEditable(false);JOptionPane.showMessageDialog(frame,new JScrollPane(area),"Specimen family",JOptionPane.PLAIN_MESSAGE);
+    }
+    private void exportCabinet(){
+        var s=cabinetList.getSelectedValue();if(s==null)return;JFileChooser chooser=new JFileChooser();chooser.setSelectedFile(new java.io.File("atlas-specimen.bin"));
+        if(chooser.showSaveDialog(frame)!=JFileChooser.APPROVE_OPTION)return;
+        try{Files.write(chooser.getSelectedFile().toPath(),s.bytes(),StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE);}
+        catch(java.io.IOException e){UsageTelemetry.reportFailure(frame,"atlas-cabinet-export",e);throw new IllegalStateException("Export failed",e);}
+    }
+    private void removeCabinet(){
+        var s=cabinetList.getSelectedValue();if(s==null||!cabinetWritable)return;
+        if(JOptionPane.showConfirmDialog(frame,"Remove "+s.name()+"? Its exported files are not affected.","Remove specimen",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+        if(!cabinet.remove(s.id())){status.setText("Keep parents of existing specimens.");return;}
+        try{cabinet.save(cabinetPath());}
+        catch(java.io.IOException e){loadCabinet();rebuildCabinet();UsageTelemetry.reportFailure(frame,"atlas-cabinet-save",e);throw new IllegalStateException("Cabinet write failed",e);}
+        if(s.id().equals(ancestorId))ancestorId=null;rebuildCabinet();
+    }
+    private final class Prism extends JPanel{
+        final AtlasCreatureCanvas creature=new AtlasCreatureCanvas(index->{
+            UsageTelemetry.nativeInput(frame);act("atlas-prism-organ",()->{
+                if(prism.creature.organ()!=null){prism.inspectAt=prism.creature.organ().address();prism.updateBits();}
+            });
+        });
+        final AtlasSpaceCanvas geometry=new AtlasSpaceCanvas(AtlasSpatial.Shape.WALK,()->UsageTelemetry.nativeInput(frame),()->{});
+        final Plot pattern=new Plot(),waveform=new Plot();
+        final JLabel title=new JLabel(),summary=new JLabel();
+        final JButton[] bits=new JButton[8];
+        final JSpinner byteAt=new JSpinner(new SpinnerNumberModel(0,0,0,1));
+        boolean syncing;int inspectAt=-1,lastStart=-1;byte[] lastMaterial;
+        Prism(){
+            super(new BorderLayout(0,8));setBackground(AtlasChrome.BG);setBorder(BorderFactory.createEmptyBorder(3,10,3,3));
+            JPanel header=new JPanel(new BorderLayout(6,6));header.setOpaque(false);
+            JPanel identity=new JPanel(new GridLayout(0,1));identity.setOpaque(false);title.setForeground(AtlasChrome.INK);title.setFont(new Font(Font.SERIF,Font.PLAIN,25));summary.setForeground(AtlasChrome.MUTED);summary.setFont(AtlasChrome.SMALL);identity.add(title);identity.add(summary);header.add(identity,BorderLayout.NORTH);
+            JPanel controls=AtlasChrome.row();controls.add(AtlasChrome.button("Discover",KeflexAtlas.this::discoverFile));controls.add(AtlasChrome.button("Open file",()->open(0)));controls.add(AtlasChrome.button("Sample",()->install(FileCreature.sample(),"Built-in specimen")));controls.add(AtlasChrome.button("Keep",()->act("atlas-cabinet-keep",KeflexAtlas.this::keepCurrent)));
+            controls.add(AtlasChrome.button("←",()->act("atlas-offset",()->moveOffset(-1))));controls.add(byteAt);controls.add(AtlasChrome.button("→",()->act("atlas-offset",()->moveOffset(1))));
+            byteAt.addChangeListener(e->{if(!syncing){setOffset((int)byteAt.getValue());refresh();}});
+            header.add(AtlasChrome.strip(controls),BorderLayout.CENTER);
+            JPanel bitRow=AtlasChrome.row();JLabel label=new JLabel("BYTE   ·   touch to transform");label.setForeground(AtlasChrome.MUTED);bitRow.add(label);
+            for(int i=0;i<8;i++){int bit=7-i;bits[i]=AtlasChrome.button("0",()->act("atlas-prism-bit",()->{
+                byte[] next=material.clone();FileCreature.flip(next,inspectAt>=0?inspectAt:offset.getValue(),bit);material=next;lastMaterial=next;materialRecipe="Bit mutation";refresh();
+            }));bitRow.add(bits[i]);}header.add(AtlasChrome.strip(bitRow),BorderLayout.SOUTH);add(header,BorderLayout.NORTH);
+            JPanel grid=new JPanel(new GridLayout(2,2,7,7));grid.setOpaque(false);grid.add(manifest("LIVING FORM",creature));grid.add(manifest("SPATIAL FORM",geometry));grid.add(manifest("COLOR FORM",pattern));grid.add(manifest("SIGNAL FORM",waveform));add(grid);
+            JPanel bottom=AtlasChrome.row();bottom.add(AtlasChrome.button("Sound",()->act("atlas-creature-sound",()->{if(creature.motion()!=null&&!creatureAudio.emit(creature.motion(),creature.selected(),500,500))throw new IllegalStateException("Audio unavailable");})));
+            bottom.add(AtlasChrome.button("Rewind",()->act("rewind",()->{material=original;materialRecipe="Rewind";refresh();})));bottom.add(AtlasChrome.button("Fit geometry",()->act("atlas-fit",geometry::fit)));add(bottom,BorderLayout.SOUTH);
+        }
+        JPanel manifest(String caption,JComponent view){
+            JPanel card=new JPanel(new BorderLayout(0,4));card.setBackground(AtlasChrome.PANEL);card.setBorder(BorderFactory.createEmptyBorder(5,6,6,6));
+            JLabel label=new JLabel(caption);label.setForeground(AtlasChrome.MUTED);label.setFont(new Font(Font.SANS_SERIF,Font.BOLD,10));card.add(label,BorderLayout.NORTH);card.add(view);return card;
+        }
+        void updateBits(){int at=inspectAt>=0?inspectAt:offset.getValue();summary.setText("One material · four manifestations · editing byte "+at+" / "+material.length);for(int i=0;i<8;i++){boolean on=((material[at]>>>(7-i))&1)!=0;bits[i].setText(on?"1":"0");bits[i].setSelected(on);}}
+        void update(){
+            int at=offset.getValue();title.setText(name);summary.setText("One material · four manifestations · "+material.length+" bytes");
+            syncing=true;try{((SpinnerNumberModel)byteAt.getModel()).setMaximum(material.length-1);byteAt.setValue(at);}finally{syncing=false;}
+            if(lastStart!=at||lastMaterial!=material){inspectAt=-1;lastStart=at;lastMaterial=material;}updateBits();
+            creature.install(material,at);
+            geometry.install(KeflexLenses.evaluate(KeflexLenses.Lens.SPACE_WALK,material,at,128,""));
+            pattern.view=KeflexLenses.evaluate(KeflexLenses.Lens.RGB,material,at,144,"");pattern.repaint();
+            waveform.view=KeflexLenses.evaluate(KeflexLenses.Lens.BYTES,material,at,128,"");waveform.repaint();
+        }
     }
     private void audioStatus(boolean ok){SwingUtilities.invokeLater(()->{if(frame.isDisplayable()){UsageTelemetry.nativeOperation(frame,"atlas-creature-audio",true,ok,0);if(!ok)status.setText("Audio device unavailable.");}});}
     private void act(String op,Runnable r){
@@ -113,7 +253,7 @@ public final class KeflexAtlas extends JPanel {
     }
     private void moveOffset(int delta){if(!loading){setOffset(Math.floorMod(offset.getValue()+delta,material.length));refresh();}}
     private void setOffset(int value){changing=true;try{offset.setMaximum(material.length-1);offset.setValue(Math.max(0,Math.min(value,material.length-1)));}finally{changing=false;}}
-    private void install(byte[] bytes,String label){original=bytes;material=bytes;name=label;setOffset(0);refresh();}
+    private void install(byte[] bytes,String label){ancestorId=null;materialRecipe="Imported material";original=bytes;material=bytes;name=label;setOffset(0);refresh();}
     private void open(int bank){
         if(loading)return;JFileChooser chooser=new JFileChooser();if(chooser.showOpenDialog(frame)!=JFileChooser.APPROVE_OPTION)return;
         Path path=chooser.getSelectedFile().toPath();loading=true;status.setText("Reading specimen…");long start=System.nanoTime();
@@ -148,6 +288,7 @@ public final class KeflexAtlas extends JPanel {
         }.execute();
     }
     private void refresh(){
+        if(inPrism&&prism!=null)prism.update();
         status.setText(name+"  |  "+material.length+" bytes  |  offset "+offset.getValue()+"  |  B "+bankB.length+" B  /  C "+bankC.length+" B  |  clock "+generation+"  |  "+KeflexLenses.Lens.values().length+" lenses");
         Set<Pane> done=new HashSet<>();
         for(Pane p:List.copyOf(panes))evaluate(p,done);
@@ -440,7 +581,8 @@ public final class KeflexAtlas extends JPanel {
                     item.setEnabled(plot.view!=null&&AtlasMaterial.supports(outputView(this),en));
                     item.addActionListener(a->act("atlas-encoding",()->{encoding=en;KeflexAtlas.this.refresh();}));m.add(item);
                 }
-                m.addSeparator();JMenuItem use=new JMenuItem("Use as shared specimen");use.addActionListener(a->act("atlas-promote",()->{
+                m.addSeparator();JMenuItem keep=new JMenuItem("Keep output in Cabinet…");keep.addActionListener(a->act("atlas-cabinet-keep-output",()->keepBytes(output(this),0,lens+" output",lens+" / "+outputMode,List.of())));m.add(keep);
+                JMenuItem use=new JMenuItem("Use as shared specimen");use.addActionListener(a->act("atlas-promote",()->{
                     if(plot.view==null)throw new IllegalStateException("No output");
                     install(output(this),"Lens "+id+" output");
                 }));m.add(use);

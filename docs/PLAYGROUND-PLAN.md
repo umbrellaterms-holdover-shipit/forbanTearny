@@ -640,3 +640,8 @@ User explicitly approved publishing the three applications' source in forbanTear
 ### Two development heads
 
 The user separates integration/deduplication from making playable experiments. Consolidation now follows [INTEGRATION-PLAN.md](INTEGRATION-PLAN.md); this Playground plan remains the Play feature backlog. Consolidation owns canonical shared implementations, build boundaries and regression-preserving migrations. Play owns experiences and can build against existing APIs without waiting. Preserve the existing launcher and original app behavior. Direct implementation by the supervising conversations, not new ant assignments, until the user changes that direction. No budget or deployment changes. The next Consolidation cycle is common build wiring and exact Ganglion/Playground IPC duplicate elimination.
+
+
+### Atlas macro direction
+
+User approved shifting from feature accumulation to material exploration. Preserve the advanced Laboratory; build the Cabinet (explicit persistent material, names, origins and descendants), Prism (synchronized manifestations and direct byte interactions), then Expedition (low-friction discoveries). Favor tangible consequences and persistence over additional lens count. Keep material local, bounded, explicit to collect; no automatic external transmission. Next verify compilation and interactions and extend exact sculpted-form persistence and shared material handoff without creating a second launcher.
