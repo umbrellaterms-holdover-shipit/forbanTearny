@@ -821,7 +821,25 @@ public class GanglionTest {
         try{new SurfaceArt.Config(Integer.MAX_VALUE,Integer.MAX_VALUE,SurfaceArt.Mode.RGB,SurfaceArt.Range.AUTO,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false).validate(3,1);throw new AssertionError("unaddressable array");}catch(IOException expected){}
         var props=Ganglion.graphProperties(List.of(node),100,null);check(Ganglion.decodeGraph(props).nodes().get(0).file().equals(config.encode()));
     }
+    static void zoomedMonitors()throws Exception{
+        var small=node("small","Dense",null);var big=node("big","Conv2D",null).resize(1500,1000);
+        check(!Ganglion.monitorVisible(small,.02,6));check(Ganglion.monitorVisible(big,.02,6));check(Ganglion.monitorVisible(small,.0001,0));check(!Ganglion.monitorVisible(big,.002,6));
+        var view=new Properties();view.setProperty("view.zoom",".001");view.setProperty("view.x","20");view.setProperty("view.y","40");check(Arrays.equals(Ganglion.savedView(view),new double[]{.001,20,40}));
+        javax.swing.SwingUtilities.invokeAndWait(()->{
+            var app=new Ganglion();try{
+                app.showSignalAura=false;app.monitorPixels=6;app.minimumZoomPercent=.01;
+                var cfg=new SurfaceArt.Config(2,2,SurfaceArt.Mode.RGB,SurfaceArt.Range.FIXED,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false);
+                var surface=big.move(0,0).config(3,"linear",cfg.encode(),false);
+                app.nodes.clear();app.nodes.add(surface);app.publish();app.engine.frame=new Engine.Frame(Map.of(surface.id(),new float[]{1,-1,-1,1,-1,-1,1,-1,-1,1,-1,-1}),Map.of(surface.id(),new int[]{2,2,3}),Map.of(),0,1);
+                var canvas=app.canvas;canvas.setSize(300,200);canvas.zoom=.02;canvas.ox=40;canvas.oy=40;
+                var image=new java.awt.image.BufferedImage(300,200,java.awt.image.BufferedImage.TYPE_INT_RGB);var graphics=image.createGraphics();canvas.paint(graphics);graphics.dispose();
+                check((image.getRGB(55,50)&0xffffff)==0xff0000);
+                canvas.zoom=.001;canvas.dispatchEvent(new java.awt.event.MouseWheelEvent(canvas,java.awt.event.MouseEvent.MOUSE_WHEEL,0,0,50,50,0,false,java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL,1,1));check(canvas.zoom<.001);
+            }finally{app.timer.stop();app.engine.close();}
+        });
+    }
     public static void main(String[] args)throws Exception{
+        zoomedMonitors();
         surfaceArtTest();
         cableEditing();
         rewireTest();
