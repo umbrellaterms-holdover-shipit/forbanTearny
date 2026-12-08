@@ -20,7 +20,7 @@ final class LinearLayer {
     static Spec spec(Engine.Node n,float[] in,int[] shape)throws IOException{
         Engine.validateShape(shape,in.length);
         int channels,rows;int[] out;
-        if(n.kind().equals("Conv2D")){if(shape.length!=3||shape[0]!=SignalSurface.ROWS||shape[1]!=SignalSurface.COLS||n.units()>SignalSurface.MAX_FILTERS)throw new IOException("Invalid surface dimensions");channels=shape[2];rows=shape[0]*shape[1];out=new int[]{shape[0],shape[1],n.units()};}else if(n.kind().equals("Conv1D")){
+        if(n.kind().equals("Conv2D")){if(shape.length!=3||shape[0]!=SurfaceArt.config(n).height()||shape[1]!=SurfaceArt.config(n).width()||n.units()>SignalSurface.MAX_FILTERS)throw new IOException("Invalid surface dimensions");channels=shape[2];rows=shape[0]*shape[1];out=new int[]{shape[0],shape[1],n.units()};}else if(n.kind().equals("Conv1D")){
             if(shape.length>2)throw new IOException("Conv1D needs [time, channels]");
             channels=shape.length==1?1:shape[1];rows=shape[0];out=new int[]{rows,n.units()};
         }else if(n.kind().equals("Dense")){

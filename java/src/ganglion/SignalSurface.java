@@ -5,8 +5,23 @@ final class SignalSurface {
     static final int ROWS=16,COLS=64,MAX_FILTERS=16,MAX_INPUTS=4;
     static float at(float[] v,double p){p=Math.max(0,Math.min(v.length-1,p));int i=(int)p;return (float)(v[i]+((double)v[Math.min(v.length-1,i+1)]-v[i])*(p-i));}
     static double coord(float x){return (Math.max(-1,Math.min(1,x))+1.0)*.5;}
-    static Engine.Tensor pack(List<float[]> parts){
-        float[] v=new float[ROWS*COLS];for(int k=0;k<parts.size();k++){float[] p=parts.get(k);int lo=k*ROWS/parts.size()*COLS,hi=(k+1)*ROWS/parts.size()*COLS;for(int i=lo;i<hi;i++)v[i]=at(p,(double)(i-lo)*(p.length-1)/Math.max(1,hi-lo-1));}return new Engine.Tensor(v,new int[]{ROWS,COLS,1});
+    static Engine.Tensor pack(List<float[]> parts){return packFlat(parts,ROWS,COLS);}
+    static Engine.Tensor packFlat(List<float[]> parts,int rows,int cols){
+        float[] v=new float[rows*cols];for(int k=0;k<parts.size();k++){float[] p=parts.get(k);int lo=k*rows/parts.size()*cols,hi=(k+1)*rows/parts.size()*cols;for(int i=lo;i<hi;i++)v[i]=at(p,(double)(i-lo)*(p.length-1)/Math.max(1,hi-lo-1));}return new Engine.Tensor(v,new int[]{rows,cols,1});
+    }
+    static Engine.Tensor surface(Engine.Node node,List<float[]> parts,List<int[]> dims)throws java.io.IOException{
+        SurfaceArt.Config config=SurfaceArt.config(node);int rows=config.height(),cols=config.width();
+        // Legacy nonspatial streams remain bands; spatial inputs preserve their x/y axes and up to four channels each.
+        if(dims.stream().noneMatch(d->d.length==3)){config.validate(node.units(),1);return packFlat(parts,rows,cols);}
+        int channels=0;for(int[] d:dims)channels+=d.length==3?Math.min(d[2],4):1;
+        config.validate(node.units(),channels);float[] out=new float[rows*cols*channels];
+        for(int k=0,offset=0;k<parts.size();k++){float[] v=parts.get(k);int[] d=dims.get(k);int c=d.length==3?Math.min(d[2],4):1;
+            for(int y=0;y<rows;y++)for(int x=0;x<cols;x++){int i=(y*cols+x)*channels+offset;
+                if(d.length==3){for(int j=0;j<c;j++)out[i+j]=bilinear(v,d,(double)x/(cols-1),(double)y/(rows-1),j);}
+                else out[i]=at(v,(double)(y*cols+x)*(v.length-1)/Math.max(1,rows*cols-1));}
+            offset+=c;
+        }
+        return new Engine.Tensor(out,new int[]{rows,cols,channels});
     }
     static Engine.Tensor combine(String kind,List<float[]> parts,List<int[]> dims){
         if(kind.equals("Conv2D"))return pack(parts);

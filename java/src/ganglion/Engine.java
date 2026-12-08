@@ -311,7 +311,7 @@ final class Engine implements AutoCloseable {
                 case "Activation" -> {require(in);shape=shapes.get(n.input);out=activate(n,in,shape,index);}
                 case "Dense","Conv1D","Conv2D","GRU" -> {
                     require(in);int[] inputShape=shapes.get(n.input);
-                    if(trainable(n.kind)&&(n.kind.equals("Conv2D")||!n.extraInputs.isEmpty()||inputShape.length>2&&n.kind.equals("Conv1D"))){ArrayList<float[]> parts=new ArrayList<>();ArrayList<int[]> dims=new ArrayList<>();parts.add(in);dims.add(inputShape);for(String id:n.extraInputs){Node src=index.get(id);float[] v=src==null?null:evaluate(src,index,values,shapes,errors,visiting);require(v);parts.add(v);dims.add(shapes.get(id));}Tensor combined=SignalSurface.combine(n.kind,parts,dims);in=combined.values;inputShape=combined.shape;}
+                    if(trainable(n.kind)&&(n.kind.equals("Conv2D")||!n.extraInputs.isEmpty()||inputShape.length>2&&n.kind.equals("Conv1D"))){ArrayList<float[]> parts=new ArrayList<>();ArrayList<int[]> dims=new ArrayList<>();parts.add(in);dims.add(inputShape);for(String id:n.extraInputs){Node src=index.get(id);float[] v=src==null?null:evaluate(src,index,values,shapes,errors,visiting);require(v);parts.add(v);dims.add(shapes.get(id));}Tensor combined=n.kind.equals("Conv2D")?SignalSurface.surface(n,parts,dims):SignalSurface.combine(n.kind,parts,dims);in=combined.values;inputShape=combined.shape;}
                     LinearLayer.Spec spec=n.kind.equals("GRU")?null:LinearLayer.spec(n,in,inputShape);
                     LinearLayer local=spec==null?null:localLayer(n,spec);
                     Worker w=null;Tensor result;
@@ -347,8 +347,8 @@ final class Engine implements AutoCloseable {
     LinearLayer localLayer(Node n,LinearLayer.Spec spec)throws Exception{
         LinearLayer old=localLayers.get(n.id);
         if(old!=null&&old.matches(spec))return old;
-        if(old!=null)localLayers.remove(n.id);
         if(spec.operations()>LinearLayer.LOCAL_OPS){if(n.kind.equals("Conv2D"))throw new IOException("Surface exceeds arithmetic budget");return null;}
+        if(old!=null)localLayers.remove(n.id);
         LinearLayer layer=null;
         if(pythonNodes.contains(n.id)){
             Worker w=ensureWorker();

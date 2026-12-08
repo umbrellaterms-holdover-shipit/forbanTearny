@@ -106,7 +106,7 @@ final class GraphGrowth {
             case "WAV"->n.input()==null?new int[]{frames}:in;
             case "File","Keflex"->new int[]{n.units()==0?frames:n.units()};
             case "Dense"->in==null?null:in.length==1?new int[]{n.units()}:new int[]{in[0],n.units()};
-            case "Conv1D"->in==null?null:new int[]{in[0],n.units()};case "Conv2D"->new int[]{1024,n.units()};
+            case "Conv1D"->in==null?null:new int[]{in[0],n.units()};case "Conv2D"->{var c=SurfaceArt.config(n);yield new int[]{c.height(),c.width(),n.units()};}
             case "GRU"->in==null?null:new int[]{n.units()};
             case "Audio Mix"->in==null?null:new int[]{in[0]};
             case "RMS"->new int[]{1};

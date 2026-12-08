@@ -792,7 +792,22 @@ public class GanglionTest {
         var props=Ganglion.graphProperties(nodes,100,null);ConnectionEdits.save(props,nodes,locks);var decoded=Ganglion.decodeGraph(props).nodes();check(decoded.get(1).width()==500&&decoded.get(1).height()==420);check(ConnectionEdits.load(props,decoded).size()==2);
         try{GraphPrune.flatFirst(nodes,1,false,null,new Random(1),ConnectionEdits.endpoints(locks));throw new AssertionError("protected node");}catch(IllegalArgumentException expected){}
     }
+    static void surfaceArtTest()throws Exception{
+        var config=new SurfaceArt.Config(128,64,SurfaceArt.Mode.RGB,SurfaceArt.Range.FIXED,SurfaceArt.Palette.EMBER,0,1,0,1,false);
+        check(SurfaceArt.Config.parse(config.encode()).equals(config));
+        var node=node("art","Conv2D",null).config(3,"linear",config.encode(),false);
+        var packed=SignalSurface.surface(node,List.of(new float[]{-1,1}),List.of(new int[]{2}));check(Arrays.equals(packed.shape(),new int[]{64,128,1}));
+        var spec=LinearLayer.spec(node,packed.values(),packed.shape());check(Arrays.equals(spec.shape(),new int[]{64,128,3}));
+        var pixels=SurfaceArt.image(new float[]{1,-1,-1,-1,1,-1,-1,-1,1},new int[]{1,3,3},config);
+        check((pixels.getRGB(0,0)&0xffffff)==0xff0000&&(pixels.getRGB(1,0)&0xffffff)==0x00ff00&&(pixels.getRGB(2,0)&0xffffff)==0x0000ff);
+        var spatial=SignalSurface.surface(node,List.of(new float[]{1,0,-1,1,0,-1,1,0,-1,1,0,-1}),List.of(new int[]{2,2,3}));check(Arrays.equals(spatial.shape(),new int[]{64,128,3}));check(spatial.values()[0]==1&&spatial.values()[1]==0&&spatial.values()[2]==-1);
+        var layer=LinearLayer.fresh(spec,new Random(2));var smaller=node.config(3,"linear",SurfaceArt.Config.defaults().encode(),false);
+        check(layer.matches(LinearLayer.spec(smaller,new float[1024],new int[]{16,64,1})));
+        try{new SurfaceArt.Config(512,512,SurfaceArt.Mode.RGB,SurfaceArt.Range.AUTO,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false).validate(3,1);throw new AssertionError("surface budget");}catch(IOException expected){}
+        var props=Ganglion.graphProperties(List.of(node),100,null);check(Ganglion.decodeGraph(props).nodes().get(0).file().equals(config.encode()));
+    }
     public static void main(String[] args)throws Exception{
+        surfaceArtTest();
         cableEditing();
         rewireTest();
         surfaceTest();
