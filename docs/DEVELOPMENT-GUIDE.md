@@ -6,7 +6,7 @@ Audience: future supervising conversations, local contributors, and the person r
 
 Open the repository root as the existing IDEA project. Use the existing Playground run configuration or java/src/Playground.java main. Native instrument mains remain independently runnable. Original instruments are in the launcher footer menu; discovery tiles appear when their delivered class and static show method can be resolved. Do not create a second launcher.
 
-Full app tiles launch committed source under applications/ in isolated child JVMs. The merged local lib directory and installed JDKs supply dependencies; no automatic downloads. Overtone and Ganglion compile as Java 17 without external jars for their native source; Ganglion may still need existing Python for applicable nodes. Maritime Age needs its local LWJGL/JOML/Jolt runtime; Chatterbox needs local JavaFX/LWJGL as appropriate and a compatible JDK. See [INTEGRATED-APPLICATIONS.md](INTEGRATED-APPLICATIONS.md) for exact launch policy. Preserve old sibling data directories. Do not assume a clean machine has every local asset.
+Overtone and Ganglion tiles directly open native windows in the Playground JVM, compiled normally from java/src. Maritime Age and Chatterbox tiles still launch committed source under applications/ in isolated child JVMs. The merged local lib directory and installed JDKs supply dependencies; no automatic downloads. Overtone and Ganglion are Java 17 sources compiled with the normal module; Ganglion may still need existing Python for applicable nodes. Maritime Age needs its local LWJGL/JOML/Jolt runtime; Chatterbox needs local JavaFX/LWJGL as appropriate and a compatible JDK. See [INTEGRATED-APPLICATIONS.md](INTEGRATED-APPLICATIONS.md) for exact launch policy. Preserve old sibling data directories. Do not assume a clean machine has every local asset.
 
 Existing Python research uses the installed Python environment, with packaging target 3.12.10. See README and [CAPABILITIES.md](CAPABILITIES.md). Do not install every optional dependency automatically. Legacy experiments may have missing assets or path assumptions.
 
@@ -15,7 +15,7 @@ Existing Python research uses the installed Python environment, with packaging t
 | Symptom | First evidence |
 |---|---|
 | Playground cannot compile | IDEA Java module diagnostics; source roots and local libs |
-| Full app cannot compile | java/out/integrated-apps/<app>/build.log; JDK/source/library error |
+| Maritime Age or Chatterbox cannot compile | java/out/integrated-apps/<app>/build.log; JDK/source/library error |
 | Child exits | Per-launch run log in same app cache; actual exit code |
 | Missing discovery tile | Class not delivered or missing static show; inspect source/catalogue |
 | Search freezes or stale results | Source switch, query/index lifecycle, EDT timing |

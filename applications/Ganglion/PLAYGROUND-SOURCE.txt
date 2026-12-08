@@ -1,3 +1,4 @@
 Imported from umbrellaterms-holdover-shipit/Ganglion
 Commit f51664962ddd97de6c6596cec89b4eea5e033030
 Java source and tests; no private data or binaries.
+Current implementation moved to java/src/ganglion; tests java/tests/ganglion. This directory retains provenance only.

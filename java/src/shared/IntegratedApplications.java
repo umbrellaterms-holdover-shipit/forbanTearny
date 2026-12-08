@@ -13,8 +13,6 @@ import java.util.stream.Stream;
  * model calls, or package manager are invoked by this launcher. */
 public final class IntegratedApplications {
     public enum App {
-        OVERTONE("Overtone","Overtone",List.of("src"),List.of(),List.of(),null),
-        GANGLION("Ganglion","Ganglion",List.of("src"),List.of(),List.of(),null),
         MARITIME("MaritimeAge","MaritimeGPU",List.of("src"),List.of("lib"),List.of("--enable-native-access=ALL-UNNAMED"),null),
         CHATTERBOX("Chatterbox","chatterbox.Main",List.of("oxygen/src","oxygen/jvm-src","desktop/src"),
             List.of("lib"),List.of(),"desktop/resources");
@@ -57,7 +55,7 @@ public final class IntegratedApplications {
         if(!Files.isRegularFile(source.resolve("PLAYGROUND-SOURCE.txt")))throw new IOException("Consolidated application source missing from checkout");
         Path sibling=base.getParent().resolve(app.folder);
         // Preserve existing data/configuration without requiring the old source checkout.
-        Path original=app==App.OVERTONE?base:(Files.isDirectory(sibling)?localDir(sibling):source);
+        Path original=Files.isDirectory(sibling)?localDir(sibling):source;
         roots(app,source,oxygen);
         Path cache=base.resolve("java/out/integrated-apps").resolve(app.folder);
         Path selected=localDir(jdk);
@@ -90,8 +88,6 @@ public final class IntegratedApplications {
     // The normal Playground build already compiles these files in java/src.
     static List<String> sharedSources(App app){
         return switch(app){
-            case OVERTONE -> List.of("capabilities/MaterialShelf.java","capabilities/MaterialAudio.java","shared/UsageTelemetry.java","shared/RepositoryRoot.java","shared/ErrorDetails.java","shared/Json.java","shared/TelemetryRevision.java");
-            case GANGLION -> List.of("capabilities/NativeFileChannel.java","capabilities/BodyIpc.java","capabilities/KeflexBits.java","capabilities/NeuralKernels.java","capabilities/GraphTraversal.java","capabilities/NeuralWeights.java","capabilities/Pcm16.java","capabilities/AudioMath.java");
             case MARITIME -> List.of("capabilities/KeflexBits.java","capabilities/GenomeMaskBlend.java","capabilities/Pcm16.java","capabilities/AudioMath.java","capabilities/NativeFft.java");
             case CHATTERBOX -> List.of("capabilities/Pcm16.java","capabilities/AudioMath.java","capabilities/TextIdentity.java","capabilities/TextTokens.java");
         };
@@ -111,12 +107,10 @@ public final class IntegratedApplications {
     static boolean javafx(Path jar){return jar.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("javafx");}
     static boolean runtimeJar(App app,Path jar){
         String n=jar.getFileName().toString().toLowerCase(Locale.ROOT);
-        if(app==App.GANGLION||app==App.OVERTONE)return false;
         if(app==App.CHATTERBOX)return javafx(jar)||n.startsWith("lwjgl");
         return n.startsWith("lwjgl")||n.startsWith("joml")||n.startsWith("jolt");
     }
     static List<Path> libraries(Layout layout,boolean compile)throws IOException{
-        if(layout.app==App.GANGLION||layout.app==App.OVERTONE)return List.of();
         Path dir=layout.libraries;
         if(!Files.isDirectory(dir))throw new IOException("Missing merged Playground lib folder (no downloads attempted)");
         List<Path> paths=new ArrayList<>();

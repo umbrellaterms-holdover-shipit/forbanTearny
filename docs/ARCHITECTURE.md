@@ -15,8 +15,8 @@ A cumulative personal computational environment: reusable algorithms, small mani
 | java/src/capabilities/ | Reusable native computation, protocols and value contracts; prefer pure/testable operations |
 | java/src/shared/ | Common UI, asynchronous work, diagnostics, settings, telemetry and integrated-app launch |
 | java/tests/ | Standalone regression fixtures; Java 17 source unless an existing application requires otherwise |
-| applications/Overtone/src | Full audio workspace, processors and mixer |
-| applications/Ganglion/src | Neural graph engine/editor, learning, graph repair and audio/body I/O |
+| java/src/overtone | Full audio workspace, processors and mixer |
+| java/src/ganglion | Neural graph engine/editor, learning, graph repair and audio/body I/O |
 | applications/MaritimeAge/src | World, procedural terrain, physical matter and sailing |
 | applications/Chatterbox/oxygen and desktop | Durable knowledge backend and desktop client; distinct from Agora |
 | src/forbantearny/ | Shared Python capabilities and interactive shell/worker adapters |
@@ -25,15 +25,15 @@ A cumulative personal computational environment: reusable algorithms, small mani
 | jobs/colony-management.json | Allowlisted, potentially stale projection of local colony evidence |
 | docs/ | Contracts, provenance, build plans, historical progress and operational guides |
 
-The source tree under applications is the build input, not the old sibling repositories. Old sibling directories may still supply working data. See [INTEGRATED-APPLICATIONS.md](INTEGRATED-APPLICATIONS.md) for provenance and paths.
+Maritime Age and Chatterbox use committed sources under applications; Overtone and Ganglion are ordinary packages in java/src. Old sibling directories may still supply working data. See [INTEGRATED-APPLICATIONS.md](INTEGRATED-APPLICATIONS.md) for provenance and paths.
 
 ## Runtime boundaries
 
     IDEA / Playground (Swing JVM)
       native toys and shared capabilities
       |
-      +-- isolated child JVM: Overtone
-      +-- isolated child JVM: Ganglion
+      +-- native Swing window: Overtone
+      +-- native Swing window: Ganglion
       +-- isolated child JVM: Maritime Age (native graphics/physics)
       +-- isolated child JVM: Chatterbox (JavaFX/Oxygen)
       +-- optional existing Python worker for capabilities that still need it
@@ -63,3 +63,5 @@ Consolidation owns canonical implementations, build wiring and regression-preser
 ## Evidence and maintenance
 
 Document source path and entry point, caller, data contract, limits, persistence, lifecycle and actual verification when changing a capability. Record new stable telemetry IDs and privacy boundaries. Source inspection, test authored, test executed, and actual Windows/device verification are distinct. Keep the progress ledger historical; amend current documentation instead of rewriting historical records. See [DEVELOPMENT-GUIDE.md](DEVELOPMENT-GUIDE.md).
+
+Native Overtone/Ganglion entry points are overtone.Overtone.openWindow and ganglion.Ganglion.openWindow. Their original sources and tests are now in the ordinary Playground module; no child compiler/cache. See current integration note.

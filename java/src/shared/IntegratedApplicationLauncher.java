@@ -15,7 +15,7 @@ public final class IntegratedApplicationLauncher {
     private static final Preferences preferences=Preferences.userNodeForPackage(IntegratedApplicationLauncher.class);
     private IntegratedApplicationLauncher(){}
     private static String operation(IntegratedApplications.App app){
-        return switch(app){case OVERTONE->"overtone-launch";case GANGLION->"ganglion-launch";case MARITIME->"maritime-age-launch";case CHATTERBOX->"chatterbox-launch";};
+        return switch(app){case MARITIME->"maritime-age-launch";case CHATTERBOX->"chatterbox-launch";};
     }
     public static void open(JFrame owner,IntegratedApplications.App app){
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(()->open(owner,app));return;}

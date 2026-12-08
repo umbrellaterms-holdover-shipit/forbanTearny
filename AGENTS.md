@@ -80,3 +80,7 @@ Do not make the model session the lifetime of development. Resume saved work and
 ## Planner management report exception (explicit user request)
 
 The generated jobs/colony-management.json is the only authorized Git-trackable management projection of colony runtime evidence. Its fixed allowlisted schema may include board-defined assignment IDs, declared repository-relative Java source identifiers and line numbers, categorized failures, counts, numeric reviewed synthetic benchmark metrics and cost totals. Do not include raw diagnostics, source text, machine paths, arbitrary model/user strings, credentials, full usage sessions or conversation archives. This exception does not authorize automatically staging, committing, pushing or uploading data. Keep all raw telemetry and receipts ignored; respect .telemetry-off. Report incomplete evidence explicitly. Review the management report on each pushed-code review when present, rather than asking the user to transcribe local receipts.
+
+
+## Native application integration (latest user direction)
+Overtone and Ganglion must be normal packages under java/src and directly opened by the existing Playground; do not restore the runtime javac/child-JVM launch path or sibling linking for these apps. Use canonical shared imports, preserve their local saves and original tests. Maritime Age/Chatterbox child launch paths are unchanged in this migration. No new ant jobs.

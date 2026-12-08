@@ -11,7 +11,8 @@ Status: current behavior inspected at 9d136203; design and tests below are propo
 | File Creature | 16 ms Swing timer, own audio lifecycle | Per creature window |
 | IntegratedApplicationLauncher | SwingWorker for compile/start; Process.onExit callback | Launcher JVM |
 | IntegratedApplications | synchronized compile/start method, child process, fingerprinted class directories | JVM-local synchronization |
-| Ganglion | single scheduled engine executor, independent device and graph state | Ganglion child |
+| Ganglion | single scheduled engine executor, independent device and graph state | Native Ganglion window |
+| Overtone | Swing timer, processor-specific audio workers and workspace checkpoints | Native Overtone window |
 | Ant Colony | native scheduler and worker/compile slots | Colony run; separate policy from ordinary toys |
 
 Swing timers execute their action on EDT. A background worker can still saturate CPU or heap. Hidden UI does not by itself stop a timer. The native work helper ignores calls while busy and marks disposal when closed, but does not retain the worker to cancel. Do not treat these as proof that every instrument freezes; profile actual workloads.
