@@ -66,6 +66,52 @@ public class GanglionTest {
         for(int i=0;i<50;i++)big.add(node("auto"+i,"Dense",i==0?null:"auto"+(i-1)));
         check(Ganglion.automaticScope(big,12).containsAll(Set.of("auto11","auto12","auto23")));
         check(Ganglion.automaticScope(big,12).size()==13);
+        for(String kind:List.of("Dense","Conv1D","Conv2D")){
+            int taps=kind.equals("Dense")?1:kind.equals("Conv1D")?3:9;
+            int inputs=8,outputs=8,features=inputs*taps;
+            float[] w=new float[(features+1)*outputs];
+            for(int i=0;i<features;i++)for(int j=0;j<outputs;j++)w[i*outputs+j]=(i%7-3)*(j+1)*.01f;
+            for(int j=0;j<outputs;j++)w[features*outputs+j]=j*.1f;
+            var teacher=new LinearLayer(new LinearLayer.Spec(kind,inputs,outputs,1,new int[]{outputs}),w);
+            var factor=GraphFactor.factor(teacher,new float[0],.999);
+            check(factor!=null&&factor.first().units==1&&factor.after()<factor.before()&&factor.score()>=.999);
+            var src=node("fs","File",null).config(inputs,"linear","",false);
+            var organ=node("organ",kind,"fs").config(outputs,"linear","",false);
+            var sink=node("sink","Observe","organ");
+            var graph=List.of(src,organ,sink);
+            var proposal=GraphFactor.attempt(graph,Map.of("organ",teacher),Set.of(),Set.of(),List.of(),.999);
+            check(proposal!=null&&proposal.nodes().size()==4&&proposal.weights().get("organ").units==outputs);
+            var rewritten=GraphFixer.index(proposal.nodes());
+            check(rewritten.get("sink").input().equals("organ")&&rewritten.get("organ").kind().equals("Dense"));
+            check(!rewritten.get(rewritten.get("organ").input()).learning().enabled());
+            check(GraphFactor.attempt(graph,Map.of("organ",teacher),Set.of(),Set.of("organ"),List.of(),.999)==null);
+            var factoredBatch=GraphCondense.batch(graph,Map.of("organ",teacher),Set.of(),Set.of(),List.of(),.999,"Compute",1);
+            check(factoredBatch!=null&&factoredBatch.savedParameters()>0&&factoredBatch.savedOps()>0);
+            // Evaluate the actual graph path, including the Conv2D spatial packing.
+            try(Engine engine=new Engine()){
+                float[] input=new float[128];for(int i=0;i<input.length;i++)input[i]=(float)Math.sin(i);
+                Map<String,float[]> values=new HashMap<>();Map<String,int[]> shapes=new HashMap<>();Map<String,String> errors=new HashMap<>();
+                int[] dims=kind.equals("Conv2D")?new int[]{4,4,8}:new int[]{16,8};
+                var actualOrgan=organ.learn(organ.learning().config(false,.01,5));
+                if(kind.equals("Conv2D")){
+                    var cfg=new SurfaceArt.Config(4,4,SurfaceArt.Mode.RGB,SurfaceArt.Range.AUTO,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false);
+                    actualOrgan=actualOrgan.config(outputs,"linear",cfg.encode(),false);
+                }
+                var actualGraph=List.of(src,actualOrgan,sink);
+                engine.localLayers.put("organ",teacher);
+                values.put("fs",input);shapes.put("fs",dims);
+                float[] before=engine.evaluate(sink,GraphFixer.index(actualGraph),values,shapes,errors,new HashSet<>());
+                int[] beforeShape=shapes.get("sink");
+                check(before!=null&&errors.isEmpty());
+                var rewrite=GraphFactor.attempt(actualGraph,Map.of("organ",teacher),Set.of(),Set.of(),List.of(),.999);
+                engine.localLayers.putAll(rewrite.weights());
+                values.clear();shapes.clear();errors.clear();values.put("fs",input);shapes.put("fs",dims);
+                float[] after=engine.evaluate(sink,GraphFixer.index(rewrite.nodes()),values,shapes,errors,new HashSet<>());
+                check(after!=null&&errors.isEmpty()&&Arrays.equals(beforeShape,shapes.get("sink"))&&GraphFactor.score(before,after,outputs)>.999);
+            }
+        }
+        float[] independent=new float[72];for(int i=0;i<8;i++)independent[i*8+i]=1;
+        check(GraphFactor.factor(GraphCondense.dense(8,8,independent),new float[0],.999)==null);
         check(GraphHistory.layoutOnly(nodes,List.of(source,a.move(10,12),b,output)));
         check(!GraphHistory.layoutOnly(nodes,List.of(source,b,output)));
         try(Engine engine=new Engine()){

@@ -124,6 +124,10 @@ final class GraphCondense {
             Result r=prune(nodes,weights,selection,protect,history,minimum,optimize.equals("Prune"));
             Result compress=attempt(nodes,weights,selection,protect,history,minimum,optimize.equals("Prune")?"Nodes":optimize);
             if(compress!=null&&better(compress,r,optimize.equals("Prune")?"Nodes":optimize))r=compress;
+            if(!optimize.equals("Nodes")&&!optimize.equals("Prune")){
+                Result factor=GraphFactor.attempt(nodes,weights,selection,protect,history,minimum);
+                if(factor!=null&&better(factor,r,optimize))r=factor;
+            }
             if(r==null)break;
             Set<String> affected=new HashSet<>(r.removed());affected.addAll(r.weights().keySet());
             for(String id:affected){LinearLayer old=weights.get(id);if(old!=null)parameters+=old.weights.length;}

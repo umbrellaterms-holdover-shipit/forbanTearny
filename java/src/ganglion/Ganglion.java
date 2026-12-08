@@ -95,7 +95,7 @@ public final class Ganglion extends JPanel {
         prune.setToolTipText("Remove unused neural branches or validated redundant layers; never rank nodes by signal flatness.");
         prune.addActionListener(ev->{try{growCount.commitEdit();pruneGraph((Integer)growCount.getValue(),false);}catch(Exception ex){error(ex);}});
         palette.add(Box.createVerticalStrut(5));palette.add(prune);
-        JButton condense=button("Condense graph…");condense.setForeground(MINT);condense.setAlignmentX(0);condense.setMaximumSize(new Dimension(Integer.MAX_VALUE,34));condense.setToolTipText("Fuse, bypass and distill layers with validation");condense.addActionListener(e->condenseGraph());palette.add(condense);
+        JButton condense=button("Condense graph…");condense.setForeground(MINT);condense.setAlignmentX(0);condense.setMaximumSize(new Dimension(Integer.MAX_VALUE,34));condense.setToolTipText("Fuse, bypass, distill and factor layers with validation");condense.addActionListener(e->condenseGraph());palette.add(condense);
         palette.add(Box.createVerticalStrut(12));palette.add(heading("STRUCTURAL LEARNING"));
         autoCondenseToggle=new JCheckBox("Auto-condense while running",false);autoCondenseToggle.setOpaque(false);autoCondenseToggle.setForeground(MUTED);autoCondenseToggle.setAlignmentX(0);
         autoCondenseToggle.setToolTipText("Periodically test cheaper structures. Every accepted batch is undoable. Never deletes unused branches automatically.");
@@ -398,9 +398,9 @@ public final class Ganglion extends JPanel {
     void recordCondensationSample(Engine.Frame f){
         if(f.ticks()==condensationTick||f.ticks()==0)return;
         condensationTick=f.ticks();
-        // Keep only inputs of Dense layers; cap memory even in large graphs.
+        // Keep only inputs of neural layers; cap memory even in large graphs.
         Set<String> inputs=new HashSet<>();
-        for(var n:nodes)if(n.kind().equals("Dense")&&n.input()!=null)inputs.add(n.input());
+        for(var n:nodes)if(Engine.trainable(n.kind())&&n.input()!=null)inputs.add(n.input());
         var samples=GraphCondense.sample(f,inputs);
         long size=0;var it=samples.entrySet().iterator();
         while(it.hasNext()){var entry=it.next();size+=entry.getValue().rows().length;if(size>131072)it.remove();}
@@ -422,7 +422,7 @@ public final class Ganglion extends JPanel {
         options.add(new JLabel("Minimum output similarity (%)"));options.add(similarity);
         options.add(new JLabel("Optimize for"));options.add(optimize);
         options.add(new JLabel("Maximum reductions"));options.add(passes);
-        options.add(new JLabel("Fusion and channel distillation. Similarity is local; learning may change."));
+        options.add(new JLabel("Fusion, channel distillation and low-rank bottlenecks. Similarity is local."));
         if(JOptionPane.showConfirmDialog(this,options,"Condense graph",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         try{
             similarity.commitEdit();passes.commitEdit();int limit=((Number)passes.getValue()).intValue();
@@ -453,7 +453,7 @@ public final class Ganglion extends JPanel {
         try{
             nodes.clear();nodes.addAll(edit.result().nodes());publish();refreshInspector();recoveryArmed=true;
             condensationSamples.clear();condensationTick=engine.frame.ticks();
-            var result=edit.result();notifyAction(String.format(Locale.ROOT,"%d reductions · %d nodes, %,d weights and %,d MACs/row saved · %.2f%% minimum local similarity",result.reductions(),result.removed().size(),result.savedParameters(),result.savedOps(),100*result.minimumSimilarity()));
+            var result=edit.result();notifyAction(String.format(Locale.ROOT,"%d reductions · %d → %d nodes · %,d weights and %,d MACs/row saved · %.2f%% minimum local similarity",result.reductions(),edit.undo().nodes().size(),result.nodes().size(),result.savedParameters(),result.savedOps(),100*result.minimumSimilarity()));
         }finally{historyMuted=false;}
     }
     void runCompression(Set<String> scope,double threshold,String target,int limit)throws Exception{
