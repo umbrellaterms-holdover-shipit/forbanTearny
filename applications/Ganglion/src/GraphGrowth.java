@@ -85,14 +85,14 @@ final class GraphGrowth {
             for(int[] offset:positions){
                 int x=parent.x()+offset[0]*spacing+random.nextInt(2*jitter+1)-jitter;
                 int y=parent.y()+offset[1]*spacing+random.nextInt(2*jitter+1)-jitter;
-                if(free(x,y,nodes,n.kind().equals("Conv2D")?340:154,n.kind().equals("Conv2D")?285:153))return n.move(x,y);
+                if(free(x,y,nodes,n.width(),n.height()))return n.move(x,y);
             }
         }
         throw new IllegalStateException("No free position around parent");
     }
     static boolean free(int x,int y,List<Engine.Node> nodes){
         return free(x,y,nodes,154,153);}
-    static boolean free(int x,int y,List<Engine.Node> nodes,int w,int h){for(Engine.Node n:nodes){int nw=n.kind().equals("Conv2D")?340:154,nh=n.kind().equals("Conv2D")?285:153;if(x<n.x()+nw+30&&x+w+30>n.x()&&y<n.y()+nh+30&&y+h+30>n.y())return false;}return true;
+    static boolean free(int x,int y,List<Engine.Node> nodes,int w,int h){for(Engine.Node n:nodes){int nw=n.width(),nh=n.height();if(x<n.x()+nw+30&&x+w+30>n.x()&&y<n.y()+nh+30&&y+h+30>n.y())return false;}return true;
     }
     static int[] shape(Engine.Node n,Map<String,Engine.Node> index,Map<String,int[]> cache,Set<String> visiting,int frames){
         if(n==null||!visiting.add(n.id()))return null;

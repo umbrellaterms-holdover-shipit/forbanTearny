@@ -19,18 +19,20 @@ final class Engine implements AutoCloseable {
         Learning mutation(String id){return new Learning(reward,id,enabled,rate,every);}
         Learning config(boolean on,double step,int cadence){return new Learning(reward,mutation,on,step,cadence);}
     }
-    record Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,String function,boolean scalarFunction,Learning learning,List<String> extraInputs) {
-        Node{extraInputs=List.copyOf(extraInputs);}
+    record Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,String function,boolean scalarFunction,Learning learning,List<String> extraInputs,int width,int height) {
+        Node{extraInputs=List.copyOf(extraInputs);width=Math.max(154,Math.min(1600,width));height=Math.max(kind.equals("Conv2D")?180:trainable(kind)?153:100,Math.min(1200,height));}
+        Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,String function,boolean scalarFunction,Learning learning,List<String> extraInputs){this(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,extraInputs,kind.equals("Conv2D")?340:154,kind.equals("Conv2D")?285:trainable(kind)?153:100);}
+        Node resize(int w,int h){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,extraInputs,w,h);}
         Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,String function,boolean scalarFunction,Learning learning){this(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,List.of());}
-        Node extras(List<String> ids){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,ids);}
+        Node extras(List<String> ids){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,ids,width,height);}
         Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input){this(id,kind,x,y,units,activation,file,ingest,input,null,false,Learning.forKind(kind));}
         Node(String id,String kind,int x,int y,int units,String activation,String file,boolean ingest,String input,String function,boolean scalarFunction){this(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,Learning.forKind(kind));}
-        Node move(int x,int y){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,extraInputs);}
-        Node wire(String source){return new Node(id,kind,x,y,units,activation,file,ingest,source,function,scalarFunction,learning,extraInputs);}
-        Node config(int u,String a,String f,boolean i){return new Node(id,kind,x,y,u,a,f,i,input,function,scalarFunction,learning,extraInputs);}
-        Node function(String source){return new Node(id,kind,x,y,units,activation,file,ingest,input,source,scalarFunction,learning,extraInputs);}
-        Node scalar(boolean scalar){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalar,learning,extraInputs);}
-        Node learn(Learning l){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,l,extraInputs);}
+        Node move(int x,int y){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,learning,extraInputs,width,height);}
+        Node wire(String source){return new Node(id,kind,x,y,units,activation,file,ingest,source,function,scalarFunction,learning,extraInputs,width,height);}
+        Node config(int u,String a,String f,boolean i){return new Node(id,kind,x,y,u,a,f,i,input,function,scalarFunction,learning,extraInputs,width,height);}
+        Node function(String source){return new Node(id,kind,x,y,units,activation,file,ingest,input,source,scalarFunction,learning,extraInputs,width,height);}
+        Node scalar(boolean scalar){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalar,learning,extraInputs,width,height);}
+        Node learn(Learning l){return new Node(id,kind,x,y,units,activation,file,ingest,input,function,scalarFunction,l,extraInputs,width,height);}
     }
     record Frame(Map<String,float[]> values,Map<String,int[]> shapes,Map<String,String> errors,double millis,long ticks,Map<String,float[]> callableOutputs,Map<String,String> warnings){
         Frame(Map<String,float[]> values,Map<String,int[]> shapes,Map<String,String> errors,double millis,long ticks){this(values,shapes,errors,millis,ticks,Map.of(),Map.of());}

@@ -38,9 +38,10 @@ final class GraphPrune {
         }
         return largest;
     }
-    static Result flatFirst(List<Engine.Node> original,int count,boolean all,Engine.Frame frame,Random random){
+    static Result flatFirst(List<Engine.Node> original,int count,boolean all,Engine.Frame frame,Random random){return flatFirst(original,count,all,frame,random,Set.of());}
+    static Result flatFirst(List<Engine.Node> original,int count,boolean all,Engine.Frame frame,Random random,Set<String> protectedNodes){
         ArrayList<Engine.Node> candidates=new ArrayList<>();
-        for(Engine.Node n:original)if(eligible(n,all))candidates.add(n);
+        for(Engine.Node n:original)if(eligible(n,all)&&!protectedNodes.contains(n.id()))candidates.add(n);
         if(count<1||count>candidates.size())
             throw new IllegalArgumentException("Requested "+count+" removals, but only "+candidates.size()+" eligible nodes are present.");
         // Shuffle first: stable sorting gives random tie-breaking, including entirely

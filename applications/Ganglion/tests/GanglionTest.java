@@ -781,7 +781,17 @@ public class GanglionTest {
     }
     static void surfaceTest()throws Exception{var grid=SignalSurface.pack(List.of(new float[]{-1,1},new float[]{1,-1}));check(grid.values()[0]==-1&&grid.values()[511]==1&&grid.values()[512]==1&&grid.values()[1023]==-1);var n=node("surface","Conv2D",null).config(1,"linear","",false);var spec=LinearLayer.spec(n,grid.values(),grid.shape());float[] w=new float[10];w[4]=1;check(Arrays.equals(new LinearLayer(spec,w).evaluate(grid.values(),spec).values(),grid.values()));check(SignalSurface.bilinear(new float[]{0,1,2,3},new int[]{2,2,1},.5,.5,0)==1.5f);}
     static void rewireTest(){List<Engine.Node> patch=new ArrayList<>();patch.add(node("source","Sine",null));patch.add(node("k","Keflex",null));for(int i=0;i<12;i++)patch.add(node("n"+i,i%3==0?"Conv2D":"Dense",null));patch.add(node("mix","Mixer",null));var first=GraphRewire.rewire(patch,new Random(1));var second=GraphRewire.rewire(first.nodes(),new Random(2));check(first.nodes().size()==patch.size()&&second.changed()>5);check(second.nodes().stream().filter(n->Engine.trainable(n.kind())).allMatch(n->n.input()!=null&&n.function()!=null));for(var n:second.nodes()){if(n.input()!=null)check(Engine.canWire(second.nodes(),n.input(),n.id()));for(String id:n.extraInputs())check(Engine.canWire(second.nodes(),id,n.id()));}}
+    static void cableEditing()throws Exception{
+        var a=node("a","Sine",null);var b=node("b","Dense","a").extras(List.of("a")).function(Engine.signal("a")).resize(500,420);
+        var edges=ConnectionEdits.cables(b);var first=edges.get(0);var second=edges.get(1);var fn=edges.get(2);Set<ConnectionEdits.Cable> locks=new HashSet<>(List.of(second,fn));
+        var deleted=ConnectionEdits.remove(b,first);check(deleted.input().equals("a")&&deleted.extraInputs().isEmpty());check(ConnectionEdits.afterDelete(locks,first).contains(first));check(deleted.width()==500&&deleted.height()==420);
+        var c=node("c","Sine",null);var d=node("d","Mixer","b");var nodes=List.of(a,b,c,d);var reroll=GraphRewire.rewire(nodes,new Random(2),locks);
+        check(reroll.locked().size()==2);check(ConnectionEdits.cables(reroll.nodes()).containsAll(reroll.locked()));check(reroll.nodes().get(1).width()==500);
+        var props=Ganglion.graphProperties(nodes,100,null);ConnectionEdits.save(props,nodes,locks);var decoded=Ganglion.decodeGraph(props).nodes();check(decoded.get(1).width()==500&&decoded.get(1).height()==420);check(ConnectionEdits.load(props,decoded).size()==2);
+        try{GraphPrune.flatFirst(nodes,1,false,null,new Random(1),ConnectionEdits.endpoints(locks));throw new AssertionError("protected node");}catch(IllegalArgumentException expected){}
+    }
     public static void main(String[] args)throws Exception{
+        cableEditing();
         rewireTest();
         surfaceTest();
         environment();
