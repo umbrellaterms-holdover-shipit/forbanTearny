@@ -40,7 +40,7 @@ public final class KeflexAtlas extends JPanel {
     private AtlasCabinet cabinet=new AtlasCabinet();private boolean cabinetWritable=true;
     private String ancestorId,materialRecipe="Imported material";
     private final CardLayout experiences=new CardLayout();private final JPanel experienceDeck=new JPanel(experiences);
-    private JPanel labTools,cabinetPanel;private Prism prism;private boolean inPrism=true;
+    private JPanel labTools,cabinetPanel;private Prism prism;private Expedition expedition;private boolean inPrism=true;
     private final DefaultListModel<AtlasCabinet.Specimen> cabinetModel=new DefaultListModel<>();
     private final JList<AtlasCabinet.Specimen> cabinetList=new JList<>(cabinetModel);
     private Group active;
@@ -62,7 +62,7 @@ public final class KeflexAtlas extends JPanel {
         Theme.install();JFrame f=new JFrame("Keflex Atlas");f.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         KeflexAtlas atlas=new KeflexAtlas(f);f.setContentPane(atlas);
         UsageTelemetry.register(f);
-        f.addWindowListener(new WindowAdapter(){@Override public void windowClosing(WindowEvent e){atlas.sweep.stop();atlas.clock.stop();atlas.creatureClock.stop();atlas.saveLayout();}@Override public void windowClosed(WindowEvent e){atlas.sweep.stop();atlas.clock.stop();atlas.creatureClock.stop();atlas.creatureAudio.close();}});
+        f.addWindowListener(new WindowAdapter(){@Override public void windowClosing(WindowEvent e){atlas.sweep.stop();atlas.clock.stop();atlas.creatureClock.stop();atlas.expedition.stop();atlas.saveLayout();}@Override public void windowClosed(WindowEvent e){atlas.sweep.stop();atlas.clock.stop();atlas.creatureClock.stop();atlas.expedition.stop();atlas.creatureAudio.close();}});
         f.setSize(1240,820);f.setMinimumSize(new Dimension(650,480));f.setLocationByPlatform(true);f.setVisible(true);atlas.creatureClock.start();
     }
     private KeflexAtlas(JFrame f){
@@ -74,7 +74,7 @@ public final class KeflexAtlas extends JPanel {
         JPanel identity=new JPanel(new BorderLayout(9,0));identity.setOpaque(false);identity.add(title);identity.add(subtitle,BorderLayout.SOUTH);head.add(identity,BorderLayout.WEST);
         JPanel headActions=AtlasChrome.row();headActions.add(AtlasChrome.button("Save layout",()->act("atlas-layout-save",()->{if(!saveLayout())throw new IllegalStateException("Layout save failed");})));
         headActions.add(AtlasChrome.button("Cabinet",()->act("atlas-cabinet-toggle",()->{cabinetPanel.setVisible(!cabinetPanel.isVisible());revalidate();})));
-        headActions.add(AtlasChrome.button("Prism",()->act("atlas-prism",()->switchExperience(true))));headActions.add(AtlasChrome.button("Laboratory",()->act("atlas-lab",()->switchExperience(false))));
+        headActions.add(AtlasChrome.button("Prism",()->act("atlas-prism",()->switchExperience(true))));headActions.add(AtlasChrome.button("Expedition",()->act("atlas-expedition",this::showExpedition)));headActions.add(AtlasChrome.button("Laboratory",()->act("atlas-lab",()->switchExperience(false))));
         headActions.add(AtlasChrome.button("Settings",()->shared.PlaygroundSettings.show(frame)));head.add(headActions,BorderLayout.EAST);
         JPanel dock=AtlasChrome.row();
         dock.add(AtlasChrome.section("MATERIAL",AtlasChrome.button("Open A",()->open(0)),AtlasChrome.button("B",()->open(1)),AtlasChrome.button("C",()->open(2)),
@@ -95,7 +95,7 @@ public final class KeflexAtlas extends JPanel {
         top.add(head,BorderLayout.NORTH);top.add(strips,BorderLayout.CENTER);labTools=strips;
         status.setForeground(AtlasChrome.MUTED);status.setFont(AtlasChrome.SMALL);add(top,BorderLayout.NORTH);
         loadCabinet();cabinetPanel=buildCabinet();add(cabinetPanel,BorderLayout.WEST);
-        prism=new Prism();experienceDeck.add(prism,"prism");experienceDeck.add(workspace,"lab");add(experienceDeck,BorderLayout.CENTER);add(status,BorderLayout.SOUTH);
+        prism=new Prism();expedition=new Expedition();experienceDeck.add(prism,"prism");experienceDeck.add(expedition,"expedition");experienceDeck.add(workspace,"lab");add(experienceDeck,BorderLayout.CENTER);add(status,BorderLayout.SOUTH);
         labTools.setVisible(false);
         setOffset(0);
         if(!restoreLayout()){
@@ -114,8 +114,12 @@ public final class KeflexAtlas extends JPanel {
         catch(Exception ex){cabinetWritable=false;UsageTelemetry.reportFailure(frame,"atlas-cabinet-load",ex);}
     }
     private void switchExperience(boolean usePrism){
-        inPrism=usePrism;labTools.setVisible(!usePrism);experiences.show(experienceDeck,usePrism?"prism":"lab");
+        if(expedition!=null)expedition.stop();inPrism=usePrism;labTools.setVisible(!usePrism);experiences.show(experienceDeck,usePrism?"prism":"lab");
         refresh();revalidate();repaint();
+    }
+    private void showExpedition(){
+        inPrism=false;labTools.setVisible(false);experiences.show(experienceDeck,"expedition");
+        revalidate();repaint();if(!expedition.hasDiscoveries())expedition.request(false);
     }
     private void rebuildCabinet(){
         cabinetModel.clear();for(var s:cabinet.all())cabinetModel.addElement(s);
@@ -162,6 +166,10 @@ public final class KeflexAtlas extends JPanel {
         if(!cabinetWritable){status.setText("Cabinet is read-only; existing file preserved.");return;}
         String title=JOptionPane.showInputDialog(frame,"Name this specimen",suggested.length()>160?suggested.substring(0,160):suggested);
         if(title==null||title.isBlank())return;title=title.strip();
+        persistSpecimen(title,bytes,at,parents,recipe);
+    }
+    private void persistSpecimen(String title,byte[] bytes,int at,List<String> parents,String recipe){
+        if(!cabinetWritable)throw new IllegalStateException("Cabinet is read-only");
         AtlasCabinet.Specimen s=cabinet.keep(title,bytes,at,parents,recipe);
         try{cabinet.save(cabinetPath());}
         catch(java.io.IOException e){cabinet.remove(s.id());UsageTelemetry.reportFailure(frame,"atlas-cabinet-save",e);throw new IllegalStateException("Cabinet write failed",e);}
@@ -193,6 +201,110 @@ public final class KeflexAtlas extends JPanel {
         try{cabinet.save(cabinetPath());}
         catch(java.io.IOException e){loadCabinet();rebuildCabinet();UsageTelemetry.reportFailure(frame,"atlas-cabinet-save",e);throw new IllegalStateException("Cabinet write failed",e);}
         if(s.id().equals(ancestorId))ancestorId=null;rebuildCabinet();
+    }
+    private final class Expedition extends JPanel{
+        final JLabel message=new JLabel("Look around. Keep what catches your eye.");
+        final JComboBox<String> sourceChoice=new JComboBox<>(new String[]{"Current material","Selected Cabinet specimen","Chosen local folder"});
+        final JCheckBox mutation=new JCheckBox("Small mutations",true);
+        final JToggleButton wander=new JToggleButton("Wander");
+        final DiscoveryCard[] cards=new DiscoveryCard[AtlasExpedition.CARDS];
+        final Timer timer=new Timer(5000,e->request(true));
+        SwingWorker<List<Encounter>,Void> worker;
+        Path folder;
+        long epoch;
+        final KeflexLenses.Lens[] forms={KeflexLenses.Lens.TURTLE,KeflexLenses.Lens.RGB,KeflexLenses.Lens.SPACE_WALK,
+            KeflexLenses.Lens.AUTOMATON,KeflexLenses.Lens.HEIGHT_FIELD,KeflexLenses.Lens.SPECTRUM};
+        record Encounter(AtlasExpedition.Discovery region,String source,String parent,long origin,KeflexLenses.Lens lens,KeflexLenses.View view){}
+        Expedition(){
+            super(new BorderLayout(0,8));setBackground(AtlasChrome.BG);setBorder(BorderFactory.createEmptyBorder(3,10,3,3));
+            JPanel header=new JPanel(new BorderLayout(0,5));header.setOpaque(false);
+            JLabel title=new JLabel("The Expedition");title.setFont(new Font(Font.SERIF,Font.PLAIN,28));title.setForeground(AtlasChrome.INK);header.add(title,BorderLayout.NORTH);
+            JPanel controls=AtlasChrome.row();controls.add(sourceChoice);controls.add(AtlasChrome.button("Folder…",this::chooseFolder));mutation.setOpaque(false);controls.add(mutation);
+            controls.add(AtlasChrome.button("Explore",()->request(false)));AtlasChrome.style(wander);wander.addActionListener(e->act("atlas-expedition-wander",()->{
+                if(wander.isSelected()){request(false);timer.start();}else timer.stop();
+            }));controls.add(wander);header.add(AtlasChrome.strip(controls),BorderLayout.CENTER);message.setForeground(AtlasChrome.MUTED);header.add(message,BorderLayout.SOUTH);add(header,BorderLayout.NORTH);
+            JPanel gallery=new JPanel(new GridLayout(2,3,8,8));gallery.setOpaque(false);
+            for(int i=0;i<cards.length;i++){cards[i]=new DiscoveryCard(forms[i]);gallery.add(cards[i]);}
+            add(gallery,BorderLayout.CENTER);
+            JLabel foot=new JLabel("Hold preserves a discovery while wandering. Open in Prism to touch it; Keep saves its exact material.");
+            foot.setForeground(AtlasChrome.MUTED);foot.setFont(AtlasChrome.SMALL);add(foot,BorderLayout.SOUTH);
+            sourceChoice.addActionListener(e->{if(sourceChoice.getSelectedIndex()==2&&folder==null)chooseFolder();});
+        }
+        boolean hasDiscoveries(){for(var card:cards)if(card.encounter!=null)return true;return false;}
+        void stop(){timer.stop();wander.setSelected(false);epoch++;if(worker!=null){worker.cancel(true);worker=null;}}
+        void chooseFolder(){
+            JFileChooser chooser=new JFileChooser();chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);if(folder!=null)chooser.setCurrentDirectory(folder.toFile());
+            if(chooser.showOpenDialog(frame)==JFileChooser.APPROVE_OPTION){folder=chooser.getSelectedFile().toPath();if(sourceChoice.getSelectedIndex()!=2)sourceChoice.setSelectedIndex(2);act("atlas-expedition-folder",()->{});}
+            else if(folder==null)sourceChoice.setSelectedIndex(0);
+        }
+        void request(boolean background){
+            if(worker!=null)return;
+            boolean any=false;boolean[] replace=new boolean[cards.length];for(int i=0;i<cards.length;i++){replace[i]=!cards[i].hold.isSelected();any|=replace[i];}if(!any){message.setText("All discoveries are held.");return;}
+            int choice=sourceChoice.getSelectedIndex();
+            AtlasCabinet.Specimen selected=choice==1?cabinetList.getSelectedValue():null;
+            if(choice==1&&selected==null){message.setText("Select a specimen in the Cabinet.");return;}
+            if(choice==2&&folder==null){message.setText("Choose a local folder first.");return;}
+            final byte[] bytes=choice==1?selected.bytes():material;
+            final int at=choice==1?selected.offset():offset.getValue();
+            final String label=choice==1?selected.name():name;
+            final String parent=choice==1?selected.id():ancestorId;
+            final Path selectedFolder=folder;final boolean mutate=mutation.isSelected();final long seed=discoveryRandom.nextLong(),ticket=++epoch,start=System.nanoTime();
+            message.setText("Unfolding six possible forms…");
+            worker=new SwingWorker<List<Encounter>,Void>(){
+                protected List<Encounter> doInBackground()throws Exception{
+                    byte[] data=bytes;int pos=at;String title=label,pid=parent;long base=0;
+                    if(choice==2){java.util.Random rng=new java.util.Random(seed);Path path=FilePond.randomFile(selectedFolder,rng);
+                        var g=FilePond.read(path,rng.nextLong(Files.size(path)));data=g.bytes();pos=0;title=g.name();pid=null;base=g.start();}
+                    var regions=AtlasExpedition.sample(data,pos,mutate,seed);
+                    List<Encounter> found=new ArrayList<>();
+                    for(int i=0;i<regions.size();i++){if(isCancelled())break;var d=regions.get(i);var lens=forms[i];var v=KeflexLenses.evaluate(lens,d.bytes(),0,128,"");found.add(new Encounter(d,title,pid,base,lens,v));}
+                    return found;
+                }
+                protected void done(){
+                    if(ticket!=epoch)return;worker=null;if(isCancelled()||!frame.isDisplayable())return;boolean ok=false;
+                    try{var results=get();for(int i=0;i<results.size();i++)if(replace[i]&&!cards[i].hold.isSelected())cards[i].set(results.get(i));
+                        message.setText("Six windows into material · hold what interests you");ok=true;}
+                    catch(Exception ex){UsageTelemetry.reportBackgroundFailure(frame,"atlas-expedition-sample",ex);message.setText("Could not explore this source.");}
+                    finally{UsageTelemetry.nativeOperation(frame,"atlas-expedition-sample",background,ok,(System.nanoTime()-start)/1000000);}
+                }
+            };worker.execute();
+        }
+        final class DiscoveryCard extends JPanel{
+            Encounter encounter;
+            final JToggleButton hold=new JToggleButton("Hold");
+            final JLabel title=new JLabel(),meta=new JLabel("Waiting for a discovery");
+            final Plot plot=new Plot();final AtlasSpaceCanvas space;
+            DiscoveryCard(KeflexLenses.Lens lens){
+                super(new BorderLayout(0,5));setBackground(AtlasChrome.PANEL);setBorder(BorderFactory.createEmptyBorder(7,7,6,7));
+                title.setText(lens.toString());title.setForeground(AtlasChrome.INK);title.setFont(new Font(Font.SERIF,Font.PLAIN,17));meta.setForeground(AtlasChrome.MUTED);meta.setFont(AtlasChrome.SMALL);
+                JPanel header=new JPanel(new GridLayout(0,1));header.setOpaque(false);header.add(title);header.add(meta);add(header,BorderLayout.NORTH);
+                space=lens==KeflexLenses.Lens.SPACE_WALK?new AtlasSpaceCanvas(AtlasSpatial.Shape.WALK,()->UsageTelemetry.nativeInput(frame),()->{}):
+                    lens==KeflexLenses.Lens.HEIGHT_FIELD?new AtlasSpaceCanvas(AtlasSpatial.Shape.TERRAIN,()->UsageTelemetry.nativeInput(frame),()->{}):null;
+                add(space==null?plot:space,BorderLayout.CENTER);
+                plot.addMouseListener(new MouseAdapter(){public void mousePressed(MouseEvent e){UsageTelemetry.nativeInput(frame);}});
+                JPanel tools=AtlasChrome.row();AtlasChrome.style(hold);hold.addActionListener(e->act("atlas-expedition-hold",()->{}));tools.add(hold);
+                tools.add(AtlasChrome.button("Open",()->act("atlas-expedition-open",this::open)));
+                tools.add(AtlasChrome.button("Keep",()->act("atlas-expedition-keep",this::keep)));add(AtlasChrome.strip(tools),BorderLayout.SOUTH);
+            }
+            void set(Encounter e){
+                encounter=e;var d=e.region();
+                title.setText(e.lens().toString());title.setToolTipText(e.source());
+                meta.setText(d.distinct()+" byte values · "+String.format(Locale.ROOT,"%.2f",d.entropy())+" bits");
+                meta.setToolTipText(e.source()+" · region start "+d.sourceOffset()+(d.changedBit()>=0?" · bit "+d.changedBit()+" changed":""));
+                plot.view=e.view();plot.repaint();if(space!=null)space.install(e.view());
+            }
+            String suggested(){return encounter.lens()+" · "+encounter.source();}
+            String recipe(){return "Expedition region "+encounter.region().sourceOffset()+(encounter.region().changedBit()>=0?" · bit "+encounter.region().changedBit()+" flipped":"");}
+            void open(){
+                if(encounter==null)return;
+                var e=encounter;install(e.region().bytes(),suggested());ancestorId=e.parent()!=null&&cabinet.get(e.parent())!=null?e.parent():null;materialRecipe=recipe();switchExperience(true);
+            }
+            void keep(){
+                if(encounter==null)return;var e=encounter;String n=suggested();if(n.length()>160)n=n.substring(0,160);
+                List<String> parents=e.parent()!=null&&cabinet.get(e.parent())!=null?List.of(e.parent()):List.of();
+                persistSpecimen(n,e.region().bytes(),0,parents,recipe());hold.setSelected(true);message.setText("Discovery kept in the Cabinet.");
+            }
+        }
     }
     private final class Prism extends JPanel{
         final AtlasCreatureCanvas creature=new AtlasCreatureCanvas(index->{
