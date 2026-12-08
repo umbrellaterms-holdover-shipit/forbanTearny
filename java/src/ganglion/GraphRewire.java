@@ -17,7 +17,7 @@ final class GraphRewire {
         Set<ConnectionEdits.Cable> retained=Set.copyOf(ConnectionEdits.cables(nodes));
         ArrayList<String> order=new ArrayList<>();for(var n:nodes)order.add(n.id());Collections.shuffle(order,random);
         Map<String,Engine.Node> index=GraphFixer.index(nodes);ArrayList<String> ready=new ArrayList<>();
-        for(var n:nodes)if(root(n)&&!n.kind().equals("Function Input")&&!n.kind().equals("Muscle Output")||n.kind().equals("Delay"))ready.add(n.id());
+        for(var n:nodes)if(root(n)&&!n.kind().equals("Function Input")&&!n.kind().equals("Muscle Output")&&GraphFixer.streamReady(n,index,new HashSet<>())||n.kind().equals("Delay"))ready.add(n.id());
         // First processors, then mixers, then terminal consumers.
         for(int phase=0;phase<3;phase++)for(String id:order){
             Engine.Node n=index.get(id);if(root(n)||n.kind().equals("Delay"))continue;
@@ -28,14 +28,14 @@ final class GraphRewire {
                 ArrayList<String> extras=new ArrayList<>(n.extraInputs());Set<String> used=new HashSet<>(extras);used.add(picked);
                 for(int j=1+extras.size();j<limit;j++){String next=pick(nodes,n,GraphFixer.Port.DATA,ready,used,groups,locality,competition,random);if(next==null)break;used.add(next);extras.add(next);n=n.extras(extras);put(nodes,index,n);}
             }
-            if((!sink(n)||n.kind().equals("Mixer"))&&GraphFixer.ready(n,index,new HashSet<>()))ready.add(id);
+            if((!sink(n)||n.kind().equals("Mixer"))&&GraphFixer.streamReady(n,index,new HashSet<>())&&!ready.contains(id))ready.add(id);
         }
         for(String id:order){Engine.Node n=index.get(id);if(!n.kind().equals("Delay")||n.input()!=null)continue;
             List<String> feedback=ready.stream().filter(x->!x.equals(id)&&GraphFixer.depends(x,id,index,new HashSet<>())).toList();
             String src=pick(nodes,n,GraphFixer.Port.DATA,recurrence>.5&&!feedback.isEmpty()?feedback:ready,Set.of(),groups,locality,competition,random);
             if(src!=null)put(nodes,index,n.wire(src));
         }
-        for(var n:nodes)if(!ready.contains(n.id())&&!sink(n)&&GraphFixer.ready(n,index,new HashSet<>())&&!n.kind().equals("Function Input"))ready.add(n.id());
+        for(var n:nodes)if(!ready.contains(n.id())&&!sink(n)&&GraphFixer.streamReady(n,index,new HashSet<>())&&!n.kind().equals("Function Input"))ready.add(n.id());
         for(String id:order){Engine.Node n=index.get(id);if(!Engine.trainable(n.kind()))continue;
             Set<String> used=new HashSet<>(n.extraInputs());if(n.input()!=null)used.add(n.input());
             for(GraphFixer.Port p:List.of(GraphFixer.Port.ACTIVATION,GraphFixer.Port.REWARD,GraphFixer.Port.MUTATION)){

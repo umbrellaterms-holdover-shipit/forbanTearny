@@ -105,7 +105,7 @@ final class GraphGrowth {
             case "Delay"->in==null?new int[]{n.units()}:in;
             case "WAV"->n.input()==null?new int[]{frames}:in;
             case "File","Keflex"->new int[]{n.units()==0?frames:n.units()};
-            case "Dense"->in==null?null:in.length==1?new int[]{n.units()}:new int[]{in[0],n.units()};
+            case "Dense"->{if(in==null)yield null;if(!n.extraInputs().isEmpty()){boolean vectors=in.length==1;int rows=in.length==1?in[0]:in.length==3?in[0]*in[1]:in[0];for(String id:n.extraInputs()){int[] d=shape(index.get(id),index,cache,visiting,frames);if(d!=null){vectors&=d.length==1;rows=Math.max(rows,d.length==1?d[0]:d.length==3?d[0]*d[1]:d[0]);}}yield vectors?new int[]{n.units()}:new int[]{Math.min(rows,256),n.units()};}int[] dims=in.clone();dims[dims.length-1]=n.units();yield dims;}
             case "Conv1D"->in==null?null:new int[]{in[0],n.units()};case "Conv2D"->{var c=SurfaceArt.config(n);yield new int[]{c.height(),c.width(),n.units()};}
             case "GRU"->in==null?null:new int[]{n.units()};
             case "Audio Mix"->in==null?null:new int[]{in[0]};

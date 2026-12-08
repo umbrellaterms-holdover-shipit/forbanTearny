@@ -191,15 +191,25 @@ final class Engine implements AutoCloseable {
     SampleStream.Stamp currentStamp(int frames){return new SampleStream.Stamp(ticks,samplePosition,frames,SampleStream.RATE);}
     void markAudio(Node n,int frames){if(graphCallDepth==0&&activeFrames>0)audioStamps.put(n.id,currentStamp(frames));}
     int[] bodyRange(Node n,int count){int i=0,total=0,index=-1;for(Node x:bodyNodes)if(x.kind.equals(n.kind)){if(x.id.equals(n.id))index=i;i++;total++;}if(index<0||total==0)return new int[]{0,0};int first=index*count/total;return new int[]{first,(index+1)*count/total-first};}
+    record Input(float[] values,int[] shape){}
+    Input input(Node dest,String id,Map<String,Node> index,Map<String,float[]> values,Map<String,int[]> shapes,Map<String,String> errors,Set<String> visiting)throws IOException{
+        Node source=index.get(id);if(source==null)return new Input(null,null);
+        if(graphCallDepth==0&&visiting.contains(id)){
+            float[] previous=frame.values.get(id);int[] dims=frame.shapes.get(id);
+            if(previous==null||dims==null){int frames=activeFrames>0?activeFrames:Math.max(1,SampleStream.RATE*interval/1000);dims=GraphGrowth.shape(source,index,new HashMap<>(),new HashSet<>(),frames);if(dims==null)dims=new int[]{Math.max(1,source.units)};previous=new float[arrayLength(Arrays.stream(dims).asLongStream().toArray())];}
+            mixerWarnings.put(dest.id,"Automatic one-tick feedback from "+source.kind);return new Input(previous,dims);
+        }
+        float[] v=evaluate(source,index,values,shapes,errors,visiting);return new Input(v,shapes.get(id));
+    }
     float[] evaluate(Node n,Map<String,Node> index,Map<String,float[]> values,Map<String,int[]> shapes,Map<String,String> errors,Set<String> visiting){
         if(values.containsKey(n.id))return values.get(n.id);
         if(errors.containsKey(n.id))return null;
         if(!visiting.add(n.id)){errors.put(n.id,"Instantaneous cycle");return null;}
         try{
-            float[] in=null;
+            float[] in=null;int[] inShape=null;
             if(n.input!=null&&!Set.of("Delay","Mixer","Repeat").contains(n.kind)){
                 Node upstream=index.get(n.input);
-                if(upstream!=null)in=evaluate(upstream,index,values,shapes,errors,visiting);
+                Input data=input(n,n.input,index,values,shapes,errors,visiting);in=data.values();inShape=data.shape();
                 if(in==null)throw new IOException("Input unavailable: "+(upstream==null?"missing node":upstream.kind+" · "+errors.getOrDefault(upstream.id,"no output")));
             }
             float[] out;int[] shape=null;
@@ -210,14 +220,14 @@ final class Engine implements AutoCloseable {
                 }
                 case "Muscle Output" -> {
                     if(bodyFrame==null)throw new IOException("Waiting for Genefall body");int[] range=bodyRange(n,bodyFrame.muscles());if(range[1]==0)throw new IOException("No muscles assigned");out=new float[range[1]];
-                    if(in!=null&&in.length>0){int[] dims=shapes.get(n.input);int width=dims[dims.length-1],start=in.length-width;for(int j=0;j<out.length;j++)out[j]=Math.max(0,Math.min(1,in[start+j%width]));}
+                    if(in!=null&&in.length>0){int[] dims=inShape;int width=dims[dims.length-1],start=in.length-width;for(int j=0;j<out.length;j++)out[j]=Math.max(0,Math.min(1,in[start+j%width]));}
                 }
                 case "File" -> {
                     RawFile f=rawFiles.get(n.id);if(f==null||!f.path.equals(n.file)){if(f!=null){f.close();rawFiles.remove(n.id);}f=new RawFile(n.file);if(closed){f.close();throw new IOException("Engine closed");}rawFiles.put(n.id,f);}out=f.next(n.units==0?Math.max(1,activeFrames):n.units);if(n.units==0)markAudio(n,out.length);
                 }
                 case "Concatenate" -> {
                     ArrayList<float[]> parts=new ArrayList<>();long length=0;if(in!=null){parts.add(in);length=in.length;}
-                    for(String id:n.extraInputs){Node source=index.get(id);float[] v=source==null?null:evaluate(source,index,values,shapes,errors,visiting);if(v==null)throw new IOException("Concatenate input unavailable: "+errors.getOrDefault(id,"missing output"));length+=v.length;arrayLength(length);parts.add(v);}
+                    for(String id:n.extraInputs){Input data=input(n,id,index,values,shapes,errors,visiting);float[] v=data.values();if(v==null)throw new IOException("Concatenate input unavailable: "+errors.getOrDefault(id,"missing output"));length+=v.length;arrayLength(length);parts.add(v);}
                     if(length==0)throw new IOException("Connect an input");out=new float[arrayLength(length)];int offset=0;for(float[] v:parts){System.arraycopy(v,0,out,offset,v.length);offset+=v.length;}
                 }
                 case "Function Input" -> throw new IOException("Function Input is supplied by a function call");
@@ -230,7 +240,7 @@ final class Engine implements AutoCloseable {
                 }
                 case "Microphone" -> {Mic mic=microphone(n.file);if(mic==null)throw new IOException("Microphone is paused");if(mic.failure!=null)throw new IOException(mic.failure);SampleStream.Read block=captureBlocks.get(mic.device);if(block==null)throw new IOException("Waiting for complete microphone block");out=block.samples();if(graphCallDepth==0)audioStamps.put(n.id,new SampleStream.Stamp(ticks,block.firstSample(),out.length,SampleStream.RATE));}
                 case "WAV" -> {
-                    if(in!=null){out=in;shape=shapes.get(n.input);break;}
+                    if(in!=null){out=in;shape=inShape;break;}
                     AudioFile w=wavs.get(n.id);
                     if(w==null||!w.path.equals(n.file)||!w.root.equals(root)||!w.python.equals(python)){
                         if(w!=null){w.close();wavs.remove(n.id);}
@@ -260,9 +270,9 @@ final class Engine implements AutoCloseable {
                     float[] audio=null;
                     if(state.needsInput(frames)){
                         Node source=index.get(n.input);
-                        float[] value=source==null?null:evaluate(source,index,values,shapes,errors,visiting);
+                        Input data=input(n,n.input,index,values,shapes,errors,visiting);float[] value=data.values();
                         if(value!=null){
-                            try{audio=SampleStream.sonify(value,shapes.get(n.input),frames);}
+                            try{audio=SampleStream.sonify(value,data.shape(),frames);}
                             catch(Exception ex){mixerWarnings.put(n.id,"Repeat input cannot be sonified: "+ex.getMessage());}
                         }
                         if(audio==null)mixerWarnings.putIfAbsent(n.id,"Repeat waiting for valid input; recording paused");
@@ -274,9 +284,9 @@ final class Engine implements AutoCloseable {
                     if((n.ingest||graphCallDepth>0)&&in!=null)k.ingest(bytes(in));
                     out=new float[n.units==0?Math.max(1,activeFrames):n.units];for(int i=0;i<out.length;i++)out[i]=(float)(2*k.random()-1);if(n.units==0)markAudio(n,out.length);
                 }
-                case "Gain" -> {require(in);shape=shapes.get(n.input);out=in.clone();for(int i=0;i<out.length;i++)out[i]*=n.units/100f;}
-                case "Observe" -> {require(in);out=in;shape=shapes.get(n.input);}
-                case "Audio Fit" -> {require(in);out=SampleStream.sonify(in,shapes.get(n.input),activeFrames>0?activeFrames:Math.max(1,SampleStream.RATE*interval/1000));markAudio(n,out.length);if(graphCallDepth==0&&audioStamps.containsKey(n.input)&&audioStamps.get(n.input).frames()==out.length)audioStamps.put(n.id,audioStamps.get(n.input));}
+                case "Gain" -> {require(in);shape=inShape;out=in.clone();for(int i=0;i<out.length;i++)out[i]*=n.units/100f;}
+                case "Observe" -> {require(in);out=in;shape=inShape;}
+                case "Audio Fit" -> {require(in);out=SampleStream.sonify(in,inShape,activeFrames>0?activeFrames:Math.max(1,SampleStream.RATE*interval/1000));markAudio(n,out.length);if(graphCallDepth==0&&audioStamps.containsKey(n.input)&&audioStamps.get(n.input).frames()==out.length)audioStamps.put(n.id,audioStamps.get(n.input));}
                 case "Mixer" -> {
                     int frames=activeFrames>0?activeFrames:Math.max(1,SampleStream.RATE*interval/1000);
                     ArrayList<String> ids=new ArrayList<>();if(n.input!=null)ids.add(n.input);ids.addAll(n.extraInputs);
@@ -287,13 +297,13 @@ final class Engine implements AutoCloseable {
                         String label=source==null?"Missing source":source.kind+" ("+id.substring(0,Math.min(8,id.length()))+")";
                         // Do not recurse through an instantaneous data cycle from a broken
                         // saved/manual connection; keep the other branches alive.
-                        if(source==null||dependsOn(id,n.id,index,new HashSet<>())){
+                        if(source==null||graphCallDepth>0&&dependsOn(id,n.id,index,new HashSet<>())){
                             skipped.add(label+": missing source or data cycle");mix.add(id,null);continue;
                         }
-                        float[] value=evaluate(source,index,values,shapes,errors,visiting);
+                        Input data=input(n,id,index,values,shapes,errors,visiting);float[] value=data.values();
                         if(value==null){skipped.add(label+": "+errors.getOrDefault(id,"no output"));mix.add(id,null);continue;}
                         try{
-                            int[] dims=shapes.get(id);
+                            int[] dims=data.shape();
                             if(dims==null)throw new IOException("No tensor shape");
                             validateShape(dims,value.length);
                             float[] audio=SampleStream.sonify(value,dims,frames);
@@ -307,12 +317,12 @@ final class Engine implements AutoCloseable {
                     else if(graphCallDepth==0)mixerWarnings.remove(n.id);
                     markAudio(n,out.length);
                 }
-                case "Audio Mix" -> {require(in);out=SampleStream.mono(in,shapes.get(n.input));if(graphCallDepth==0&&audioStamps.containsKey(n.input))audioStamps.put(n.id,audioStamps.get(n.input));else if(activeFrames>0&&out.length==activeFrames)markAudio(n,out.length);else throw new IOException("Audio Mix requires a preserved time axis; use Sonify for arbitrary tensors");}
+                case "Audio Mix" -> {require(in);out=SampleStream.mono(in,inShape);if(graphCallDepth==0&&audioStamps.containsKey(n.input))audioStamps.put(n.id,audioStamps.get(n.input));else if(activeFrames>0&&out.length==activeFrames)markAudio(n,out.length);else throw new IOException("Audio Mix requires a preserved time axis; use Sonify for arbitrary tensors");}
                 case "RMS" -> {require(in);double sum=0;for(float x:in)sum+=(double)x*x;out=new float[]{(float)Math.sqrt(sum/in.length)};}
-                case "Activation" -> {require(in);shape=shapes.get(n.input);out=activate(n,in,shape,index);}
+                case "Activation" -> {require(in);shape=inShape;out=activate(n,in,shape,index);}
                 case "Dense","Conv1D","Conv2D","GRU" -> {
-                    require(in);int[] inputShape=shapes.get(n.input);
-                    if(trainable(n.kind)&&(n.kind.equals("Conv2D")||!n.extraInputs.isEmpty()||inputShape.length>2&&n.kind.equals("Conv1D"))){ArrayList<float[]> parts=new ArrayList<>();ArrayList<int[]> dims=new ArrayList<>();parts.add(in);dims.add(inputShape);for(String id:n.extraInputs){Node src=index.get(id);float[] v=src==null?null:evaluate(src,index,values,shapes,errors,visiting);require(v);parts.add(v);dims.add(shapes.get(id));}Tensor combined=n.kind.equals("Conv2D")?SignalSurface.surface(n,parts,dims):SignalSurface.combine(n.kind,parts,dims);in=combined.values;inputShape=combined.shape;}
+                    require(in);int[] inputShape=inShape;
+                    if(trainable(n.kind)&&(n.kind.equals("Conv2D")||!n.extraInputs.isEmpty()||inputShape.length>2&&n.kind.equals("Conv1D"))){ArrayList<float[]> parts=new ArrayList<>();ArrayList<int[]> dims=new ArrayList<>();parts.add(in);dims.add(inputShape);for(String id:n.extraInputs){Input data=input(n,id,index,values,shapes,errors,visiting);float[] v=data.values();if(v==null)throw new IOException("Extra input unavailable: "+errors.getOrDefault(id,id+" has no output"));parts.add(v);dims.add(data.shape());}Tensor combined=n.kind.equals("Conv2D")?SignalSurface.surface(n,parts,dims):SignalSurface.combine(n.kind,parts,dims);in=combined.values;inputShape=combined.shape;}
                     LinearLayer.Spec spec=n.kind.equals("GRU")?null:LinearLayer.spec(n,in,inputShape);
                     LinearLayer local=spec==null?null:localLayer(n,spec);
                     Worker w=null;Tensor result;
@@ -323,13 +333,13 @@ final class Engine implements AutoCloseable {
                         result=w.eval(request,in,inputShape);pythonNodes.add(n.id);
                     }
                     out=result.values;shape=result.shape;
-                    if(!n.kind.equals("GRU"))out=graphCallDepth==0&&n.learning.enabled&&shouldLearn(n,in,inputShape)?learn(n,w,local,spec,in,inputShape,out,shape,index):activate(n,out,shape,index);
+                    if(!n.kind.equals("GRU"))out=graphCallDepth==0&&n.learning.enabled&&functionsReady(n,index)&&shouldLearn(n,in,inputShape)?learn(n,w,local,spec,in,inputShape,out,shape,index):activate(n,out,shape,index);
                 }
                 default -> throw new IOException("Unknown node "+n.kind);
             }
             for(float f:out)if(!Float.isFinite(f))throw new IOException("Nonfinite output");
             if(shape==null)shape=new int[]{out.length};validateShape(shape,out.length);
-            if(graphCallDepth==0&&n.input!=null&&audioStamps.containsKey(n.input)&&(Set.of("Observe","WAV","Gain","Activation","Conv1D").contains(n.kind)||n.kind.equals("Dense")&&shapes.get(n.input).length>=2)){
+            if(graphCallDepth==0&&n.input!=null&&audioStamps.containsKey(n.input)&&(Set.of("Observe","WAV","Gain","Activation","Conv1D").contains(n.kind)||n.kind.equals("Dense")&&inShape.length>=2)){
                 SampleStream.Stamp stamp=audioStamps.get(n.input);if(shape[0]==stamp.frames())audioStamps.put(n.id,stamp);
             }
             shapes.put(n.id,shape);values.put(n.id,out);if(graphCallDepth>0)noteCallable(n.id,out);return out;
@@ -539,10 +549,10 @@ final class Engine implements AutoCloseable {
             return invokeRaw(id,in,shape,index,stack);
         if(root==null){
             float[] value=frame.values.get(id);
-            if(value==null){if(frame.errors.containsKey(id)&&!frame.errors.get(id).contains("Signal"))throw new IOException("Signal source: "+frame.errors.get(id));return in.clone();}
+            if(value==null)return in.clone();
             return SignalSurface.transfer(value,frame.shapes.get(id),in,shape);
         }
-        if(!activeGraphCalls.add(id))throw new IOException("Recursive graph function");
+        if(!activeGraphCalls.add(id))return previousFunction(id,in,shape);
         graphCallDepth++;
         try{
             Map<String,float[]> values=new LinkedHashMap<>();values.put(root,in);
@@ -571,8 +581,12 @@ final class Engine implements AutoCloseable {
         for(Node n=s;n!=null;n=signalRef(n.function)?null:map.get(n.function)){if(n.id.equals(dest)||!seen.add(n.id))return false;}
         return true;
     }
+    boolean delayedSignal(String ref,Map<String,Node> index){if(!signalRef(ref))return false;Node f=index.get(refNode(ref));return f!=null&&argumentRoot(f.id,index)==null&&!(providesFunction(f.kind)&&(f.kind.equals("Keflex")||f.input==null));}
+    boolean signalReady(String ref,Map<String,Node> index){return !delayedSignal(ref,index)||frame.values.containsKey(refNode(ref));}
+    boolean functionsReady(Node n,Map<String,Node> index){boolean ready=signalReady(n.function,index)&&signalReady(n.learning.reward,index)&&signalReady(n.learning.mutation,index);if(!ready)mixerWarnings.put(n.id,"Learning waiting for previous-tick function field");return ready;}
     float[] activate(Node n,float[] in,int[] shape,Map<String,Node> index)throws IOException{
         if(n.function==null)return trainable(n.kind)?in:builtin(n.activation,in,shape);
+        if(!signalReady(n.function,index)){if(graphCallDepth==0)mixerWarnings.put(n.id,"Feedback activation warming up; passing through until its previous-tick field is available");return in;}
         return invoke(n.function,in,shape,index,new HashSet<>());
     }
     float[] invoke(String id,float[] in,int[] shape,Map<String,Node> index,Set<String> stack)throws IOException{
@@ -582,10 +596,11 @@ final class Engine implements AutoCloseable {
         boolean outer=callDepth++==0;long start=outer?System.nanoTime():0;if(outer)functionCalls++;
         try{return invokeRawImpl(id,in,shape,index,stack);}finally{callDepth--;if(outer)callableNanos+=System.nanoTime()-start;}
     }
+    float[] previousFunction(String id,float[] in,int[] shape){float[] field=frame.values.get(refNode(id));int[] dims=frame.shapes.get(refNode(id));if(field==null){field=frame.callableOutputs.get(refNode(id));dims=null;}return field==null?in.clone():SignalSurface.transfer(field,dims,in,shape);}
     float[] invokeRawImpl(String id,float[] in,int[] shape,Map<String,Node> index,Set<String> stack)throws IOException{
-        if(signalRef(id)){if(!stack.add(id))throw new IOException("Recursive function reference");try{return invokeGraph(refNode(id),in,shape,index,stack);}finally{stack.remove(id);}}
+        if(signalRef(id)){if(!stack.add(id))return previousFunction(id,in,shape);try{return invokeGraph(refNode(id),in,shape,index,stack);}finally{stack.remove(id);}}
         Node f=index.get(id);if(f==null||!providesFunction(f.kind))throw new IOException("Activation function unavailable");
-        if(!stack.add(id))throw new IOException("Function connection cycle");
+        if(!stack.add(id))return previousFunction(id,in,shape);
         try {
             float[] result=switch(f.kind){
                 case "Activation" -> f.function==null?builtin(f.activation,in,shape):invokeRaw(f.function,in,shape,index,stack);

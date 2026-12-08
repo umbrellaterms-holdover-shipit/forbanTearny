@@ -304,13 +304,13 @@ public final class Ganglion extends JPanel {
         if(!Engine.canWire(nodes,a,b)){
             // Explicitly insert a visible Delay instead of permitting instantaneous recursion.
             if(nodes.size()>=500){Toolkit.getDefaultToolkit().beep();return;}
-            Engine.Node delay=DelayMemory.randomize(make("Delay",0,0).wire(a),new Random());
-            delay=GraphGrowth.place(delay,from,nodes,new Random());nodes.add(delay);input=delay.id();
+            Engine.Node delay=make("Delay",0,0).wire(a).config(32,"linear","",false);
+            delay=GraphGrowth.place(delay,from,nodes,new Random());nodes.add(delay);input=delay.id();notifyAction("Inserted one-tick feedback delay");
         }
         if((GraphFixer.multi(n)||Engine.trainable(n.kind()))&&n.input()!=null){ArrayList<String> ids=new ArrayList<>(n.extraInputs());if(Engine.trainable(n.kind())&&(ids.contains(input)||n.input().equals(input))){notifyAction("That input is already connected");return;}ids.add(input);replace(n.extras(ids));}else replace(n.wire(input));
         recoveryArmed=true;choose(b);
     }
-    void wireFunction(String a,String b){if(Engine.canFunction(nodes,a,b)){replace(find(b).function(a));choose(b);}else{notifyAction("Incompatible or circular function connection");}}
+    void wireFunction(String a,String b){if(!Engine.signalRef(a)&&!Engine.canFunction(nodes,a,b)&&Engine.canFunction(nodes,Engine.signal(a),b)){a=Engine.signal(a);notifyAction("Recurrent function uses previous-tick feedback");}if(Engine.canFunction(nodes,a,b)){replace(find(b).function(a));choose(b);}else{notifyAction("Incompatible function connection");}}
     void wireLearning(String a,String b,boolean reward){if(Engine.canLearningFunction(nodes,a,b)){Engine.Node n=find(b);replace(n.learn(reward?n.learning().reward(a):n.learning().mutation(a)));choose(b);}else notifyAction("Incompatible learning connection");}
     void remove(String id){if(ConnectionEdits.endpoints(lockedCables).contains(id)){JOptionPane.showMessageDialog(this,"Unlock this node’s connections before removing it.");return;}applyPrune(GraphPrune.remove(List.copyOf(nodes),Set.of(id)));}
     void pruneGraph(int count,boolean all){

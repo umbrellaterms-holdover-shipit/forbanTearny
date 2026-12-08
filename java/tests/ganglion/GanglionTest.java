@@ -868,7 +868,30 @@ public class GanglionTest {
         }
         javax.swing.SwingUtilities.invokeAndWait(()->{var app=new Ganglion();try{app.nodes.clear();app.nodes.addAll(original);app.publish();app.reflowGraph();check(ConnectionEdits.cables(app.nodes).equals(ConnectionEdits.cables(original)));app.undoReflow();check(app.nodes.equals(original));}finally{app.timer.stop();app.previewRenderer.close();app.engine.close();}});
     }
+    static void automaticFeedback()throws Exception{
+        var source=node("s","Sine",null).config(4,"linear","",false);
+        var a=node("a","Dense","s").config(2,"linear","",false).function(Engine.signal("b"));
+        var b=node("b","Dense","s").config(2,"linear","",false).function(Engine.signal("a"));
+        var index=GraphFixer.index(List.of(source,a,b));
+        try(Engine e=new Engine()){
+            e.frame=new Engine.Frame(Map.of(),Map.of(),Map.of("a","Input unavailable","b","Input unavailable"),0,1);
+            var v=new HashMap<String,float[]>();var shapes=new HashMap<String,int[]>();var errors=new HashMap<String,String>();
+            check(e.evaluate(a,index,v,shapes,errors,new HashSet<>())!=null);
+            check(e.evaluate(b,index,v,shapes,errors,new HashSet<>())!=null&&errors.isEmpty());
+            check(e.learningStats.isEmpty()); // wait for genuine fields, not fabricated rewards
+            e.frame=new Engine.Frame(Map.copyOf(v),Map.copyOf(shapes),Map.of(),0,2);
+            check(e.functionsReady(a,index)&&e.functionsReady(b,index));
+            v.clear();shapes.clear();errors.clear();
+            var g=node("g","Gain","h").config(100,"linear","",false);var h=node("h","Gain","g").config(100,"linear","",false);
+            var loop=GraphFixer.index(List.of(g,h));e.frame=new Engine.Frame(Map.of("g",new float[]{.25f,.75f}),Map.of("g",new int[]{2}),Map.of(),0,3);
+            check(Arrays.equals(e.evaluate(g,loop,v,shapes,errors,new HashSet<>()),new float[]{.25f,.75f})&&errors.isEmpty());check(e.mixerWarnings.get("h").contains("Automatic one-tick"));
+            v.clear();shapes.clear();errors.clear();e.frame=new Engine.Frame(Map.of(),Map.of(),Map.of(),0,4);
+            check(e.evaluate(g,loop,v,shapes,errors,new HashSet<>())!=null&&errors.isEmpty());
+            v.clear();shapes.clear();errors.clear();var bad=node("bad","Dense","missing");check(e.evaluate(bad,GraphFixer.index(List.of(bad)),v,shapes,errors,new HashSet<>())==null&&errors.containsKey("bad"));
+        }
+    }
     public static void main(String[] args)throws Exception{
+        automaticFeedback();
         reflowLayout();
         learningTempoAndPreviews();
         workspaceUx();
