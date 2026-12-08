@@ -76,3 +76,8 @@ Track:
 Success is less code and fewer places to fix the same behavior, while preserving all the playable applications. Not arbitrary file-count or line-count targets, not a unified GUI, not an endlessly expanding platform layer.
 
 Next cycle: I01 + first I02 slice (canonical NativeFileChannel and BodyIpc). I03 is next after the shared build path is credible. The user can keep the other development head focused on new experiences throughout.
+
+
+## Macro review cross-cutting work (2026-12-07)
+
+[IMPROVEMENT-ROADMAP.md](IMPROVEMENT-ROADMAP.md) adds cross-cutting IDs without replacing I-series packages. Coordinate M01 (Cabinet integrity), M03 (native tasks), M04 (integrated cache/diagnosis), M06 (material exchange), M07 (verification), M09 (Ganglion tick performance), M10 (workspace/docking) and M14 (documentation). Keep process isolation, exact behavior and two real consumers as the canonicalization threshold. See [runtime lifecycle](RUNTIME-LIFECYCLE.md), [material exchange](MATERIAL-EXCHANGE.md) and [architecture](ARCHITECTURE.md). These proposed improvements are not implemented by this documentation change; continue existing integration work without resetting progress or assigning new ants.
