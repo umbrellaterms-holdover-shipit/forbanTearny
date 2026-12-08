@@ -21,6 +21,34 @@ public class GanglionTest {
         }
         check(policy.choose(true,random)==GraphEvolution.Mutation.CONDENSE);
         check(policy.choose(false,random)!=GraphEvolution.Mutation.GROW);
+        Properties saved=new Properties();policy.save(saved);
+        var restored=new GraphEvolution.Policy();restored.load(saved);
+        check(Arrays.equals(policy.signals(),restored.signals()));
+        check(policy.report().equals(restored.report()));
+        var equal=new GraphEvolution.Policy();
+        for(var m:GraphEvolution.Mutation.values())equal.record(m,"test","tested",0);
+        float[] preferences=new float[GraphEvolution.Mutation.values().length];
+        preferences[GraphEvolution.Mutation.REWIRE.ordinal()]=1;
+        check(equal.choose(true,new Random(1),preferences)==GraphEvolution.Mutation.REWIRE);
+        preferences[GraphEvolution.Mutation.GROW.ordinal()]=1;
+        check(equal.choose(false,new Random(1),preferences)!=GraphEvolution.Mutation.GROW);
+        float[] vote=GraphEvolution.vote(new float[]{100,-100,Float.NaN,0,0,0});
+        check(vote[0]==1&&vote[1]==-1&&vote[2]==0);
+        float[] sense=GraphEvolution.sense(new GraphReward.Epoch(1,100,100,10,110),base,20,1000,50,policy.signals());
+        check(sense.length==GraphEvolution.SENSE_SIZE&&sense[1]==1&&sense[3]==1&&sense[7]==1);
+        var sensor=node("self","Self Sense",null);var actuator=node("vote","Mutation Vote","self");
+        check(!Engine.canWire(List.of(sensor,actuator),"vote","self"));
+        check(Engine.canWire(List.of(sensor,actuator),"self","vote"));
+        check(!GraphFixer.required(sensor));
+        try(Engine engine=new Engine()){
+            engine.graph=List.of(sensor,actuator);
+            engine.running=true;
+            long deadline=System.nanoTime()+2_000_000_000L;
+            while(engine.frame.ticks()==0&&System.nanoTime()<deadline)Thread.sleep(10);
+            check(engine.frame.errors().isEmpty());
+            check(engine.frame.values().get("self").length==GraphEvolution.SENSE_SIZE);
+            check(engine.frame.values().get("vote").length==GraphEvolution.Mutation.values().length);
+        }
         var ledger=new GraphReward.Ledger();
         var mic=node("mic","Microphone",null);
         var graph=List.of(mic);
