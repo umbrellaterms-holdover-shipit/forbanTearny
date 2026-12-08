@@ -20,6 +20,38 @@ final class GraphEvolution {
         }
     }
     record Result(Mutation mutation,String description,String outcome,double delta){}
+    static final String SENSOR="Self Sense", ACTUATOR="Mutation Vote";
+    static final int SENSE_SIZE=8+2*Mutation.values().length;
+    static float[] sense(GraphReward.Epoch age,Observation obs,int nodes,long parameters,double budget,float[] history){
+        float[] v=new float[SENSE_SIZE];
+        v[0]=(float)Math.min(1,Math.log1p(age.ticks())/12);
+        v[1]=(float)obs.health();v[2]=(float)obs.interaction();
+        v[3]=(float)Math.min(4,obs.millis()/Math.max(1,budget));
+        v[4]=nodes/500f;v[5]=(float)Math.min(1,Math.log1p(parameters)/18);
+        v[6]=(float)obs.fitness(budget);v[7]=obs.ticks()/(float)WINDOW;
+        if(history!=null)System.arraycopy(history,0,v,8,Math.min(history.length,v.length-8));
+        return v;
+    }
+    static float[] vote(float[] input){
+        float[] out=new float[Mutation.values().length];
+        if(input==null||input.length==0)return out;
+        int[] count=new int[out.length];
+        for(int i=0;i<input.length;i++)if(Float.isFinite(input[i])){
+            int j=i%out.length;out[j]+=(float)Math.tanh(input[i]);count[j]++;
+        }
+        for(int j=0;j<out.length;j++)if(count[j]>0)out[j]/=count[j];
+        return out;
+    }
+    static float[] votes(List<Engine.Node> nodes,Engine.Frame frame){
+        float[] out=new float[Mutation.values().length];int count=0;
+        for(var n:nodes)if(n.kind().equals(ACTUATOR)&&!frame.errors().containsKey(n.id())){
+            float[] v=frame.values().get(n.id());if(v==null||v.length!=out.length)continue;
+            for(int i=0;i<out.length;i++)if(Float.isFinite(v[i]))out[i]+=Math.max(-1,Math.min(1,v[i]));
+            count++;
+        }
+        if(count>0)for(int i=0;i<out.length;i++)out[i]/=count;
+        return out;
+    }
     /** Explore every available operator, then favor those that earned reward.
      * Unavailable mutations are counted too, so impossible operations do not
      * monopolize the next experiment. All decisions remain outside the graph. */
@@ -27,7 +59,8 @@ final class GraphEvolution {
         final EnumMap<Mutation,Integer> attempts=new EnumMap<>(Mutation.class);
         final EnumMap<Mutation,Double> gains=new EnumMap<>(Mutation.class);
         final ArrayDeque<Result> journal=new ArrayDeque<>();
-        Mutation choose(boolean room,Random random){
+        Mutation choose(boolean room,Random random){return choose(room,random,null);}
+        Mutation choose(boolean room,Random random,float[] votes){
             Mutation best=null;double highest=Double.NEGATIVE_INFINITY;
             int total=attempts.values().stream().mapToInt(Integer::intValue).sum();
             for(Mutation m:Mutation.values()){
@@ -36,6 +69,7 @@ final class GraphEvolution {
                 double score=n==0?10+random.nextDouble():gains.getOrDefault(m,0.0)/n+
                     .12*Math.sqrt(Math.log(total+2.0)/n)+random.nextDouble()*.005;
                 if(!room&&m==Mutation.CONDENSE)score+=.08;
+                if(votes!=null&&m.ordinal()<votes.length&&Float.isFinite(votes[m.ordinal()]))score+=.25*Math.max(-1,Math.min(1,votes[m.ordinal()]));
                 if(score>highest){highest=score;best=m;}
             }
             return best;
@@ -47,7 +81,7 @@ final class GraphEvolution {
             while(journal.size()>100)journal.removeFirst();
         }
         String report(){
-            StringBuilder b=new StringBuilder("Mutation results (this session)\n");
+            StringBuilder b=new StringBuilder("Mutation results (project)\n");
             for(Mutation m:Mutation.values()){
                 int n=attempts.getOrDefault(m,0);
                 b.append(String.format(Locale.ROOT,"%s: %d attempts, mean gain %+.4f%n",m,n,n==0?0:gains.getOrDefault(m,0.0)/n));
@@ -57,6 +91,42 @@ final class GraphEvolution {
                 var e=it.next();b.append(String.format(Locale.ROOT,"%s · %s · %s (%+.4f)%n",e.mutation(),e.description(),e.outcome(),e.delta()));
             }
             return b.toString();
+        }
+        float[] signals(){
+            float[] v=new float[2*Mutation.values().length];
+            for(Mutation m:Mutation.values()){
+                int n=attempts.getOrDefault(m,0),i=m.ordinal()*2;
+                v[i]=(float)Math.min(1,Math.log1p(n)/10);
+                v[i+1]=n==0?0:(float)(gains.getOrDefault(m,0.0)/n);
+            }
+            return v;
+        }
+        void save(Properties p){
+            for(Mutation m:Mutation.values()){
+                p.setProperty("evolution."+m+".attempts",Integer.toString(attempts.getOrDefault(m,0)));
+                p.setProperty("evolution."+m+".gain",Double.toString(gains.getOrDefault(m,0.0)));
+            }
+            p.setProperty("evolution.journal.size",Integer.toString(journal.size()));int i=0;
+            for(Result e:journal){
+                String k="evolution.journal."+i+++".";
+                p.setProperty(k+"mutation",e.mutation().name());p.setProperty(k+"description",e.description());
+                p.setProperty(k+"outcome",e.outcome());p.setProperty(k+"delta",Double.toString(e.delta()));
+            }
+        }
+        void load(Properties p){
+            clear();
+            for(Mutation m:Mutation.values())try{
+                int n=Integer.parseInt(p.getProperty("evolution."+m+".attempts","0"));
+                double g=Double.parseDouble(p.getProperty("evolution."+m+".gain","0"));
+                if(n>0&&n<1_000_000_000&&Double.isFinite(g)&&Math.abs(g)<=n){attempts.put(m,n);gains.put(m,g);}
+            }catch(IllegalArgumentException ignored){}
+            int size=0;try{size=Math.max(0,Math.min(100,Integer.parseInt(p.getProperty("evolution.journal.size","0"))));}catch(NumberFormatException ignored){}
+            for(int i=0;i<size;i++)try{
+                String k="evolution.journal."+i+".";
+                Mutation m=Mutation.valueOf(p.getProperty(k+"mutation",""));
+                double d=Double.parseDouble(p.getProperty(k+"delta","0"));
+                if(Double.isFinite(d))journal.addLast(new Result(m,p.getProperty(k+"description",""),p.getProperty(k+"outcome",""),Math.max(-1,Math.min(1,d))));
+            }catch(IllegalArgumentException ignored){}
         }
         void clear(){attempts.clear();gains.clear();journal.clear();}
     }
