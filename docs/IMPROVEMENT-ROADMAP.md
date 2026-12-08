@@ -13,7 +13,7 @@ Opened 2026-12-07 Pacific from repository review at 9d13620359a441800117d2f09fef
 | M05 | P1 | Supervisor | OPEN | Colony dependency bottlenecks and repeated failure escalation |
 | M06 | P1 | Consolidation + Play | OPEN | Material exchange contract and next actual consumers |
 | M07 | P1 | Consolidation | OPEN | Whole-checkout compilation and test inventory |
-| M08 | P1 | Ganglion / Play | OPEN | Separate repair from randomized topology exploration |
+| M08 | P1 | Ganglion / Play | IN PROGRESS | Separate repair from randomized topology exploration |
 | M09 | P2 | Ganglion / Consolidation | OPEN | Measure and reduce tick overhead |
 | M10 | P2 | Consolidation | OPEN | Shared workspace, docking and persistence conventions |
 | M11 | P2 | Play | OPEN | Launcher discoverability and clear unavailable instruments |
@@ -97,3 +97,8 @@ Review the latest available management projection before deciding. Historical di
 ## M14 — Documentation
 
 Maintain an architecture map, how-to guide, material and lifecycle contracts, operational colony guide, and per-instrument documentation. Each new or changed feature must update relevant contract, provenance, limits and verification. Avoid replacing source truth with speculative documentation. [README.md](../README.md) and [DOCUMENTATION.md](DOCUMENTATION.md) are navigation entrypoints.
+
+
+### Concurrent Ganglion development reconciliation (2026-12-07)
+
+While these documents were being committed, the Ganglion workstream landed cefd30f9ca376c7965dcc5a2764c7e17cb60003b (living Conv2D surfaces and stochastic graph anatomy). GraphRewire.java now provides randomized recomposition of existing nodes, competition-based source selection and locality/community biases; Ganglion.rewireGraph stores previous wiring. SignalSurface.java provides bounded 16x64 input surfaces, up to four inputs and sixteen filters; the editor renders larger Conv2D surfaces. M08 is therefore IN PROGRESS, not a request to create another rewiring implementation. Outstanding acceptance: validate multiple proposals, actual edge/fanout diversity, compatible outputs, undo, deterministic replay if useful and performance on the user's machine. Do not claim this concurrent commit was authored or tested by the documentation workstream. M09 remains open.
