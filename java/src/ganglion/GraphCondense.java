@@ -121,7 +121,9 @@ final class GraphCondense {
         Set<String> removed=new HashSet<>(),protect=new HashSet<>(protectedIds);
         int count=0;long ops=0,parameters=0;double similarity=1;
         for(int i=0;i<Math.min(MAX_PASSES,Math.max(1,limit));i++){
-            Result r=attempt(nodes,weights,selection,protect,history,minimum,optimize);
+            Result r=prune(nodes,weights,selection,protect,history,minimum,optimize.equals("Prune"));
+            Result compress=attempt(nodes,weights,selection,protect,history,minimum,optimize.equals("Prune")?"Nodes":optimize);
+            if(compress!=null&&better(compress,r,optimize.equals("Prune")?"Nodes":optimize))r=compress;
             if(r==null)break;
             Set<String> affected=new HashSet<>(r.removed());affected.addAll(r.weights().keySet());
             for(String id:affected){LinearLayer old=weights.get(id);if(old!=null)parameters+=old.weights.length;}
@@ -131,6 +133,67 @@ final class GraphCondense {
             removed.addAll(r.removed());protect.addAll(affected);count++;similarity=Math.min(similarity,r.similarity());
         }
         return count==0?null:new Batch(nodes,Map.copyOf(changed),Set.copyOf(removed),ops,parameters,similarity,count);
+    }
+    /** A graph with explicit output roots has a meaningful liveness boundary.
+     * Unconnected trainable leaves outside it are dead computations, not low activity. */
+    static Set<String> live(List<Engine.Node> nodes,Set<String> protectedIds){
+        Set<String> roots=new HashSet<>(protectedIds);
+        boolean explicit=nodes.stream().anyMatch(n->Set.of("Observe","Mixer","Muscle Output").contains(n.kind())
+            ||n.kind().equals("WAV")&&n.input()!=null);
+        if(!explicit)return GraphFixer.index(nodes).keySet();
+        for(var n:nodes)if(!Engine.trainable(n.kind()))roots.add(n.id());
+        Map<String,Engine.Node> index=GraphFixer.index(nodes);
+        ArrayDeque<String> pending=new ArrayDeque<>(roots);Set<String> seen=new HashSet<>();
+        while(!pending.isEmpty()){
+            String id=pending.removeFirst();if(!seen.add(id))continue;
+            var n=index.get(id);if(n==null)continue;
+            if(n.input()!=null)pending.add(n.input());pending.addAll(n.extraInputs());
+            for(String ref:new String[]{n.learning().reward(),n.learning().mutation()})if(ref!=null)pending.add(Engine.refNode(ref));
+        }
+        return seen;
+    }
+    static Result prune(List<Engine.Node> nodes,Map<String,LinearLayer> weights,Set<String> selection,
+                        Set<String> protectedIds,List<Map<String,Sample>> history,double minimum,boolean allowDead)throws IOException{
+        Set<String> live=live(nodes,protectedIds);Result best=null;
+        for(var n:nodes){
+            if(!plain(n)||protectedIds.contains(n.id())||!selection.isEmpty()&&!selection.contains(n.id()))continue;
+            LinearLayer l=weights.get(n.id());if(l==null||!l.kind.equals(n.kind())||l.units!=n.units())continue;
+            long ops=(long)l.channels*l.units*l.taps;
+            var consumers=nodes.stream().filter(other->references(other,n.id())).toList();
+            if(allowDead&&!live.contains(n.id())&&consumers.isEmpty()){
+                var next=GraphPrune.remove(nodes,Set.of(n.id())).nodes();
+                var candidate=new Result(next,Map.of(),Set.of(n.id()),ops,0,1,"Dead branch");
+                if(better(candidate,best,"Compute"))best=candidate;
+                continue;
+            }
+            // Bypass only a shape-preserving Dense operation; no implicit
+            // convolution reshapes, memory changes, or reward-edge rewrites.
+            if(!l.kind.equals("Dense")||l.channels!=l.units||l.channels>MAX_CHANNELS||consumers.isEmpty()
+                ||!dataOnly(nodes,n.id())||Engine.argumentRoot(n.id(),GraphFixer.index(nodes))!=null)continue;
+            if(consumers.stream().anyMatch(c->Objects.equals(c.input(),n.input())||c.extraInputs().contains(n.input())
+                ||protectedIds.contains(c.id())))continue;
+            double score=identityScore(l,rows(history,n.input(),l.channels,1));
+            if(score<minimum)continue;
+            ArrayList<Engine.Node> next=new ArrayList<>();
+            for(var other:nodes){
+                if(other.id().equals(n.id()))continue;
+                if(Objects.equals(other.input(),n.id()))other=other.wire(n.input());
+                if(other.extraInputs().contains(n.id()))other=other.extras(other.extraInputs().stream().map(id->id.equals(n.id())?n.input():id).toList());
+                next.add(other);
+            }
+            var candidate=new Result(List.copyOf(next),Map.of(),Set.of(n.id()),ops,0,score,"Validated bypass");
+            if(better(candidate,best,"Compute"))best=candidate;
+        }
+        return best;
+    }
+    static double identityScore(LinearLayer l,float[] observed)throws IOException{
+        int c=l.channels;double score=1;Random rng=new Random(891);
+        for(double scale:new double[]{.01,.1,1,4}){
+            float[] x=new float[c*16];for(int i=0;i<x.length;i++)x[i]=(float)(scale*rng.nextGaussian());
+            score=Math.min(score,similarity(x,l.evaluate(x,new LinearLayer.Spec("Dense",c,c,16,new int[]{16,c})).values()));
+        }
+        if(observed.length>0)score=Math.min(score,similarity(observed,eval(observed,c,l)));
+        return score;
     }
     /** Reconstruct a removed output channel in kernel space and transfer its
      * contribution into every downstream tap. No spatial flattening. */
@@ -269,7 +332,7 @@ final class GraphCondense {
     }
     static boolean better(Result a,Result b,String optimize){
         if(b==null)return true;
-        if(optimize.equals("Nodes")&&a.removed().size()!=b.removed().size())return a.removed().size()>b.removed().size();
+        if((optimize.equals("Nodes")||optimize.equals("Prune"))&&a.removed().size()!=b.removed().size())return a.removed().size()>b.removed().size();
         return a.before()-a.after()>b.before()-b.after();
     }
 }

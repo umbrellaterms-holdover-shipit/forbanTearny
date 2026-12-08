@@ -47,6 +47,25 @@ public class GanglionTest {
             var reduction=GraphCondense.attempt(List.of(source,an,bn,node("co","Observe","cb")),Map.of("ca",first,"cb",second),Set.of(),Set.of(),List.of(),.999,"Compute");
             check(reduction!=null&&reduction.weights().get("ca").units==2&&reduction.after()<reduction.before());
         }
+        var identity=node("identity","Dense","s").config(2,"linear","",false);
+        var eye=GraphCondense.dense(2,2,new float[]{1,0,0,1,0,0});
+        var constant=GraphCondense.dense(2,2,new float[]{0,0,0,0,.5f,.5f});
+        var out=node("out","Observe","identity");
+        var bypass=GraphCondense.prune(List.of(source,identity,out),Map.of("identity",eye),Set.of(),Set.of(),List.of(),.999,true);
+        check(bypass!=null&&bypass.removed().equals(Set.of("identity"))&&GraphFixer.index(bypass.nodes()).get("out").input().equals("s"));
+        check(GraphCondense.prune(List.of(source,identity,out),Map.of("identity",constant),Set.of(),Set.of(),List.of(),.999,true)==null);
+        check(GraphCondense.prune(List.of(source,identity,out),Map.of("identity",eye),Set.of(),Set.of("identity"),List.of(),.999,true)==null);
+        var dead=node("dead","Dense","s").config(2,"linear","",false);
+        var deadGraph=List.of(source,out.wire("s"),dead);
+        check(GraphCondense.prune(deadGraph,Map.of("dead",constant),Set.of(),Set.of(),List.of(),.999,false)==null);
+        check(GraphCondense.prune(deadGraph,Map.of("dead",constant),Set.of(),Set.of(),List.of(),.999,true).removed().equals(Set.of("dead")));
+        check(GraphCondense.prune(List.of(source,dead),Map.of("dead",constant),Set.of(),Set.of(),List.of(),.999,true)==null);
+        check(GraphCondense.prune(deadGraph,Map.of("dead",constant),Set.of(),Set.of("dead"),List.of(),.999,true)==null);
+        check(Ganglion.automaticScope(nodes,0).isEmpty());
+        var big=new ArrayList<Engine.Node>();
+        for(int i=0;i<50;i++)big.add(node("auto"+i,"Dense",i==0?null:"auto"+(i-1)));
+        check(Ganglion.automaticScope(big,12).containsAll(Set.of("auto11","auto12","auto23")));
+        check(Ganglion.automaticScope(big,12).size()==13);
         check(GraphHistory.layoutOnly(nodes,List.of(source,a.move(10,12),b,output)));
         check(!GraphHistory.layoutOnly(nodes,List.of(source,b,output)));
         try(Engine engine=new Engine()){
