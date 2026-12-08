@@ -6,6 +6,41 @@ import java.io.IOException;
 public class GanglionTest {
     static void check(boolean c){if(!c)throw new AssertionError();}
     static Engine.Node node(String id,String kind,String input){return new Engine.Node(id,kind,0,0,32,"tanh","",false,input);}
+    static void selfImprovement()throws Exception{
+        int n=GraphEvolution.WINDOW;
+        var base=new GraphEvolution.Observation(1,n,1,.2,50);
+        check(GraphEvolution.wins(base,new GraphEvolution.Observation(2,n,1,.2,20),50));
+        check(!GraphEvolution.wins(base,new GraphEvolution.Observation(2,n,1,.2,60),50));
+        check(!GraphEvolution.wins(base,new GraphEvolution.Observation(2,n,.9,1,1),50));
+        check(!GraphEvolution.wins(base,new GraphEvolution.Observation(2,n-1,1,1,1),50));
+        var policy=new GraphEvolution.Policy();var random=new Random(4);
+        var tried=EnumSet.noneOf(GraphEvolution.Mutation.class);
+        for(int i=0;i<GraphEvolution.Mutation.values().length;i++){
+            var m=policy.choose(true,random);check(tried.add(m));
+            policy.record(m,"test","tested",m==GraphEvolution.Mutation.CONDENSE?.5:-.5);
+        }
+        check(policy.choose(true,random)==GraphEvolution.Mutation.CONDENSE);
+        check(policy.choose(false,random)!=GraphEvolution.Mutation.GROW);
+        var ledger=new GraphReward.Ledger();
+        var mic=node("mic","Microphone",null);
+        var graph=List.of(mic);
+        for(int i=0;i<n;i++)ledger.tick(graph,Map.of("mic",new float[]{0}),Map.of(),100);
+        for(int i=0;i<n;i++)ledger.tick(graph,Map.of("mic",new float[]{.1f}),Map.of(),10);
+        check(ledger.observation.ticks()==n&&Math.abs(ledger.observation.millis()-10)<1e-8);
+        check(ledger.observation.interaction()>.9);
+        long epoch=ledger.observation.epoch();ledger.reset();
+        check(ledger.observation.ticks()==0&&ledger.observation.epoch()!=epoch);
+        var layer=node("layer","Dense","mic").config(2,"linear","",false);
+        var weights=GraphCondense.dense(2,2,new float[]{1,0,0,1,0,0});
+        var f=new Engine.Frame(Map.of("mic",new float[]{.1f,.2f}),Map.of("mic",new int[]{1,2}),Map.of(),10,1);
+        var original=List.of(mic,layer);
+        var proposal=GraphEvolution.propose(original,Map.of("layer",weights),f,Set.of(),GraphEvolution.Mutation.WEIGHTS,random);
+        check(proposal!=null&&proposal.nodes().equals(original)&&!Arrays.equals(weights.weights,proposal.weights().get("layer").weights));
+        check(Arrays.equals(weights.weights,new float[]{1,0,0,1,0,0}));
+        check(GraphEvolution.propose(original,Map.of("layer",weights),f,Set.of("layer"),GraphEvolution.Mutation.WEIGHTS,random)==null);
+        var rate=GraphEvolution.propose(original,Map.of("layer",weights),f,Set.of(),GraphEvolution.Mutation.RATE,random);
+        check(rate!=null&&rate.nodes().get(1).learning().rate()!=layer.learning().rate());
+    }
     static void condensationAndHistory()throws Exception{
         var source=node("s","File",null).config(2,"linear","",false);
         var a=node("a","Dense","s").config(4,"linear","",false);
@@ -1087,6 +1122,7 @@ public class GanglionTest {
     }
     public static void main(String[] args)throws Exception{
         bulkInspector();
+        selfImprovement();
         condensationAndHistory();
         connectivityAndSelection();
         automaticFeedback();
