@@ -109,6 +109,8 @@ final class GraphGrowth {
             case "Conv1D"->in==null?null:new int[]{in[0],n.units()};case "Conv2D"->{var c=SurfaceArt.config(n);yield new int[]{c.height(),c.width(),n.units()};}
             case "GRU"->in==null?null:new int[]{n.units()};
             case "Audio Mix"->in==null?null:new int[]{in[0]};
+            case "Self Sense"->new int[]{1,GraphEvolution.SENSE_SIZE};
+            case "Mutation Vote"->new int[]{GraphEvolution.Mutation.values().length};
             case "RMS"->new int[]{1};
             case "Observe","Gain"->in;
             default->null;
