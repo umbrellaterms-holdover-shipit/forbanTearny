@@ -13,7 +13,7 @@ final class GraphEvolution {
         return baseline.ticks()>=WINDOW&&candidate.ticks()>=WINDOW
             &&candidate.rate()>baseline.rate()+.005;
     }
-    enum Mutation { CONDENSE, GROW, REWIRE, RATE, CADENCE }
+    enum Mutation { CONDENSE, GROW, REWIRE, WEIGHTS, RATE, CADENCE }
     record Observation(long epoch,long ticks,double health,double interaction,double millis){
         double fitness(double budget){
             return health+interaction-.12*Math.log1p(Math.max(0,millis)/Math.max(1,budget));
@@ -68,13 +68,22 @@ final class GraphEvolution {
     static Candidate propose(List<Engine.Node> nodes,Map<String,LinearLayer> weights,Engine.Frame frame,Set<String> protect,
                              Mutation mutation,Random random)throws IOException{
         if(mutation==Mutation.CONDENSE)return null;
-        if(mutation==Mutation.RATE||mutation==Mutation.CADENCE){
+        if(mutation==Mutation.WEIGHTS||mutation==Mutation.RATE||mutation==Mutation.CADENCE){
             var eligible=new ArrayList<Engine.Node>();
             for(var n:nodes)if(Engine.trainable(n.kind())&&n.learning().enabled()&&!protect.contains(n.id())
                 &&!frame.errors().containsKey(n.id())&&weights.containsKey(n.id()))eligible.add(n);
             Collections.shuffle(eligible,random);
             for(var n:eligible){
                 var l=n.learning();double rate=l.rate();int cadence=l.every();
+                if(mutation==Mutation.WEIGHTS){
+                    LinearLayer old=weights.get(n.id());float[] changed=old.weights.clone();
+                    if(changed.length==0)continue;
+                    int count=Math.min(128,changed.length),start=random.nextInt(changed.length-count+1);
+                    for(int i=start;i<start+count;i++)changed[i]+=(float)(Math.max(-1,Math.min(1,random.nextGaussian()))*rate);
+                    int[] shape=old.kind.equals("Conv2D")?new int[]{1,1,old.units}:new int[]{old.units};
+                    var replacement=new LinearLayer(new LinearLayer.Spec(old.kind,old.channels,old.units,1,shape),changed);
+                    return new Candidate(List.copyOf(nodes),Map.of(n.id(),replacement),"Explore delayed weight learning in "+n.kind());
+                }
                 if(mutation==Mutation.RATE)rate=Math.max(.0001,Math.min(1,rate*(random.nextBoolean()?1.5:1/1.5)));
                 else cadence=Math.max(1,Math.min(1000,(int)Math.round(cadence*(random.nextBoolean()?1.5:1/1.5))));
                 if(rate==l.rate()&&cadence==l.every())continue;
