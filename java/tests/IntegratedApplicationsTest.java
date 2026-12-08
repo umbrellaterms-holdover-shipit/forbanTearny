@@ -98,7 +98,7 @@ public final class IntegratedApplicationsTest {
             var o=IntegratedApplications.prepare(root,IntegratedApplications.App.OVERTONE,jdk);
             check(o.original().equals(root.toRealPath()),"Overtone child working directory supports shared telemetry");
             check(IntegratedApplications.libraries(o,false).isEmpty()&&IntegratedApplications.libraries(o,true).isEmpty(),"Overtone must not load merged jars");
-            check(IntegratedApplications.sources(o).size()==6,"Overtone source and canonical telemetry");
+            check(IntegratedApplications.sources(o).size()==8&&IntegratedApplications.sources(o).contains(root.resolve("java/src/capabilities/MaterialAudio.java"))&&IntegratedApplications.sources(o).contains(root.resolve("java/src/capabilities/MaterialShelf.java")),"Overtone source, canonical telemetry and material exchange");
             var audio=IntegratedApplications.open(o);
             check(audio.rebuilt()&&audio.process().waitFor(10,TimeUnit.SECONDS)&&audio.process().exitValue()==0,"Overtone isolated fixture launch");
             check(Files.readString(audio.log()).contains("overtone fixture"),"Overtone main selected");
