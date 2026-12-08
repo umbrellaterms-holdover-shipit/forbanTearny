@@ -80,7 +80,7 @@ public final class KeflexAtlas extends JPanel {
         JToggleButton runClock=new JToggleButton("Run");AtlasChrome.style(runClock);runClock.addActionListener(e->act("atlas-feedback-run",()->{if(runClock.isSelected())clock.start();else clock.stop();}));
         dock.add(AtlasChrome.section("FEEDBACK",AtlasChrome.button("Step",()->act("atlas-feedback-step",this::tickFeedback)),runClock,AtlasChrome.button("Reset",()->act("atlas-feedback-reset",this::resetFeedback)),AtlasChrome.button("Timing",this::timing)));
         JPanel palette=AtlasChrome.row();JButton all=AtlasChrome.button("+ Lens",()->{});all.addActionListener(e->lensMenu(all));palette.add(all);
-        for(var lens:List.of(KeflexLenses.Lens.ANATOMY,KeflexLenses.Lens.TURTLE,KeflexLenses.Lens.PLANES,KeflexLenses.Lens.UNIFORM,KeflexLenses.Lens.RGB,KeflexLenses.Lens.SPECTRUM)){
+        for(var lens:List.of(KeflexLenses.Lens.ANATOMY,KeflexLenses.Lens.TURTLE,KeflexLenses.Lens.PLANES,KeflexLenses.Lens.UNIFORM,KeflexLenses.Lens.RGB,KeflexLenses.Lens.SPECTRUM,KeflexLenses.Lens.SPACE_WALK,KeflexLenses.Lens.HEIGHT_FIELD,KeflexLenses.Lens.VOXEL_FIELD)){
             JLabel tile=AtlasChrome.grip(lens.toString());tile.setToolTipText("Click to add a tab; drag to any pane edge to split.");bindDrag(tile,null,lens);palette.add(tile);
         }
         JPanel strips=new JPanel(new BorderLayout(0,0));strips.setOpaque(false);strips.add(AtlasChrome.strip(dock),BorderLayout.NORTH);strips.add(AtlasChrome.strip(palette),BorderLayout.SOUTH);
@@ -223,7 +223,7 @@ public final class KeflexAtlas extends JPanel {
         }
         Group g=(Group)node;List<Object> tabs=new ArrayList<>();
         for(int i=0;i<g.getTabCount();i++){Pane p=(Pane)g.getComponentAt(i);
-            tabs.add(Map.ofEntries(Map.entry("id",p.id),Map.entry("lens",p.lens.name()),Map.entry("source",p.source==null?0:p.source.id),Map.entry("encoding",p.encoding.name()),Map.entry("bank",p.bank),Map.entry("delay",p.delayed),Map.entry("localOffset",p.localOffset),Map.entry("localCount",p.localCount),Map.entry("mixMode",p.mixMode.name()),Map.entry("second",p.second==null?0:p.second.id),Map.entry("secondBank",p.secondBank),Map.entry("mixLength",p.mixLength),Map.entry("mixWeight",p.mixWeight),Map.entry("gain",p.gain),Map.entry("trace",p.plot.trace.limit()),Map.entry("traceDecay",p.plot.decay),Map.entry("sensitivity",p.plot.sensitivity),Map.entry("fit",p.plot.fit),Map.entry("palette",p.plot.palette.name()),Map.entry("trailMode",p.plot.trailMode.name()),Map.entry("outputMode",p.outputMode.name()),Map.entry("historyLength",p.history.limit())));
+            tabs.add(Map.ofEntries(Map.entry("id",p.id),Map.entry("lens",p.lens.name()),Map.entry("source",p.source==null?0:p.source.id),Map.entry("encoding",p.encoding.name()),Map.entry("bank",p.bank),Map.entry("delay",p.delayed),Map.entry("localOffset",p.localOffset),Map.entry("localCount",p.localCount),Map.entry("mixMode",p.mixMode.name()),Map.entry("second",p.second==null?0:p.second.id),Map.entry("secondBank",p.secondBank),Map.entry("mixLength",p.mixLength),Map.entry("mixWeight",p.mixWeight),Map.entry("gain",p.gain),Map.entry("trace",p.plot.trace.limit()),Map.entry("traceDecay",p.plot.decay),Map.entry("sensitivity",p.plot.sensitivity),Map.entry("fit",p.plot.fit),Map.entry("palette",p.plot.palette.name()),Map.entry("trailMode",p.plot.trailMode.name()),Map.entry("outputMode",p.outputMode.name()),Map.entry("historyLength",p.history.limit()),Map.entry("space",p.space==null?Map.of():Map.of("yaw",p.space.yaw,"pitch",p.space.pitch,"zoom",p.space.zoom,"panX",p.space.panX,"panY",p.space.panY,"threshold",p.space.threshold,"slice",p.space.slice,"wire",p.space.wire))));
         }
         return Map.of("tabs",tabs,"selected",Math.max(0,g.getSelectedIndex()));
     }
@@ -262,6 +262,11 @@ public final class KeflexAtlas extends JPanel {
             if(p.bank<0||p.bank>2||p.localOffset< -1||p.localCount!=0&&(p.localCount<16||p.localCount>512))throw new IllegalArgumentException("Bad lens controls");
             p.outputMode=t.containsKey("outputMode")?AtlasHistory.Mode.valueOf((String)t.get("outputMode")):AtlasHistory.Mode.CURRENT;
             p.history.limit(t.containsKey("historyLength")?number(t.get("historyLength")):16);
+            if(p.space!=null&&t.get("space") instanceof Map<?,?> s&&!s.isEmpty()){
+                p.space.yaw=((Number)s.get("yaw")).doubleValue();p.space.pitch=Math.max(-1.55,Math.min(1.55,((Number)s.get("pitch")).doubleValue()));
+                p.space.zoom=Math.max(.15,Math.min(12,((Number)s.get("zoom")).doubleValue()));p.space.panX=((Number)s.get("panX")).doubleValue();p.space.panY=((Number)s.get("panY")).doubleValue();
+                p.space.threshold=Math.max(0,Math.min(1,((Number)s.get("threshold")).doubleValue()));p.space.slice=Math.max(-1,number(s.get("slice")));p.space.wire=Boolean.TRUE.equals(s.get("wire"));
+            }
             p.plot.trace.limit(t.containsKey("trace")?number(t.get("trace")):0);
             p.plot.decay=t.containsKey("traceDecay")?((Number)t.get("traceDecay")).doubleValue():.13;
             p.plot.sensitivity=t.containsKey("sensitivity")?((Number)t.get("sensitivity")).doubleValue():1;
@@ -384,7 +389,7 @@ public final class KeflexAtlas extends JPanel {
     }
     private final class Pane extends JPanel{
         final int id;final KeflexLenses.Lens lens;final Plot plot=new Plot();final JLabel caption=new JLabel();
-        final AtlasCreatureCanvas creature;
+        final AtlasCreatureCanvas creature;final AtlasSpaceCanvas space;
         final AtlasHistory history=new AtlasHistory();AtlasHistory.Mode outputMode=AtlasHistory.Mode.CURRENT;
         JDialog outputDialog;Plot outputPreview;JLabel outputInfo;
         final JButton sourceButton=new JButton("Source");final JToggleButton pin=new JToggleButton("Pin"),draw=new JToggleButton("Draw");
@@ -394,8 +399,12 @@ public final class KeflexAtlas extends JPanel {
         AtlasMix.Mode mixMode=AtlasMix.Mode.SINGLE;Pane second;int secondBank=1,mixLength=1024;double mixWeight=.5,gain=1;
         boolean pinned;byte[] pinnedBytes;int pinnedOffset,pinnedCount;String pinnedText;
         Pane(KeflexLenses.Lens lens,int id){
-            super(new BorderLayout(4,4));this.lens=lens;this.id=id;creature=lens==KeflexLenses.Lens.ANATOMY?new AtlasCreatureCanvas(index->{if(group!=null)select(group);UsageTelemetry.nativeInput(frame);act("atlas-creature-poke",()->status.setText("Organ "+index+" pulsed"));}):null;setMinimumSize(new Dimension(90,60));setBackground(AtlasChrome.PANEL);
-            JPanel bar=AtlasChrome.row();AtlasChrome.style(sourceButton);AtlasChrome.style(pin);AtlasChrome.style(draw);bar.add(sourceButton);bar.add(pin);JButton mixButton=AtlasChrome.button("Mix",this::editMix);mixButton.setToolTipText("Combine a second live source, mask or amplify bytes");bar.add(mixButton);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");AtlasChrome.style(out);AtlasChrome.style(params);bar.add(params);if(creature==null){bar.add(draw);bar.add(AtlasChrome.button("View ▾",this::visualMenu));}
+            super(new BorderLayout(4,4));this.lens=lens;this.id=id;creature=lens==KeflexLenses.Lens.ANATOMY?new AtlasCreatureCanvas(index->{if(group!=null)select(group);UsageTelemetry.nativeInput(frame);act("atlas-creature-poke",()->status.setText("Organ "+index+" pulsed"));}):null;
+            AtlasSpatial.Shape shape=switch(lens){case SPACE_WALK->AtlasSpatial.Shape.WALK;case SPACE_CLOUD->AtlasSpatial.Shape.CLOUD;case HEIGHT_FIELD->AtlasSpatial.Shape.TERRAIN;case VOXEL_FIELD->AtlasSpatial.Shape.VOLUME;default->null;};
+            space=shape==null?null:new AtlasSpaceCanvas(shape,()->{if(group!=null)select(group);UsageTelemetry.nativeInput(frame);});
+            setMinimumSize(new Dimension(90,60));setBackground(AtlasChrome.PANEL);
+            JPanel bar=AtlasChrome.row();AtlasChrome.style(sourceButton);AtlasChrome.style(pin);AtlasChrome.style(draw);bar.add(sourceButton);bar.add(pin);JButton mixButton=AtlasChrome.button("Mix",this::editMix);mixButton.setToolTipText("Combine a second live source, mask or amplify bytes");bar.add(mixButton);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");AtlasChrome.style(out);AtlasChrome.style(params);bar.add(params);if(creature==null&&space==null){bar.add(draw);bar.add(AtlasChrome.button("View ▾",this::visualMenu));}
+            if(space!=null){bar.add(AtlasChrome.button("Fit",()->act("atlas-fit",space::fit)));bar.add(AtlasChrome.button("Space ▾",this::spaceMenu));}
             if(creature!=null){
                 JToggleButton living=new JToggleButton("Alive",true);AtlasChrome.style(living);living.addActionListener(e->act("atlas-creature-alive",()->creature.animate(living.isSelected())));bar.add(living);
                 bar.add(AtlasChrome.button("Fit",()->act("atlas-fit",creature::fit)));
@@ -406,7 +415,7 @@ public final class KeflexAtlas extends JPanel {
             draw.setToolTipText("Freeze and draw on a line or grid; right button erases grid cells. Turn off to restore live interpretation.");
             draw.addActionListener(e->act("atlas-draw-mode",()->{if(draw.isSelected())beginEdit();else{endEdit();KeflexAtlas.this.refresh();}}));
             params.addActionListener(e->editParameters());
-            add(AtlasChrome.strip(bar),BorderLayout.NORTH);add(creature==null?plot:creature,BorderLayout.CENTER);caption.setBorder(Theme.inset(5));caption.setForeground(Theme.MUTED);add(caption,BorderLayout.SOUTH);
+            add(AtlasChrome.strip(bar),BorderLayout.NORTH);add(creature!=null?creature:space!=null?space:plot,BorderLayout.CENTER);caption.setBorder(Theme.inset(5));caption.setForeground(Theme.MUTED);add(caption,BorderLayout.SOUTH);
             sourceButton.addActionListener(e->{
                 JPopupMenu m=new JPopupMenu();
                 for(int k=0;k<3;k++){final int b=k;JMenuItem item=new JMenuItem("Specimen "+(char)('A'+k));item.addActionListener(a->act("atlas-route",()->route(this,null,false,b)));m.add(item);}
@@ -562,6 +571,19 @@ public final class KeflexAtlas extends JPanel {
             }
             previousIndex=idx;previousValue=value;plot.repaint();
         }
+        void spaceMenu(){
+            if(space==null)return;
+            JPanel body=new JPanel(new GridLayout(0,1,4,4));
+            JCheckBox wire=new JCheckBox("Wireframe",space.wire);wire.setEnabled(space.shape==AtlasSpatial.Shape.TERRAIN||space.shape==AtlasSpatial.Shape.VOLUME);body.add(wire);
+            JSlider threshold=new JSlider(0,100,(int)Math.round(space.threshold*100));threshold.setMajorTickSpacing(25);threshold.setPaintLabels(true);
+            JSpinner slice=new JSpinner(new SpinnerNumberModel(Math.max(-1,Math.min(space.slice,space.side()-1)),-1,Math.max(0,space.side()-1),1));
+            if(space.shape==AtlasSpatial.Shape.VOLUME){body.add(Theme.caption("Minimum density (%) · display only"));body.add(threshold);body.add(Theme.caption("Depth slice (-1 shows all)"));body.add(slice);}
+            Runnable apply=()->{space.wire=wire.isSelected();space.threshold=threshold.getValue()/100.0;space.slice=(int)slice.getValue();space.repaint();};
+            wire.addActionListener(e->apply.run());threshold.addChangeListener(e->apply.run());slice.addChangeListener(e->apply.run());
+            JDialog d=new JDialog(frame,"Lens "+id+" / spatial display",false);d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+            body.add(AtlasChrome.button("Reset camera",()->act("atlas-fit",space::fit)));body.setBorder(Theme.inset(10));d.setContentPane(body);d.pack();d.setLocationRelativeTo(this);
+            d.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){act("atlas-space-settings",()->{});}});d.setVisible(true);
+        }
         void recordHistory(){
             if(plot.view!=null)history.capture(plot.view);
         }
@@ -643,11 +665,12 @@ public final class KeflexAtlas extends JPanel {
                 if(creature==null)plot.capture();
                 recordHistory();
                 if(creature!=null)creature.install(bytes,at);
+                if(space!=null)space.install(plot.view);
                 caption.setText((pinned?"Pinned · ":"")+(mixMode!=AtlasMix.Mode.SINGLE||gain!=1?mixMode+" · "+bytes.length+" B · ":"")+plot.view.note());caption.setToolTipText(caption.getText());
                 if(outputMode!=AtlasHistory.Mode.CURRENT)caption.setText(caption.getText()+" · OUT: "+outputMode+" ["+history.size()+"]");
                 sourceButton.setText(pinned?"Pinned":source==null?"Specimen "+(char)('A'+bank)+" ▾":(delayed?"◷ ":"")+ "Lens "+source.id+" ▾");
                 sourceButton.setForeground(delayed&&!pinned?new Color(244,186,116):Theme.TEXT);
-            }catch(RuntimeException e){plot.view=null;if(creature!=null)creature.clear();caption.setText("Input unavailable or invalid");UsageTelemetry.reportFailure(frame,"render",e);}
+            }catch(RuntimeException e){plot.view=null;if(creature!=null)creature.clear();if(space!=null)space.install(null);caption.setText("Input unavailable or invalid");UsageTelemetry.reportFailure(frame,"render",e);}
             plot.repaint();
         }
     }

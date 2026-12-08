@@ -410,3 +410,8 @@ Added AtlasHistory with separate 2–64 distinct compatible frame recording, sha
 
 ## Overtone automatic workspace persistence
 User explicitly requires workspace retained between runs. Original implementation saved only on WINDOW_CLOSING; now checkpoint configuration after layout and every 1.5 seconds only when changed, plus final normal-close save. Restore divider ratios after layout; keep existing user-home XML and backup unreadable workspace before replacing it. Monitoring stays off at startup. Local bounded metadata writes, no polling success telemetry; fixed save/restore error IDs. Extended original WorkspacePersistenceTest for live edits, unchanged checkpoints and tab removal round trip. No new dependencies, no ant changes. Compile/runtime and actual Windows audio/session verification outstanding.
+
+
+## Keflex Atlas — spatial instruments
+
+Added four deterministic native lenses: 3D cumulative walk, spatial point constellation, square height field and cubic voxel density. AtlasSpatial generates explicit interleaved XYZ or row-major heights/density; normal output encoding, history, mixer, export and feedback routes use these numeric arrays. Dedicated CPU/Swing orthographic canvas with depth-sorted geometry, glow, orbit, pan, zoom, fit, point inspection, wireframe, volume density threshold and depth slice. Camera and filter settings are display-only and persisted with layout. Fixed atlas-space-settings, existing fit and deliberate canvas telemetry; no source values logged. Added AtlasSpatialTest for decoding, shape bounds, rotation norm and lens integration. Full app build and Windows visuals not executed; no new dependencies or inference.

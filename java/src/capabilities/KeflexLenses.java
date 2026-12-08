@@ -18,7 +18,7 @@ public final class KeflexLenses {
         COMPLEX("Complex walk"), SPECTRUM("Fourier magnitude"), PHASE("Fourier phase"),
         AUTOCORRELATION("Autocorrelation"), ENTROPY("Local byte entropy"), MATRIX("Scalar matrix"),
         AUTOMATON("Elementary automaton"), VECTOR("Text-conditioned vector"), WORDS("Word distances"),
-        FUNCTION("Text-indexed function"), ANATOMY("File Creature anatomy"), FLOAT64("IEEE float64 little endian"), FLOAT32("IEEE float32 little endian"), SIGNED_WORD("Signed 16-bit"), BERNOULLI("Bernoulli draws"), LOGISTIC("Logistic transform"), SHUFFLE("Fisher–Yates order"), NETWORK("Dense neural response"), BIFURCATION("Logistic map orbit"), WORD_FIELD("Word constellation");
+        FUNCTION("Text-indexed function"), ANATOMY("File Creature anatomy"), FLOAT64("IEEE float64 little endian"), FLOAT32("IEEE float32 little endian"), SIGNED_WORD("Signed 16-bit"), BERNOULLI("Bernoulli draws"), LOGISTIC("Logistic transform"), SHUFFLE("Fisher–Yates order"), NETWORK("Dense neural response"), BIFURCATION("Logistic map orbit"), WORD_FIELD("Word constellation"), SPACE_WALK("Spatial walk"), SPACE_CLOUD("Spatial constellation"), HEIGHT_FIELD("Height field"), VOXEL_FIELD("Voxel density");
         public final String title;
         Lens(String title){this.title=title;}
         @Override public String toString(){return title;}
@@ -181,6 +181,11 @@ public final class KeflexLenses {
                 String[] words=text.strip().split("\\s+");int size=Math.min(24,words.length);double[] wx=new double[size],wy=new double[size];
                 for(int i=0;i<size;i++){double[] v=NativeKeflex.vector(g,words[i],2,offset);wx[i]=v[0];wy[i]=v[1];}
                 return xy(Kind.POINTS,wy,wx,"First two native vector dimensions, input word order; not semantic similarity");
+            }
+            case SPACE_WALK,SPACE_CLOUD,HEIGHT_FIELD,VOXEL_FIELD -> {
+                var shape=switch(lens){case SPACE_WALK->AtlasSpatial.Shape.WALK;case SPACE_CLOUD->AtlasSpatial.Shape.CLOUD;case HEIGHT_FIELD->AtlasSpatial.Shape.TERRAIN;case VOXEL_FIELD->AtlasSpatial.Shape.VOLUME;default->throw new AssertionError();};
+                var field=AtlasSpatial.generate(shape,g,offset,n);
+                return grid(Kind.GRID,field.values(),field.side(),shape==AtlasSpatial.Shape.WALK||shape==AtlasSpatial.Shape.CLOUD?"Interleaved x,y,z coordinates · one point per row":shape==AtlasSpatial.Shape.TERRAIN?"Row-major heights · "+field.side()+"²":"X-fast density field · "+field.side()+"³");
             }
             case ANATOMY -> {
                 var body=FileCreature.grow(g,offset,FileCreature.MAX_NODES);
