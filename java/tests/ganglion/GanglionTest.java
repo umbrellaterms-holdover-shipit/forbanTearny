@@ -890,7 +890,27 @@ public class GanglionTest {
             v.clear();shapes.clear();errors.clear();var bad=node("bad","Dense","missing");check(e.evaluate(bad,GraphFixer.index(List.of(bad)),v,shapes,errors,new HashSet<>())==null&&errors.containsKey("bad"));
         }
     }
+    static void gesture(Ganglion.Canvas c,int event,int button,int mods,int x,int y){c.dispatchEvent(new java.awt.event.MouseEvent(c,event,System.currentTimeMillis(),mods,x,y,1,false,button));}
+    static void connectivityAndSelection()throws Exception{
+        var a=node("a","Sine",null).move(20,20);var b=node("b","Keflex",null).move(20,220);var c=node("c","Dense","a").move(350,20);var d=node("d","Dense","c").move(650,20);
+        var original=List.of(a,b,c,d);
+        var result=GraphConnectivity.increase(original,Set.of("c"),Set.of(),new Random(4));
+        check(result.added()==1&&result.targets()==1);check(result.nodes().get(0).equals(a)&&result.nodes().get(1).equals(b)&&result.nodes().get(3).equals(d));
+        check(ConnectionEdits.cables(result.nodes()).containsAll(ConnectionEdits.cables(original)));
+        var all=GraphConnectivity.increase(original,Set.of(),Set.of(),new Random(8));check(all.targets()==4&&all.added()>=2);check(ConnectionEdits.cables(all.nodes()).containsAll(ConnectionEdits.cables(original)));
+        var move=GraphConnectivity.changeRole(original,ConnectionEdits.cables(c).get(0),GraphFixer.Port.REWARD);check(move!=null&&move.learning().reward().equals(Engine.signal("a")));
+        javax.swing.SwingUtilities.invokeAndWait(()->{var app=new Ganglion();try{
+            app.nodes.clear();app.nodes.addAll(original);app.publish();app.choose(null);var canvas=app.canvas;canvas.setSize(1000,600);canvas.zoom=1;canvas.ox=0;canvas.oy=0;
+            int shift=java.awt.event.InputEvent.SHIFT_DOWN_MASK,press=java.awt.event.MouseEvent.MOUSE_PRESSED,release=java.awt.event.MouseEvent.MOUSE_RELEASED,drag=java.awt.event.MouseEvent.MOUSE_DRAGGED,left=1,middle=2;
+            gesture(canvas,press,left,shift,100,40);gesture(canvas,release,left,shift,100,40);gesture(canvas,press,left,shift,100,240);gesture(canvas,release,left,shift,100,240);check(app.selectedNodes.equals(Set.of("a","b")));
+            gesture(canvas,press,left,shift,320,5);gesture(canvas,drag,0,shift,900,190);gesture(canvas,release,left,shift,900,190);check(app.selectedNodes.equals(Set.of("a","b","c","d")));
+            gesture(canvas,press,left,0,100,40);gesture(canvas,drag,0,0,130,70);gesture(canvas,release,left,0,130,70);check(app.find("a").x()==50&&app.find("d").x()==680);
+            app.choose("c");canvas.wire="a";canvas.functionWire=false;var before=List.copyOf(app.nodes);gesture(canvas,press,middle,0,380,94);gesture(canvas,drag,0,0,400,114);gesture(canvas,release,middle,0,400,114);check(app.nodes.equals(before)&&app.selectedNodes.equals(Set.of("c"))&&canvas.ox==20&&canvas.oy==20&&"a".equals(canvas.wire));
+            app.increaseConnectivity();check(ConnectionEdits.cables(app.nodes).size()==ConnectionEdits.cables(before).size()+1);app.undoWiring();check(app.nodes.equals(before));
+        }finally{app.timer.stop();app.previewRenderer.close();app.engine.close();}});
+    }
     public static void main(String[] args)throws Exception{
+        connectivityAndSelection();
         automaticFeedback();
         reflowLayout();
         learningTempoAndPreviews();
