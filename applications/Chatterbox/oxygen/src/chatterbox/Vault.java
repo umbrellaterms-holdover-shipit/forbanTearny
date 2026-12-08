@@ -141,12 +141,18 @@ final class Vault {
         checkedAt=System.nanoTime();
     }
     record GraphInput(long revision,Map<String,String> texts,Map<String,Object> stamps,Map<String,String> fingerprints){}
-    private void publishSearchView(){searchView=new SearchView(Map.copyOf(docs),Map.copyOf(termCache));}
+    /** Postings may warm many times within one document generation. Reuse the
+        published immutable document map until a document snapshot changes. */
+    private void publishSearchView(boolean documentsChanged){
+        SearchView prior=searchView;
+        var documents=documentsChanged||prior==null?Map.copyOf(docs):prior.documents();
+        searchView=new SearchView(documents,Map.copyOf(termCache));
+    }
     private void publishSnapshots(){
         var texts=new TreeMap<String,String>();var fingerprints=new HashMap<String,String>();GraphInput prior=graphSnapshot;
         docs.forEach((id,doc)->{String raw=s(doc,"text");texts.put(id,raw);String hash=prior!=null&&prior.texts().get(id)==raw?prior.fingerprints().get(id):null;fingerprints.put(id,hash==null?Vault.hash(raw):hash);});
         graphSnapshot=new GraphInput(revision,Collections.unmodifiableMap(texts),Map.copyOf(stamps),Map.copyOf(fingerprints));
-        publishSearchView();
+        publishSearchView(true);
     }
     GraphInput graphInput()throws IOException{
         var snapshot=graphSnapshot;if(snapshot!=null)return snapshot;
@@ -208,7 +214,7 @@ final class Vault {
                 synchronized(this){if(!gen.equals(currentGeneration))return;if(termCache.containsKey(key))continue;}
                 long bytes=Files.size(file);if(bytes>allowance-loadedBytes)break;
                 var terms=new TreeMap<String,Object>(Json.read(file));loadedBytes+=bytes;
-                synchronized(this){if(!gen.equals(currentGeneration))return;termCache.putIfAbsent(key,terms);publishSearchView();}
+                synchronized(this){if(!gen.equals(currentGeneration))return;termCache.putIfAbsent(key,terms);publishSearchView(false);}
             }
         }catch(IOException|RuntimeException ignored){/* a changed generation or cache miss is harmless */}
     }
@@ -228,7 +234,7 @@ final class Vault {
             synchronized(this){
                 if(!opened)openIndex();
                 Path gen=generation();for(String term:query)searchBucket(gen,term);
-                publishSearchView();view=searchView;
+                publishSearchView(false);view=searchView;
             }
         }
         var documents=view.documents();
@@ -254,7 +260,7 @@ final class Vault {
         record Ranked(String path,double score,int position,int count){}
         var ranked=new ArrayList<Ranked>();
         for(var e:scores.entrySet()){
-            var d=documents.get(e.getKey());if(d==null||!scope.test(e.getKey()))continue;
+            var d=documents.get(e.getKey());if(d==null)continue;
             double sc=e.getValue();int p=positions.get(e.getKey()),matchCount=1;
             var ts=list(d.get("tokens"));
             if(p<0||p>=ts.size())continue;
@@ -270,8 +276,13 @@ final class Vault {
         }
         ranked.sort(Comparator.comparingDouble(Ranked::score).reversed().thenComparing(Ranked::path));
         var hits=new ArrayList<Hit>();
-        for(int i=0;i<Math.min(limit,ranked.size());i++){
-            var row=ranked.get(i);var d=documents.get(row.path());var ts=list(d.get("tokens"));String text=s(d,"text");int p=row.position();
+        // Scope does not affect scores. Check eligibility in ranked order, stopping
+        // as soon as enough authorized hits are found. In ArchiveNavigation this
+        // avoids filesystem validation for the entire matching population.
+        for(var row:ranked){
+            if(hits.size()>=limit)break;
+            if(!scope.test(row.path()))continue;
+            var d=documents.get(row.path());var ts=list(d.get("tokens"));String text=s(d,"text");int p=row.position();
             int start=n(map(ts.get(p)),"start",0),end=n(map(ts.get(Math.min(ts.size()-1,p+row.count()-1))),"end",start);
             hits.add(new Hit(row.path(),excerpt(d,p,13),row.score(),start,text.substring(start,end)));
         }
