@@ -401,10 +401,10 @@ public final class KeflexAtlas extends JPanel {
         Pane(KeflexLenses.Lens lens,int id){
             super(new BorderLayout(4,4));this.lens=lens;this.id=id;creature=lens==KeflexLenses.Lens.ANATOMY?new AtlasCreatureCanvas(index->{if(group!=null)select(group);UsageTelemetry.nativeInput(frame);act("atlas-creature-poke",()->status.setText("Organ "+index+" pulsed"));}):null;
             AtlasSpatial.Shape shape=switch(lens){case SPACE_WALK->AtlasSpatial.Shape.WALK;case SPACE_CLOUD->AtlasSpatial.Shape.CLOUD;case HEIGHT_FIELD->AtlasSpatial.Shape.TERRAIN;case VOXEL_FIELD->AtlasSpatial.Shape.VOLUME;default->null;};
-            space=shape==null?null:new AtlasSpaceCanvas(shape,()->{if(group!=null)select(group);UsageTelemetry.nativeInput(frame);});
+            space=shape==null?null:new AtlasSpaceCanvas(shape,()->{if(group!=null)select(group);UsageTelemetry.nativeInput(frame);},this::spatialEdited);
             setMinimumSize(new Dimension(90,60));setBackground(AtlasChrome.PANEL);
             JPanel bar=AtlasChrome.row();AtlasChrome.style(sourceButton);AtlasChrome.style(pin);AtlasChrome.style(draw);bar.add(sourceButton);bar.add(pin);JButton mixButton=AtlasChrome.button("Mix",this::editMix);mixButton.setToolTipText("Combine a second live source, mask or amplify bytes");bar.add(mixButton);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");AtlasChrome.style(out);AtlasChrome.style(params);bar.add(params);if(creature==null&&space==null){bar.add(draw);bar.add(AtlasChrome.button("View ▾",this::visualMenu));}
-            if(space!=null){bar.add(AtlasChrome.button("Fit",()->act("atlas-fit",space::fit)));bar.add(AtlasChrome.button("Space ▾",this::spaceMenu));}
+            if(space!=null){bar.add(AtlasChrome.button("Fit",()->act("atlas-fit",space::fit)));bar.add(AtlasChrome.button("Space ▾",this::spaceMenu));draw.setText("Sculpt");bar.add(draw);bar.add(AtlasChrome.button("Undo",()->act("atlas-sculpt-undo",space::undo)));bar.add(AtlasChrome.button("Redo",()->act("atlas-sculpt-redo",space::redo)));}
             if(creature!=null){
                 JToggleButton living=new JToggleButton("Alive",true);AtlasChrome.style(living);living.addActionListener(e->act("atlas-creature-alive",()->creature.animate(living.isSelected())));bar.add(living);
                 bar.add(AtlasChrome.button("Fit",()->act("atlas-fit",creature::fit)));
@@ -412,8 +412,8 @@ public final class KeflexAtlas extends JPanel {
                 bar.add(AtlasChrome.button("Pose → output",()->act("atlas-creature-pose",this::publishPose)));bar.add(AtlasChrome.button("Live input",()->act("atlas-creature-resume",()->{endEdit();refresh();KeflexAtlas.this.refresh();})));
                 creature.addMouseWheelListener(e->UsageTelemetry.nativeInput(frame));
             }
-            draw.setToolTipText("Freeze and draw on a line or grid; right button erases grid cells. Turn off to restore live interpretation.");
-            draw.addActionListener(e->act("atlas-draw-mode",()->{if(draw.isSelected())beginEdit();else{endEdit();KeflexAtlas.this.refresh();}}));
+            draw.setToolTipText(space==null?"Freeze and draw on a line or grid; right button erases grid cells. Turn off to restore live interpretation.":"Freeze the geometry and sculpt it. Alt-drag rotates, Shift-drag pans. Turn off to restore live interpretation.");
+            draw.addActionListener(e->act("atlas-draw-mode",()->{if(draw.isSelected()){if(space!=null)beginSpatialEdit();else beginEdit();}else{endEdit();pinned=false;pin.setSelected(false);pinnedBytes=null;KeflexAtlas.this.refresh();}}));
             params.addActionListener(e->editParameters());
             add(AtlasChrome.strip(bar),BorderLayout.NORTH);add(creature!=null?creature:space!=null?space:plot,BorderLayout.CENTER);caption.setBorder(Theme.inset(5));caption.setForeground(Theme.MUTED);add(caption,BorderLayout.SOUTH);
             sourceButton.addActionListener(e->{
@@ -541,6 +541,15 @@ public final class KeflexAtlas extends JPanel {
             panel.add(edit,BorderLayout.CENTER);panel.setBorder(Theme.inset(12));dialog.setContentPane(panel);dialog.pack();dialog.setLocationRelativeTo(frame);dialog.setVisible(true);
             act("atlas-creature-inspect",()->{});
         }
+        void beginSpatialEdit(){
+            if(plot.view==null){draw.setSelected(false);return;}
+            space.beginSculpt();editing=true;pinned=false;pin.setSelected(false);pinnedBytes=null;
+            plot.view=space.editedView();caption.setText("Sculpted material · turn Sculpt off to reconnect");caption.setForeground(new Color(244,186,116));sourceButton.setText("Sculpted ▾");
+        }
+        void spatialEdited(){
+            if(!editing||space==null||!space.isEditing())return;
+            act("atlas-sculpt-stroke",()->{plot.view=space.editedView();recordHistory();repairEncoding();KeflexAtlas.this.refresh();});
+        }
         void beginEdit(){
             var v=plot.view;
             if(v==null||v.kind()!=KeflexLenses.Kind.LINE&&v.kind()!=KeflexLenses.Kind.GRID){draw.setSelected(false);status.setText("Drawing is available for line and scalar grid lenses.");return;}
@@ -552,6 +561,7 @@ public final class KeflexAtlas extends JPanel {
             caption.setText("✎ Edited material · turn Draw off to reconnect");caption.setForeground(new Color(244,186,116));sourceButton.setText("Edited ▾");plot.repaint();
         }
         void endEdit(){
+            if(space!=null)space.endSculpt();
             editing=false;draw.setSelected(false);plot.editing=false;caption.setForeground(Theme.MUTED);previousIndex=-1;
         }
         void paintValue(Point point,boolean erase){
@@ -577,7 +587,18 @@ public final class KeflexAtlas extends JPanel {
             JCheckBox wire=new JCheckBox("Wireframe",space.wire);wire.setEnabled(space.shape==AtlasSpatial.Shape.TERRAIN||space.shape==AtlasSpatial.Shape.VOLUME);body.add(wire);
             JSlider threshold=new JSlider(0,100,(int)Math.round(space.threshold*100));threshold.setMajorTickSpacing(25);threshold.setPaintLabels(true);
             JSpinner slice=new JSpinner(new SpinnerNumberModel(Math.max(-1,Math.min(space.slice,space.side()-1)),-1,Math.max(0,space.side()-1),1));
-            if(space.shape==AtlasSpatial.Shape.VOLUME){body.add(Theme.caption("Minimum density (%) · display only"));body.add(threshold);body.add(Theme.caption("Depth slice (-1 shows all)"));body.add(slice);}
+            if(space.shape==AtlasSpatial.Shape.VOLUME){body.add(Theme.caption("Minimum density (%) · display only"));body.add(threshold);body.add(Theme.caption("Depth slice (-1 shows all)"));body.add(slice);
+                JSpinner editLayer=new JSpinner(new SpinnerNumberModel(space.editSlice(),0,Math.max(0,space.side()-1),1));
+                JSlider density=new JSlider(0,100,100);
+                editLayer.addChangeListener(e->space.editSlice((int)editLayer.getValue()));density.addChangeListener(e->space.paintDensity(density.getValue()/100.0));
+                body.add(Theme.caption("Sculpt slice (zero-based)"));body.add(editLayer);body.add(Theme.caption("Paint density (%)"));body.add(density);
+            }
+            if(space.shape==AtlasSpatial.Shape.TERRAIN){
+                JSpinner radius=new JSpinner(new SpinnerNumberModel(1,0,8,1));JSlider amount=new JSlider(1,100,15);
+                radius.addChangeListener(e->space.brushRadius((int)radius.getValue()));amount.addChangeListener(e->space.brushAmount(amount.getValue()/100.0));
+                body.add(Theme.caption("Sculpt radius (cells)"));body.add(radius);body.add(Theme.caption("Raise / lower strength (%)"));body.add(amount);
+            }
+            if(space.shape==AtlasSpatial.Shape.TERRAIN||space.shape==AtlasSpatial.Shape.VOLUME)body.add(AtlasChrome.button("Clear field (Sculpt mode)",()->act("atlas-sculpt-clear",space::clearField)));
             Runnable apply=()->{space.wire=wire.isSelected();space.threshold=threshold.getValue()/100.0;space.slice=(int)slice.getValue();space.repaint();};
             wire.addActionListener(e->apply.run());threshold.addChangeListener(e->apply.run());slice.addChangeListener(e->apply.run());
             JDialog d=new JDialog(frame,"Lens "+id+" / spatial display",false);d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
