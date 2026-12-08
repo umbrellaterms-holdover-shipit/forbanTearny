@@ -104,10 +104,10 @@ public final class AnchoredPassageTest {
         AnchoredPassage multiAp = AnchoredPassage.fromQuote(sourceId, multiRepeat, "first");
         assert multiAp.isAmbiguous() : "Expected ambiguous for repeated multiline";
         assert multiAp.allMatches().size() == 3 : "Expected 3 matches, got " + multiAp.allMatches().size();
-        // Check offsets: first at 0-5, second after "first\nsecond\n" = 13-18, third after "first\nsecond\nfirst\nthird\n" = 26-31
+        // Check offsets: first at 0-5, second after "first\nsecond\n" = 13-18, third after "first\nsecond\nfirst\nthird\n" = 25-30
         assert multiAp.allMatches().get(0).startOffset() == 0 : "First match offset 0";
         assert multiAp.allMatches().get(1).startOffset() == 13 : "Second match offset 13, got " + multiAp.allMatches().get(1).startOffset();
-        assert multiAp.allMatches().get(2).startOffset() == 26 : "Third match offset 26, got " + multiAp.allMatches().get(2).startOffset();
+        assert multiAp.allMatches().get(2).startOffset() == 25 : "Third match offset 25, got " + multiAp.allMatches().get(2).startOffset();
         System.out.println("PASS: multiline repeated quote");
 
         // --- Revision mismatch (contentChanged) ---
