@@ -67,7 +67,7 @@ public final class ThoughtExploration {
      * @throws IOException if corpus search fails
      */
     public static ExplorationResult explore(
-            NativeCorpus corpus,
+            KnowledgeSearch corpus,
             byte[] genome,
             String passage,
             int limit,
@@ -99,8 +99,8 @@ public final class ThoughtExploration {
             return exhaustedResult();
         }
 
-        PassageMaterial fragA = PassageMaterial.fromMap(first);
-        PassageMaterial fragB = PassageMaterial.fromMap(second);
+        PassageMaterial fragA = PassageMaterial.fromMap(corpus.read(first,cancelled));
+        PassageMaterial fragB = PassageMaterial.fromMap(corpus.read(second,cancelled));
 
         // Step 3: Build candidate prompts (individual fragments and juxtaposition)
         String textA = fragA.originalText();
@@ -117,7 +117,7 @@ public final class ThoughtExploration {
         String thirdSource = null;
         if (!thirdResults.isEmpty()) {
             Map<String, Object> third = thirdResults.get(0);
-            thirdIdea = PassageMaterial.fromMap(third);
+            thirdIdea = PassageMaterial.fromMap(corpus.read(third,cancelled));
             thirdSource = (String) third.get("source");
         }
 
@@ -134,7 +134,7 @@ public final class ThoughtExploration {
     /**
      * Convenience overload without cancellation.
      */
-    public static ExplorationResult explore(NativeCorpus corpus, byte[] genome, String passage, int limit) throws IOException {
+    public static ExplorationResult explore(KnowledgeSearch corpus, byte[] genome, String passage, int limit) throws IOException {
         return explore(corpus, genome, passage, limit, () -> false);
     }
 

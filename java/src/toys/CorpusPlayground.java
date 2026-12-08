@@ -6,6 +6,7 @@ import capabilities.NativeLatestWork;
 import capabilities.KnowledgeSearch;
 import capabilities.OxygenKnowledge;
 import shared.Theme;
+import shared.KnowledgeSourcePicker;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
@@ -178,10 +179,8 @@ public final class CorpusPlayground {
     }
     private void chooseBackend(){
         toy.use("Finding running Chatterbox sessions…",()->OxygenKnowledge.discover(OxygenKnowledge.sessionRoot()),sessions->{
-            if(sessions.isEmpty()){toy.status.setText("No running local Oxygen session. Open Chatterbox and start your vault first.");return;}
-            Object chosen=JOptionPane.showInputDialog(toy.frame,"Choose the existing vault to search (read-only).",
-                "Chatterbox search",JOptionPane.PLAIN_MESSAGE,null,sessions.toArray(),sessions.get(0));
-            if(chosen instanceof OxygenKnowledge.Session session)
+            var session=KnowledgeSourcePicker.choose(toy.frame,sessions);
+            if(session!=null)
                 toy.use("Connecting to selected Chatterbox vault…",()->OxygenKnowledge.connect(session,()->false),this::selectBackend);
         });
     }
@@ -240,9 +239,10 @@ public final class CorpusPlayground {
         if(!toy.ready()||queuedQuery!=null)return;
         selectionTimer.stop();pendingRead=false;
         Map<?,?> hit=list.getSelectedValue();if(hit==null)return;
-        long version=readVersion;Object id=hit.get("id");
+        long version=readVersion;KnowledgeSearch selected=oxygen==null?corpus.repository:oxygen;
+        var row=new java.util.LinkedHashMap<String,Object>();hit.forEach((k,v)->{if(k instanceof String key)row.put(key,v);});
         // Use readQueue for cancellable passage read; stale results are discarded by version check.
-        readQueue.submit(() -> hit.containsKey("vault_id")?hit:corpus.repository.passage(id), r -> {
+        readQueue.submit(() -> selected.read(row,()->version!=readVersion), r -> {
             if(version!=readVersion)return;
             SwingUtilities.invokeLater(() -> {
                 if(version!=readVersion)return;

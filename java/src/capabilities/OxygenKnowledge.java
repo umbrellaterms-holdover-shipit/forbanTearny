@@ -148,6 +148,12 @@ public final class OxygenKnowledge implements KnowledgeSearch {
         public void onError(Throwable error){body.completeExceptionally(error);}
         public void onComplete(){body.complete(bytes.toByteArray());}
     }
+    @Override public Map<String,Object> read(Map<String,Object> hit,BooleanSupplier cancelled)throws IOException{
+        check(cancelled);
+        if(!vault.equals(hit.get("vault_id"))||!replica.equals(hit.get("replica_id")))throw new IOException("Passage belongs to a different vault session");
+        // Search already supplied an exact revision-bound snapshot, not a current-note claim.
+        return KnowledgeSearch.super.read(hit,cancelled);
+    }
     @Override public List<Map<String,Object>> search(String query,int limit,BooleanSupplier cancelled)throws IOException{
         check(cancelled);
         if(query.isBlank()||limit<=0)return List.of();

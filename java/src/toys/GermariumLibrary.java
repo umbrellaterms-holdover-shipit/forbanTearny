@@ -3,6 +3,9 @@ package toys;
 import capabilities.CorpusExploration;
 import capabilities.NativeCorpus;
 import capabilities.NativeLatestWork;
+import capabilities.KnowledgeSearch;
+import capabilities.OxygenKnowledge;
+import shared.KnowledgeSourcePicker;
 import shared.Theme;
 import shared.UsageTelemetry;
 import javax.swing.*;
@@ -20,6 +23,8 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
     record Passage(String title,String source,String locator,String body){}
     private final JFrame frame;
     private final NativeCorpus corpus=new NativeCorpus();
+    private KnowledgeSearch selected=corpus;
+    private final JLabel sourceMode=Theme.caption("Playground index");
     private final JTextField query=new JTextField(18);
     private final JLabel state=Theme.caption("Checking the shared library…");
     private final JLabel provenance=Theme.caption("Choose a word in the constellation.");
@@ -47,7 +52,10 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
         JPanel search=new JPanel(new BorderLayout(5,0));search.setOpaque(false);query.setToolTipText("Search indexed passages; quoted phrases are supported.");search.add(query,BorderLayout.CENTER);
         search.add(Theme.action("Search",this::search),BorderLayout.EAST);query.addActionListener(e->search());header.add(search);
         JPanel tools=Theme.row();neighbors=Theme.action("Search neighbors",this::searchNeighbors);neighbors.setEnabled(false);tools.add(neighbors);
-        tools.add(Theme.action("Text Repository",CorpusPlayground::show));header.add(tools);header.add(state);add(header,BorderLayout.NORTH);
+        tools.add(Theme.action("Text Repository",CorpusPlayground::show));header.add(tools);
+        JPanel modes=Theme.row();modes.add(sourceMode);modes.add(Theme.action("Chatterbox…",this::chooseBackend));
+        modes.add(Theme.action("Local index",()->selectBackend(corpus)));header.add(modes);
+        header.add(state);add(header,BorderLayout.NORTH);
         matches.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);matches.setFixedCellHeight(75);
         matches.setCellRenderer(new ResultRenderer());matches.addListSelectionListener(e->{if(!e.getValueIsAdjusting()&&!changing)readSelected();});
         reader.setEditable(false);reader.setLineWrap(true);reader.setWrapStyleWord(true);reader.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,14));reader.setMargin(new Insets(8,8,8,8));
@@ -77,13 +85,27 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
     }
     private void updateActions(){boolean has=passage!=null;grow.setEnabled(has);feed.setEnabled(has);parentA.setEnabled(has);parentB.setEnabled(has);}
     private void apply(Consumer<Passage> action){Passage selected=passage;if(selected!=null)action.accept(selected);}
+    private void chooseBackend(){
+        submit("Finding Chatterbox sessions…","knowledge-discover",()->OxygenKnowledge.discover(OxygenKnowledge.sessionRoot()),sessions->{
+            var session=KnowledgeSourcePicker.choose(frame,sessions);
+            if(session==null){state.setText("Search source unchanged");return;}
+            long ticket=version+1;
+            submit("Connecting to selected vault…","knowledge-connect",()->OxygenKnowledge.connect(session,()->closed||version!=ticket),this::selectBackend);
+        });
+    }
+    private void selectBackend(KnowledgeSearch next){
+        selected=next;sourceMode.setText(next==corpus?"Playground index":"Chatterbox · read-only");
+        sourceMode.setToolTipText(next instanceof OxygenKnowledge oxygen?"Vault "+oxygen.vaultId():null);
+        query.setToolTipText(next==corpus?"Search indexed passages; quoted phrases are supported.":"Search the running Chatterbox vault; exact retrieved passages are material.");
+        search();
+    }
     private void search(){
-        String q=query.getText().strip();beginSearch();long ticket=version+1;
-        submit("Searching your library…","corpus-search",()->corpus.search(q,30,()->closed||version!=ticket),rows->showResults(rows,q.isBlank()?"Recent passages":"Matching passages"));
+        String q=query.getText().strip();KnowledgeSearch backend=selected;beginSearch();long ticket=version+1;
+        submit("Searching your library…","corpus-search",()->backend.search(q,30,()->closed||version!=ticket),rows->showResults(rows,q.isBlank()&&backend==corpus?"Recent passages":"Matching passages"));
     }
     private void searchNeighbors(){
-        List<String> terms=nearby;if(terms.isEmpty())return;beginSearch();long ticket=version+1;
-        submit("Searching three nearby words…","corpus-search",()->CorpusExploration.neighborhood(corpus,terms,30,()->closed||version!=ticket),rows->showResults(rows,"Lexical matches for "+String.join(" / ",terms)));
+        List<String> terms=nearby;if(terms.isEmpty())return;KnowledgeSearch backend=selected;beginSearch();long ticket=version+1;
+        submit("Searching three nearby words…","corpus-search",()->CorpusExploration.neighborhood(backend,terms,30,()->closed||version!=ticket),rows->showResults(rows,"Lexical matches for "+String.join(" / ",terms)));
     }
     private void beginSearch(){
         changing=true;try{results.clear();matches.clearSelection();}finally{changing=false;}
@@ -92,15 +114,15 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
     private void showResults(List<Map<String,Object>> rows,String label){
         changing=true;try{results.clear();rows.forEach(results::addElement);if(!rows.isEmpty())matches.setSelectedIndex(0);}finally{changing=false;}
         state.setText(rows.size()+" "+label);state.setToolTipText(label);
-        if(rows.isEmpty()){clearReader("No matching passages. Try another word, or add text sources in Text Repository.");return;}
+        if(rows.isEmpty()){clearReader(selected==corpus?"No matching passages. Try another word, or add text sources in Text Repository.":"No matching passages in the selected Chatterbox vault. Try another word.");return;}
         readSelected();
     }
     private void readSelected(){
         Map<String,Object> hit=matches.getSelectedValue();if(hit==null){clearReader("Select a passage.");return;}
-        String id=String.valueOf(hit.get("id"));clearReader("Opening passage…");
-        submit("Opening passage…","corpus-passage",()->corpus.passage(id),row->{
+        KnowledgeSearch backend=selected;clearReader("Opening passage…");long ticket=version+1;
+        submit("Opening passage…","corpus-passage",()->backend.read(hit,()->closed||version!=ticket),row->{
             String source=String.valueOf(row.get("source")),locator=String.valueOf(row.get("locator")),body=String.valueOf(row.get("body"));
-            String title=title(source,locator);
+            String title=row.get("path") instanceof String path?path:title(source,locator);
             passage=new Passage(title,source,locator,body);
             provenance.setText(title);provenance.setToolTipText(source+" | "+locator);
             reader.setText(body);reader.setCaretPosition(0);updateActions();
@@ -138,7 +160,7 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
                 if(!closed&&version==ticket)success.accept(result);
             });
         },error->{
-            if(error instanceof CancellationException)return;
+            if(error instanceof CancellationException||error instanceof java.util.concurrent.CancellationException)return;
             SwingUtilities.invokeLater(()->{
                 if(!closed&&version==ticket){
                     Throwable cause=error.getCause()==null?error:error.getCause();
@@ -167,7 +189,7 @@ final class GermariumLibrary extends JPanel implements AutoCloseable {
             String source=String.valueOf(row.get("source")),locator=String.valueOf(row.get("locator"));
             // Plain labels: avoid treating indexed text beginning with <html> as markup.
             heading.putClientProperty("html.disable",Boolean.TRUE);detail.putClientProperty("html.disable",Boolean.TRUE);preview.putClientProperty("html.disable",Boolean.TRUE);
-            heading.setText(elide(title(source,locator),50));detail.setText(elide(row.get("matched")==null?locator:"Matched: "+row.get("matched"),70));
+            heading.setText(elide(row.get("path") instanceof String path?path:title(source,locator),50));detail.setText(elide(row.get("matched")==null?locator:"Matched: "+row.get("matched"),70));
             preview.setText(elide(String.valueOf(row.get("preview")),95));
             setBackground(selected?new Color(39,76,73):i%2==0?Theme.FIELD:Theme.PANEL);
             heading.setForeground(selected?Theme.ACCENT:Theme.TEXT);detail.setForeground(Theme.MUTED);preview.setForeground(Theme.TEXT);return this;

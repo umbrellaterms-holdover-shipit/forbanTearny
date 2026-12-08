@@ -522,6 +522,14 @@ public final class NativeCorpus implements KnowledgeSearch {
         }
         return results;
     }
+    @Override public Map<String,Object> read(Map<String,Object> hit,BooleanSupplier cancelled)throws IOException{
+        KnowledgeSearch.checkpoint(cancelled);
+        Map<String,Object> full=passage(hit.get("id"));
+        KnowledgeSearch.checkpoint(cancelled);
+        if(!Objects.equals(hit.get("source"),full.get("source")))throw new IOException("Passage source changed; search again");
+        var result=new LinkedHashMap<>(hit);result.putAll(full);
+        return KnowledgeSearch.super.read(result,cancelled);
+    }
     public Map<String,Object> passage(Object identifier)throws IOException{
         String id=String.valueOf(identifier);String[] p=id.split(":");if(p.length!=3)throw new IOException("Invalid passage ID");
         return interactive(()->passageUnlocked(p,id));

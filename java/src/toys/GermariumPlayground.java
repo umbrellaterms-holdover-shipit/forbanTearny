@@ -69,8 +69,8 @@ public final class GermariumPlayground {
         if(!toy.ready())return;JFileChooser c=new JFileChooser();
         if(c.showOpenDialog(toy.frame)!=JFileChooser.APPROVE_OPTION)return;Path p=c.getSelectedFile().toPath();
         toy.use("Reading a genome window…",()->readWindow(p),bytes->{
-            if(first){a=bytes;an=p.getFileName().toString();parentA.setText("A / "+an);}
-            else{b=bytes;bn=p.getFileName().toString();parentB.setText("B / "+bn);}breed();
+            if(first){a=bytes;an=p.getFileName().toString();parentA.setText("A / "+an);parentA.setToolTipText(p.toString());}
+            else{b=bytes;bn=p.getFileName().toString();parentB.setText("B / "+bn);parentB.setToolTipText(p.toString());}breed();
         });
     }
     private void mutate(){

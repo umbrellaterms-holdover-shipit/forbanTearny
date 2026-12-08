@@ -59,7 +59,7 @@ public final class GenomeNeighborhood {
      * @throws IOException if corpus search fails
      */
     public static List<Map<String, Object>> explore(
-            NativeCorpus corpus,
+            KnowledgeSearch corpus,
             byte[] genome,
             String passage,
             int limit,
@@ -84,7 +84,7 @@ public final class GenomeNeighborhood {
 
     /** Convenience overload without exclusion or cancellation. */
     public static List<Map<String, Object>> explore(
-            NativeCorpus corpus,
+            KnowledgeSearch corpus,
             byte[] genome,
             String passage,
             int limit) throws IOException {
