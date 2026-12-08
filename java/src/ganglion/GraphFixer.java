@@ -11,7 +11,7 @@ final class GraphFixer {
     enum Signal {MONO,CHANNELS,TENSOR,UNKNOWN}
     static boolean required(Engine.Node n){
         return switch(n.kind()){
-            case "Sine","Microphone","Webcam","File","Function Input" -> false;
+            case "Sine","Microphone","Webcam","File","Function Input","Self Sense","Body Sensors" -> false;
             case "WAV" -> n.file().isBlank();
             case "Keflex" -> n.ingest();
             default -> true;
@@ -79,7 +79,7 @@ final class GraphFixer {
             case "Observe","Gain"->input;
             case "Conv1D"->input==Signal.MONO||input==Signal.CHANNELS?Signal.CHANNELS:Signal.UNKNOWN;
             case "Dense"->input==Signal.CHANNELS?Signal.CHANNELS:Signal.TENSOR;
-            case "GRU","RMS","Concatenate"->Signal.TENSOR;
+            case "GRU","RMS","Concatenate","Self Sense","Mutation Vote"->Signal.TENSOR;
             default->Signal.UNKNOWN;
         };
     }
