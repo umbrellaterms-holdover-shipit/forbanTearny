@@ -42,6 +42,9 @@ final class Engine implements AutoCloseable {
     }
     volatile List<Node> graph=List.of();
     final GraphReward.Ledger globalReward=new GraphReward.Ledger();
+    volatile float[] evolutionHistory=new float[0];
+    volatile double evolutionBudget=50;
+    float[] selfSense(List<Node> nodes){long parameters=0;for(var l:localLayers.values())parameters+=l.weights.length;return GraphEvolution.sense(globalReward.current,globalReward.observation,nodes.size(),parameters,evolutionBudget,evolutionHistory);}
     volatile Frame frame=new Frame(Map.of(),Map.of(),Map.of(),0,0);
     final Map<String,float[]> callableOutputs=new HashMap<>();
     final Map<String,String> mixerWarnings=new HashMap<>();
@@ -216,6 +219,8 @@ final class Engine implements AutoCloseable {
             }
             float[] out;int[] shape=null;
             switch(n.kind){
+                case "Self Sense" -> {out=selfSense(List.copyOf(index.values()));shape=new int[]{1,out.length};}
+                case "Mutation Vote" -> {require(in);out=GraphEvolution.vote(in);shape=new int[]{out.length};}
                 case "Body Sensors" -> {
                     if(bodyFrame==null)throw new IOException("Waiting for Genefall body");int[] range=bodyRange(n,bodyFrame.sensors().length);if(range[1]==0)throw new IOException("No physical channels assigned");
                     out=new float[3*range[1]];for(int row=0;row<3;row++)if(bodyHistory[row]!=null)System.arraycopy(bodyHistory[row],range[0],out,row*range[1],range[1]);shape=new int[]{3,range[1]};
@@ -651,7 +656,7 @@ final class Engine implements AutoCloseable {
     static boolean canWire(List<Node> nodes,String source,String dest){
         Map<String,Node> map=new HashMap<>();for(Node n:nodes)map.put(n.id,n);
         Node d=map.get(dest);if(d==null||!map.containsKey(source))return false;
-        if(Set.of("Sine","Microphone","Webcam","Function Input","File","Body Sensors").contains(d.kind)||map.get(source).kind.equals("Muscle Output"))return false;
+        if(Set.of("Sine","Microphone","Webcam","Function Input","File","Body Sensors","Self Sense").contains(d.kind)||map.get(source).kind.equals("Muscle Output"))return false;
         if(d.kind.equals("Delay"))return true;
         return !dependsOn(source,dest,map,new HashSet<>());
     }
