@@ -856,7 +856,20 @@ public class GanglionTest {
         var image=SurfaceArt.preview(data,new int[]{64,128,3},cfg,32,32);check(image.getWidth()==32&&image.getHeight()==16&&(image.getRGB(0,0)&0xffffff)==0xff0000);
         try(var renderer=new PreviewRenderer()){renderer.preview("test",data,new int[]{64,128,3},cfg,32,32);long end=System.nanoTime()+3_000_000_000L;while(renderer.images.get("test")==null&&System.nanoTime()<end)Thread.sleep(5);check(renderer.images.get("test")!=null);check(renderer.preview("test",data,new int[]{64,128,3},cfg,32,32).getWidth()==32);}
     }
+    static void reflowLayout()throws Exception{
+        var a=node("a","Sine",null);var d=node("d","Delay","c");var b=node("b","Conv2D","a").extras(List.of("d")).resize(1100,700);
+        var c=node("c","Dense","b").function(Engine.signal("a"));var z=node("z","Observe","c");
+        var original=List.of(a,b,c,d,z);var first=GraphReflow.arrange(original,new Random(7));var second=GraphReflow.arrange(original,new Random(12));
+        check(!first.nodes().equals(second.nodes()));check(first.nodes().size()==original.size());
+        for(var result:List.of(first,second)){
+            var map=GraphFixer.index(result.nodes());for(int i=0;i<original.size();i++){var n=original.get(i);var moved=result.nodes().get(i);check(n.move(moved.x(),moved.y()).equals(moved));}
+            for(var edge:ConnectionEdits.cables(original))if(edge.port()==GraphFixer.Port.DATA&&!map.get(edge.dest()).kind().equals("Delay")){var src=map.get(edge.source());var dst=map.get(edge.dest());check(src.x()+src.width()<dst.x());}
+            for(var n:result.nodes())for(var other:result.nodes())if(n!=other)check(n.x()+n.width()<=other.x()||other.x()+other.width()<=n.x()||n.y()+n.height()<=other.y()||other.y()+other.height()<=n.y());
+        }
+        javax.swing.SwingUtilities.invokeAndWait(()->{var app=new Ganglion();try{app.nodes.clear();app.nodes.addAll(original);app.publish();app.reflowGraph();check(ConnectionEdits.cables(app.nodes).equals(ConnectionEdits.cables(original)));app.undoReflow();check(app.nodes.equals(original));}finally{app.timer.stop();app.previewRenderer.close();app.engine.close();}});
+    }
     public static void main(String[] args)throws Exception{
+        reflowLayout();
         learningTempoAndPreviews();
         workspaceUx();
         zoomedMonitors();
