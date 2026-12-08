@@ -3,6 +3,8 @@ package toys;
 import capabilities.FileCreature;
 import capabilities.FilePond;
 import capabilities.PondAudio;
+import capabilities.MaterialShelf;
+import capabilities.AtlasVariants;
 import shared.UsageTelemetry;
 import shared.Theme;
 import javax.swing.*;
@@ -68,6 +70,20 @@ public final class FileCreaturePlayground {
         if(creatures.size()>=CAP){status.setText("Pond full. Release a creature or clear the pond.");return;}
         var s=new FilePond.Swimmer(genome,wrap(x),wrap(y),random.nextDouble()*Math.PI*2);
         creatures.add(s);selected=s;organ=0;ripple(s.x,s.y,.35);refresh();canvas.repaint();
+    }
+    void publishShelf(){
+        if(selected==null){status.setText("Select a creature first.");return;}
+        try{var genome=selected.genome;MaterialShelf.publish(new MaterialShelf.Material(MaterialShelf.label(genome.name()),"File Creature",genome.bytes(),0));
+            event("material-shelf-publish",false,true);status.setText("Selected creature's genome placed on shared shelf.");}
+        catch(Exception ex){UsageTelemetry.reportFailure(frame,"material-shelf-publish",ex);event("material-shelf-publish",false,false);status.setText("Could not publish material.");}
+    }
+    void hatchShelf(){
+        if(creatures.size()>=CAP){status.setText("Pond full.");return;}
+        try{var item=MaterialShelf.read();byte[] bytes=AtlasVariants.region(item.bytes(),item.offset(),FilePond.WINDOW_BYTES);
+            var genome=new FilePond.Genome(item.name(),null,bytes.length,0,bytes);
+            add(genome,cameraX,cameraY);event("material-shelf-read",false,true);
+            status.setText("Hatched shelf material from "+item.origin()+" · "+bytes.length+" byte region.");}
+        catch(Exception ex){UsageTelemetry.reportFailure(frame,"material-shelf-read",ex);event("material-shelf-read",false,false);status.setText("No readable shared material.");}
     }
     void starters(){
         creatures.clear();rings.clear();food.clear();grabbed=null;firstParent=null;selected=null;cameraX=cameraY=500;zoom=1;
@@ -262,6 +278,7 @@ public final class FileCreaturePlayground {
         JPanel dock=new JPanel(new FlowLayout(FlowLayout.LEFT,14,4));dock.setOpaque(false);
         dock.add(group("HATCH",tool("Add random file",this::randomFile,true),tool("Open files",this::choose,false),tool("Folder…",this::chooseRandomFolder,false)));
         dock.add(group("CREATURE",tool("Eat",this::eat,true),tool("Make sound",this::audition,true),tool("Mutate",this::mutant,false),tool("Sibling",this::sibling,false),tool("Cross",this::cross,false),tool("Release",this::release,false)));
+        dock.add(group("MATERIAL SHELF",tool("Hatch shelf",this::hatchShelf,true),tool("Share creature",this::publishShelf,false)));
         dock.add(group("POND",tool("Start over",this::starters,false),tool("Clear",()->{creatures.clear();rings.clear();food.clear();grabbed=null;selected=firstParent=null;refresh();},false)));
         // A scrollable command dock stays reachable on narrow windows.
         JScrollPane dockScroll=new JScrollPane(dock,ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);

@@ -75,6 +75,7 @@ public final class KeflexAtlas extends JPanel {
         JPanel headActions=AtlasChrome.row();headActions.add(AtlasChrome.button("Save layout",()->act("atlas-layout-save",()->{if(!saveLayout())throw new IllegalStateException("Layout save failed");})));
         headActions.add(AtlasChrome.button("Cabinet",()->act("atlas-cabinet-toggle",()->{cabinetPanel.setVisible(!cabinetPanel.isVisible());revalidate();})));
         headActions.add(AtlasChrome.button("Prism",()->act("atlas-prism",()->switchExperience(true))));headActions.add(AtlasChrome.button("Expedition",()->act("atlas-expedition",this::showExpedition)));headActions.add(AtlasChrome.button("Laboratory",()->act("atlas-lab",()->switchExperience(false))));
+        JButton shelfButton=AtlasChrome.button("Shelf ▾",()->{});shelfButton.addActionListener(e->shelfMenu(shelfButton));headActions.add(shelfButton);
         headActions.add(AtlasChrome.button("Settings",()->shared.PlaygroundSettings.show(frame)));head.add(headActions,BorderLayout.EAST);
         JPanel dock=AtlasChrome.row();
         dock.add(AtlasChrome.section("MATERIAL",AtlasChrome.button("Open A",()->open(0)),AtlasChrome.button("B",()->open(1)),AtlasChrome.button("C",()->open(2)),
@@ -107,6 +108,26 @@ public final class KeflexAtlas extends JPanel {
         }
         offset.addChangeListener(e->{if(!changing&&!offset.getValueIsAdjusting())refresh();});
         count.addChangeListener(e->refresh());text.addActionListener(e->refresh());refresh();
+    }
+    private void shelfMenu(JComponent anchor){
+        JPopupMenu m=new JPopupMenu();
+        JMenuItem publish=new JMenuItem("Place current material on shelf");publish.addActionListener(e->act("material-shelf-publish",()->publishShelf(name,material,offset.getValue())));m.add(publish);
+        JMenuItem collect=new JMenuItem("Place selected Cabinet specimen on shelf");collect.addActionListener(e->act("material-shelf-publish",()->{
+            var s=cabinetList.getSelectedValue();if(s==null)throw new IllegalStateException("No specimen selected");publishShelf(s.name(),s.bytes(),s.offset());
+        }));m.add(collect);
+        JMenuItem receive=new JMenuItem("Open shelf material in Prism");receive.addActionListener(e->act("material-shelf-read",this::receiveShelf));m.add(receive);
+        m.show(anchor,0,anchor.getHeight());
+    }
+    private void publishShelf(String label,byte[] bytes,int at){
+        try{MaterialShelf.publish(new MaterialShelf.Material(MaterialShelf.label(label),"Keflex Atlas",bytes,at));status.setText("Material placed on shared shelf.");}
+        catch(java.io.IOException e){throw new IllegalStateException("Shelf write failed",e);}
+    }
+    private void receiveShelf(){
+        try{
+            var item=MaterialShelf.read();byte[] bytes=item.bytes();install(bytes,item.name());setOffset(item.offset());materialRecipe="Shelf from "+item.origin();
+            for(var s:cabinet.all())if(s.offset()==item.offset()&&s.size()==bytes.length&&java.util.Arrays.equals(s.bytes(),bytes)){ancestorId=s.id();break;}
+            switchExperience(true);status.setText("Shelf material opened from "+item.origin());
+        }catch(java.io.IOException e){throw new IllegalStateException("Shelf unavailable",e);}
     }
     private static Path cabinetPath(){return Path.of(System.getProperty("user.home"),".forbantearny","atlas-cabinet.bin");}
     private void loadCabinet(){
@@ -284,7 +305,7 @@ public final class KeflexAtlas extends JPanel {
                 plot.addMouseListener(new MouseAdapter(){public void mousePressed(MouseEvent e){UsageTelemetry.nativeInput(frame);}});
                 JPanel tools=AtlasChrome.row();AtlasChrome.style(hold);hold.addActionListener(e->act("atlas-expedition-hold",()->{}));tools.add(hold);
                 tools.add(AtlasChrome.button("Open",()->act("atlas-expedition-open",this::open)));
-                tools.add(AtlasChrome.button("Keep",()->act("atlas-expedition-keep",this::keep)));add(AtlasChrome.strip(tools),BorderLayout.SOUTH);
+                tools.add(AtlasChrome.button("Keep",()->act("atlas-expedition-keep",this::keep)));tools.add(AtlasChrome.button("Shelf",()->act("material-shelf-publish",()->{if(encounter!=null)publishShelf(suggested(),encounter.region().bytes(),0);})));add(AtlasChrome.strip(tools),BorderLayout.SOUTH);
             }
             void set(Encounter e){
                 encounter=e;var d=e.region();
@@ -693,7 +714,7 @@ public final class KeflexAtlas extends JPanel {
                     item.setEnabled(plot.view!=null&&AtlasMaterial.supports(outputView(this),en));
                     item.addActionListener(a->act("atlas-encoding",()->{encoding=en;KeflexAtlas.this.refresh();}));m.add(item);
                 }
-                m.addSeparator();JMenuItem keep=new JMenuItem("Keep output in Cabinet…");keep.addActionListener(a->act("atlas-cabinet-keep-output",()->keepBytes(output(this),0,lens+" output",lens+" / "+outputMode,List.of())));m.add(keep);
+                m.addSeparator();JMenuItem share=new JMenuItem("Place output on shelf");share.addActionListener(a->act("material-shelf-publish",()->publishShelf(lens+" output",output(this),0)));m.add(share);JMenuItem keep=new JMenuItem("Keep output in Cabinet…");keep.addActionListener(a->act("atlas-cabinet-keep-output",()->keepBytes(output(this),0,lens+" output",lens+" / "+outputMode,List.of())));m.add(keep);
                 JMenuItem use=new JMenuItem("Use as shared specimen");use.addActionListener(a->act("atlas-promote",()->{
                     if(plot.view==null)throw new IllegalStateException("No output");
                     install(output(this),"Lens "+id+" output");

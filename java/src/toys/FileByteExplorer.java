@@ -1,6 +1,8 @@
 package toys;
 
 import capabilities.ByteMaterial;
+import capabilities.MaterialShelf;
+import shared.UsageTelemetry;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
@@ -51,7 +53,7 @@ public final class FileByteExplorer {
     private void build() {
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        controls.add(open); controls.add(reset); controls.add(new JLabel("Window bytes")); controls.add(window); controls.add(local);
+        controls.add(open); controls.add(reset); JButton take=new JButton("Open shelf"),share=new JButton("Share window"); controls.add(take);controls.add(share);take.addActionListener(e->readShelf());share.addActionListener(e->shareWindow()); controls.add(new JLabel("Window bytes")); controls.add(window); controls.add(local);
         JPanel top = new JPanel(new BorderLayout()); top.add(controls, BorderLayout.NORTH); top.add(status, BorderLayout.SOUTH);
         plot.setPreferredSize(new Dimension(768, 190));
         plot.setBackground(new Color(29, 34, 42));
@@ -89,6 +91,17 @@ public final class FileByteExplorer {
         shared.Theme.frame(frame,"File / byte explorer","Inspect byte distributions and hexadecimal regions."); frame.pack(); frame.setMinimumSize(new Dimension(640, 400)); frame.setLocationByPlatform(true); frame.setVisible(true);
     }
 
+    private void readShelf(){
+        try{var m=MaterialShelf.read();install(Snapshot.of(m.bytes()),m.name());offset.setValue(m.offset());UsageTelemetry.nativeOperation(frame,"material-shelf-read",false,true,0);}
+        catch(Exception e){UsageTelemetry.reportFailure(frame,"material-shelf-read",e);UsageTelemetry.nativeOperation(frame,"material-shelf-read",false,false,0);status.setText("No readable shared material.");}
+    }
+    private void shareWindow(){
+        try{int from=Math.min(offset.getValue(),data.length),to=Math.min(data.length,from+(Integer)window.getSelectedItem());
+            byte[] slice=java.util.Arrays.copyOfRange(data,from,to);
+            MaterialShelf.publish(new MaterialShelf.Material(MaterialShelf.label(name+" / byte "+from),"File Byte Explorer",slice,0));
+            UsageTelemetry.nativeOperation(frame,"material-shelf-publish",false,true,0);status.setText("Visible byte window placed on shared shelf.");}
+        catch(Exception e){UsageTelemetry.reportFailure(frame,"material-shelf-publish",e);UsageTelemetry.nativeOperation(frame,"material-shelf-publish",false,false,0);status.setText("Could not publish material.");}
+    }
     private void choose() {
         JFileChooser chooser = new JFileChooser();
         if (chooser.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION) return;
