@@ -440,3 +440,6 @@ Added explicit non-consuming local MaterialShelf: bounded immutable bytes/name/o
 ## Macro review and documentation expansion (2026-12-07)
 
 Status: documentation only. Source review pinned to main 9d13620359a441800117d2f09fef8153f018556c; colony management report dated 21:21:56 UTC (older source). Added DOCUMENTATION, ARCHITECTURE, DEVELOPMENT-GUIDE, IMPROVEMENT-ROADMAP (M01–M14), RUNTIME-LIFECYCLE, MATERIAL-EXCHANGE and COLONY-DELIVERY pages. Updated existing plans and policy references; corrected outdated tracked-telemetry language. Documented source-level Cabinet stale-writer risk, hidden Atlas computation, NativeToy busy/drop/cancellation behavior, integrated cache and diagnostics, historical colony blocked fanout, and Ganglion repair/optimization opportunities. No implementation, compilation, paid requests, job-board changes, archive numbering, deployment or local-state changes in this slice. Next direct work: M01 and M02, coordinate M03/M07; check current source and preserve parallel development.
+
+
+Documentation follow-up: added ATLAS-GUIDE and INSTRUMENT-GUIDE and indexed them. Concurrent Ganglion commit cefd30f9 added stochastic graph rewiring and Conv2D surfaces; reconciled M08 to IN PROGRESS and updated instrument guide. No code changes by this documentation workstream, no tests executed.
