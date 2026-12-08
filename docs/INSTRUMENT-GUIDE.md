@@ -37,7 +37,7 @@ All these use the existing launcher; original standalone instruments remain reac
 
 See [INTEGRATED-APPLICATIONS.md](INTEGRATED-APPLICATIONS.md) for the installed JDK/local library requirements, isolated process lifecycle and source provenance. Overtone is a real dockable processor/mixer application, not a substitute toy. Ganglion is the real graph editor/engine, distinct from Genefall's body/brain UI. Chatterbox is the knowledge/vault application, not Agora. Maritime Age is the original world/sailing application, not Genefall.
 
-Ganglion's graph repair and random graph generation have different goals: repair seeks valid compatible wiring, generation explores topology. A proposed Explore Wiring action would address diversity and sparse Keflex fanout; it is not currently claimed implemented. Its engine has separate timing from ordinary Swing display. See roadmap M08/M09 for planned measurement and evolution.
+Ganglion's graph repair and random graph generation have different goals: repair seeks valid compatible wiring, generation explores topology. Concurrent commit cefd30f9 adds stochastic GraphRewire, source-use competition, previous-wiring state and Conv2D surfaces (16x64 input packing, up to four inputs and sixteen filters). This is the existing exploration implementation to improve, not a reason to add a second one; runtime diversity, undo and performance still require verification. Its engine has separate timing from ordinary Swing display. See roadmap M08/M09 for planned measurement and evolution.
 
 ## Discoveries and original instruments
 
