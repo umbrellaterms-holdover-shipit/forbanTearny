@@ -58,14 +58,14 @@ final class GraphReward {
     static final class Ledger {
         List<Engine.Node> previous=List.of();long id,ticks,healthy;double interaction,total;
         final ArrayDeque<double[]> window=new ArrayDeque<>();
-        double windowHealth,windowInteraction,windowMillis;
+        double windowHealth,windowInteraction,windowMillis;long windowId;
         volatile GraphEvolution.Observation observation=new GraphEvolution.Observation(0,0,0,0,0);
-        void clearWindow(){window.clear();windowHealth=windowInteraction=windowMillis=0;observation=new GraphEvolution.Observation(id,0,0,0,0);}
+        void clearWindow(){window.clear();windowHealth=windowInteraction=windowMillis=0;observation=new GraphEvolution.Observation(++windowId,0,0,0,0);}
         void sample(boolean valid,double activity,double millis){
             double[] row={valid?1:0,activity,Double.isFinite(millis)?Math.max(0,millis):5000};
             window.addLast(row);windowHealth+=row[0];windowInteraction+=row[1];windowMillis+=row[2];
             if(window.size()>GraphEvolution.WINDOW){var old=window.removeFirst();windowHealth-=old[0];windowInteraction-=old[1];windowMillis-=old[2];}
-            int n=window.size();observation=new GraphEvolution.Observation(id,n,windowHealth/n,windowInteraction/n,windowMillis/n);
+            int n=window.size();observation=new GraphEvolution.Observation(windowId,n,windowHealth/n,windowInteraction/n,windowMillis/n);
         }
         volatile Epoch current=new Epoch(0,0,0,0,0);
         void tick(List<Engine.Node> nodes,Map<String,float[]> values,Map<String,String> errors){tick(nodes,values,errors,0);}
