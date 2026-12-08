@@ -180,7 +180,7 @@ final class Engine implements AutoCloseable {
             perf=new Perf(work,pythonNanos/1e6,requestCount,learnNanos/1e6,learningTrials,callableNanos/1e6,functionCalls,renderMs,localNanos/1e6,localCalls);
             if(work>blockMs)lateBlocks++;
             publishedStamps=Map.copyOf(audioStamps);samplePosition+=frames;
-            globalReward.tick(nodes,values,errors);
+            globalReward.tick(nodes,values,errors,work);
             frame=new Frame(Map.copyOf(values),Map.copyOf(shapes),Map.copyOf(errors),work,++ticks,Map.copyOf(callableOutputs),Map.copyOf(mixerWarnings));
             publishStreamStats(devices,frames,work,true);
         } catch(Exception e){frame=new Frame(Map.of(),Map.of(),Map.of("runtime",e.toString()),0,ticks);}
