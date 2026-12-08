@@ -12,8 +12,8 @@ import java.util.List;
 
 public final class Ganglion extends JPanel {
     static final Color BG=new Color(0x10151f),PANEL=new Color(0x1b2331),EDGE=new Color(0x344054),INK=new Color(0xe4e9f2),MUTED=new Color(0x93a2b7),TEAL=new Color(0x54dfce),VIOLET=new Color(0xb19aff),GOLD=new Color(0xf3c66d),RED=new Color(0xff8e91);
-    static final String[] KINDS={"Body Sensors","Muscle Output","Sine","Microphone","Webcam","WAV","Dense","Conv1D","Conv2D","GRU","Gain","Keflex","Delay","Observe","Function Input","File","Concatenate","Audio Fit","Audio Mix","Mixer","RMS","Repeat"};
-    static final List<String> PALETTE_KINDS=List.of("Body Sensors","Muscle Output","Concatenate","Microphone","Webcam","WAV","Keflex","Conv1D","Conv2D","Dense","Observe","Mixer","Gain","Delay","Repeat");
+    static final String[] KINDS={"Body Sensors","Muscle Output","Sine","Microphone","Webcam","WAV","Dense","Conv1D","Conv2D","GRU","Gain","Keflex","Delay","Observe","Function Input","File","Concatenate","Audio Fit","Audio Mix","Mixer","RMS","Repeat","Self Sense","Mutation Vote"};
+    static final List<String> PALETTE_KINDS=List.of("Body Sensors","Muscle Output","Concatenate","Microphone","Webcam","WAV","Keflex","Conv1D","Conv2D","Dense","Observe","Mixer","Gain","Delay","Repeat","Self Sense","Mutation Vote");
     final Engine engine=new Engine();
     final ArrayList<Engine.Node> nodes=new ArrayList<>();
     final GraphHistory history=new GraphHistory(),redoHistory=new GraphHistory();
@@ -108,6 +108,7 @@ public final class Ganglion extends JPanel {
         evolutionToggle.setToolTipText("Run live architectural experiments; compare interaction and survival reward over at least 96 ticks.");
         evolutionToggle.addActionListener(e->{if(evolutionToggle.isSelected()){if(!installGlobalReward()){evolutionToggle.setSelected(false);return;}autoCondenseEnabled=false;autoCondenseToggle.setSelected(false);evolutionAttempt=-1;}else if(evolutionTrial!=null)cancelEvolution();});palette.add(evolutionToggle);
         JButton journalButton=button("Evolution journal");journalButton.setAlignmentX(0);journalButton.setMaximumSize(new Dimension(Integer.MAX_VALUE,34));journalButton.addActionListener(e->{JTextArea report=new JTextArea(evolutionPolicy.report(),18,55);report.setEditable(false);JOptionPane.showMessageDialog(this,new JScrollPane(report),"Evolution journal",JOptionPane.PLAIN_MESSAGE);});palette.add(journalButton);
+        JButton controllerButton=button("Add self-improvement circuit");controllerButton.setAlignmentX(0);controllerButton.setMaximumSize(new Dimension(Integer.MAX_VALUE,34));controllerButton.setToolTipText("Wire Self Sense → Dense → Mutation Vote; its output biases the next experiment.");controllerButton.addActionListener(e->addEvolutionCircuit());palette.add(controllerButton);
         globalRewardStatus.setForeground(MUTED);globalRewardStatus.setAlignmentX(0);palette.add(globalRewardStatus);
         autoCondenseToggle=new JCheckBox("Auto-condense while running",false);autoCondenseToggle.setOpaque(false);autoCondenseToggle.setForeground(MUTED);autoCondenseToggle.setAlignmentX(0);
         autoCondenseToggle.setToolTipText("Replay a recorded block and accept only a measured speedup. Each rewrite is undoable. Never deletes unused branches automatically.");
@@ -134,7 +135,7 @@ public final class Ganglion extends JPanel {
     static JPanel sidebarPanel(){JPanel p=new JPanel();p.setBackground(PANEL);p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS));p.setBorder(new EmptyBorder(12,10,10,10));return p;}
     static JScrollPane sideScroll(JPanel panel){JScrollPane s=new JScrollPane(panel,JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);s.setBorder(null);s.getVerticalScrollBar().setUnitIncrement(24);s.getViewport().setBackground(PANEL);return s;}
     static JButton menuButton(String title,JButton... actions){JButton b=button(title);b.addActionListener(e->{JPopupMenu menu=new JPopupMenu();for(JButton action:actions){JMenuItem item=new JMenuItem(action.getText());item.setEnabled(action.isEnabled());item.setToolTipText(action.getToolTipText());item.addActionListener(x->action.doClick());menu.add(item);}menu.show(b,0,b.getHeight());});return b;}
-    static final String[][] NODE_GROUPS={{"SOURCES","Microphone","Webcam","WAV","Sine","File","Body Sensors"},{"NEURAL","Dense","Conv1D","Conv2D","Keflex"},{"SIGNAL","Concatenate","Gain","Delay","Repeat","Mixer","Audio Fit","RMS"},{"OUTPUT","Observe","Muscle Output","Function Input"}};
+    static final String[][] NODE_GROUPS={{"SOURCES","Microphone","Webcam","WAV","Sine","File","Body Sensors"},{"NEURAL","Dense","Conv1D","Conv2D","Keflex"},{"SIGNAL","Concatenate","Gain","Delay","Repeat","Mixer","Audio Fit","RMS"},{"OUTPUT","Observe","Muscle Output","Function Input"},{"SELF-IMPROVEMENT","Self Sense","Mutation Vote"}};
     JPanel nodeLibrary(){
         JPanel panel=sidebarPanel();panel.add(heading("ADD A NODE"));JTextField query=new JTextField();query.setToolTipText("Filter the node library");query.setMaximumSize(new Dimension(Integer.MAX_VALUE,30));query.setAlignmentX(0);panel.add(query);panel.add(Box.createVerticalStrut(8));
         JPanel results=sidebarPanel();results.setBorder(null);results.setAlignmentX(0);panel.add(results);
@@ -159,12 +160,12 @@ public final class Ganglion extends JPanel {
     static JSplitPane split(int direction,Component a,Component b,double weight){JSplitPane p=new JSplitPane(direction,a,b);p.setBorder(null);p.setContinuousLayout(true);p.setResizeWeight(weight);p.setDividerSize(6);p.setBackground(BG);return p;}
     static JButton button(String name){JButton b=new JButton(name);b.setBackground(PANEL);b.setForeground(INK);b.setFocusPainted(false);b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(EDGE),new EmptyBorder(6,9,6,9)));return b;}
     static JLabel heading(String s){JLabel l=new JLabel(s);l.setForeground(MUTED);l.setFont(new Font("Dialog",Font.BOLD,11));l.setAlignmentX(0);return l;}
-    static Color color(String k){return switch(k){case "Body Sensors","Sine","Microphone","Webcam","WAV","Function Input","File"->TEAL;case "Muscle Output"->GOLD;case "Keflex"->GOLD;case "Delay","Repeat"->new Color(0xf0a6db);case "Observe"->TEAL;default->VIOLET;};}
+    static Color color(String k){return switch(k){case "Body Sensors","Sine","Microphone","Webcam","WAV","Function Input","File"->TEAL;case "Muscle Output","Mutation Vote"->GOLD;case "Self Sense"->MINT;case "Keflex"->GOLD;case "Delay","Repeat"->new Color(0xf0a6db);case "Observe"->TEAL;default->VIOLET;};}
     static String displayKind(String k){return k.equals("WAV")?"Audio File":k.equals("Audio Fit")?"Sonify":k;}
     static final String SONIFY_DESCRIPTION="Convert arbitrary numerical output into playable mono audio. Average channels if needed, then interpolate the values to fill one audio block at 48 kHz. Changes the sample count, not the upstream tensor.";
-    static boolean source(String k){return Set.of("Body Sensors","Sine","Microphone","Webcam","Function Input","File").contains(k);}
+    static boolean source(String k){return Set.of("Body Sensors","Sine","Microphone","Webcam","Function Input","File","Self Sense").contains(k);}
     static boolean keras(String k){return Set.of("Dense","Conv1D","Conv2D","GRU").contains(k);}
-    Engine.Node make(String k,int x,int y){int units=switch(k){case "Microphone","Webcam"->4800;case "Sine","WAV","File"->512;case "Gain"->100;case "Conv2D"->3;default->32;};return new Engine.Node(UUID.randomUUID().toString(),k,x,y,units,k.equals("GRU")?"tanh":"linear",k.equals("Conv2D")?new SurfaceArt.Config(64,64,SurfaceArt.Mode.RGB,SurfaceArt.Range.AUTO,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false).encode():"",false,null);}
+    Engine.Node make(String k,int x,int y){int units=switch(k){case "Microphone","Webcam"->4800;case "Sine","WAV","File"->512;case "Gain"->100;case "Conv2D"->3;case "Self Sense"->GraphEvolution.SENSE_SIZE;case "Mutation Vote"->GraphEvolution.Mutation.values().length;default->32;};return new Engine.Node(UUID.randomUUID().toString(),k,x,y,units,k.equals("GRU")?"tanh":"linear",k.equals("Conv2D")?new SurfaceArt.Config(64,64,SurfaceArt.Mode.RGB,SurfaceArt.Range.AUTO,SurfaceArt.Palette.SPECTRUM,0,1,0,1,false).encode():"",false,null);}
     Engine.Node find(String id){for(Engine.Node n:nodes)if(Objects.equals(id,n.id()))return n;return null;}
     void replace(Engine.Node n){for(var c:lockedCables)if(c.dest().equals(n.id())&&!ConnectionEdits.cables(n).contains(c)){notifyAction("Connection locked · unlock it before changing this port");return;}for(int i=0;i<nodes.size();i++)if(nodes.get(i).id().equals(n.id())){nodes.set(i,n);break;}publish();}
     void publish(){if(!historyMuted&&GraphReward.installed(engine.graph)&&nodes.stream().anyMatch(n->Engine.trainable(n.kind()))){try{var normalized=GraphReward.install(List.copyOf(nodes),new Random());nodes.clear();nodes.addAll(normalized);}catch(Exception ex){nodes.clear();nodes.addAll(engine.graph);notifyAction(ex.getMessage());return;}}if(!recordEdit())return;selectedNodes.retainAll(nodes.stream().map(Engine.Node::id).toList());if(selected!=null&&!selectedNodes.contains(selected)){selectedNodes.clear();if(find(selected)!=null)selectedNodes.add(selected);else selected=null;}else if(selected==null&&!selectedNodes.isEmpty())selected=lastSelectedNode();previewRenderer.retain(nodes.stream().map(Engine.Node::id).collect(java.util.stream.Collectors.toSet()));if(!lockedCables.isEmpty()||selectedCable!=null){var edges=ConnectionEdits.cables(nodes);lockedCables.retainAll(edges);if(!edges.contains(selectedCable))selectedCable=null;}engine.graph=List.copyOf(nodes);publishedLocks=Set.copyOf(lockedCables);signalAura.retain(new HashSet<>(nodes.stream().map(Engine.Node::id).toList()));if(repairReport!=null&&!repairReport.nodes().equals(engine.graph))repairReport=null;canvas.repaint();}
@@ -537,6 +538,15 @@ public final class Ganglion extends JPanel {
             notifyAction("Microphone reward mixers connected to every neural layer");return true;
         }catch(Exception ex){error(ex);return false;}
     }
+    void addEvolutionCircuit(){
+        if(autoCondenseBusy||evolutionTrial!=null||nodes.size()>493){notifyAction("Finish the current experiment or free graph space first");return;}
+        var random=new Random();var next=new ArrayList<>(nodes);
+        var sensor=make("Self Sense",40,40);if(!next.isEmpty())sensor=GraphGrowth.place(sensor,next.get(next.size()-1),next,random);next.add(sensor);
+        var controller=make("Dense",sensor.x()+220,sensor.y()).config(GraphEvolution.Mutation.values().length,"tanh","",false).wire(sensor.id());
+        controller=GraphGrowth.place(controller,sensor,next,random);next.add(controller);
+        var vote=make("Mutation Vote",controller.x()+220,controller.y()).wire(controller.id());vote=GraphGrowth.place(vote,controller,next,random);next.add(vote);
+        try{var rewarded=GraphReward.install(next,random);nodes.clear();nodes.addAll(rewarded);publish();refreshInspector();recoveryArmed=true;canvas.fit(nodes);notifyAction("Self-improvement circuit added · enable Self-improvement to use its votes");}catch(Exception ex){error(ex);}
+    }
     void cancelEvolution(){
         var trial=evolutionTrial;if(trial==null)return;evolutionTrial=null;
         if(history.peek()!=trial.checkpoint()||!GraphHistory.layoutOnly(trial.candidate(),engine.graph))return;
@@ -547,6 +557,7 @@ public final class Ganglion extends JPanel {
         if(evolutionToggle==null)return;
         var epoch=engine.globalReward.current;
         var observation=engine.globalReward.observation;
+        engine.evolutionHistory=evolutionPolicy.signals();engine.evolutionBudget=tickBudget;
         globalRewardStatus.setText(String.format(Locale.ROOT,"Age %,d ticks · reward %.1f",epoch.ticks(),epoch.total()));
         globalRewardStatus.setToolTipText(String.format(Locale.ROOT,"Interaction %.2f · healthy %,d ticks · fitness %.3f · %.1f ms · %s",epoch.interaction(),epoch.healthy(),observation.fitness(tickBudget),observation.millis(),evolutionTrial==null?"Baseline":evolutionTrial.description()));
         if(!evolutionToggle.isSelected()||!engine.running||autoCondenseBusy||compressionDialog||restoring||closing||checkpointBusy)return;
@@ -574,7 +585,7 @@ public final class Ganglion extends JPanel {
         evolutionAttempt=epoch.id();evolutionAttemptTick=f.ticks();autoCondenseBusy=true;
         var original=List.copyOf(nodes);var locks=Set.copyOf(lockedCables);var protect=compressionProtection(true);var samples=List.copyOf(condensationSamples);
         double budget=tickBudget;
-        var mutation=evolutionPolicy.choose(observation.millis()<budget*.8&&nodes.size()<497,new Random());
+        var mutation=evolutionPolicy.choose(observation.millis()<budget*.8&&nodes.size()<497,new Random(),GraphEvolution.votes(original,f));
         engine.clock.execute(()->{
             GraphEvolution.Candidate candidate=null;GraphHistory.Entry checkpoint=null;Exception failure=null;
             var baseline=engine.globalReward.observation;
@@ -679,6 +690,8 @@ public final class Ganglion extends JPanel {
     }
     void refreshInspector(){inspector.removeAll();JLabel header=new JLabel("Inspector");header.setForeground(INK);header.setFont(new Font("Dialog",Font.BOLD,17));header.setAlignmentX(0);inspector.add(header);inspector.add(Box.createVerticalStrut(12));repairInspector();Engine.Node n=find(selected);if(selectedCable!=null){cableInspector();}else if(selectedNodes.size()>1||n==null){BulkInspector.build(this);}else{
         JLabel title=new JLabel("#"+(nodes.indexOf(n)+1)+"  "+displayKind(n.kind()));title.setForeground(color(n.kind()));title.setFont(new Font("Dialog",Font.BOLD,19));inspector.add(title);inspector.add(Box.createVerticalStrut(6));JButton locate=button("Focus node");locate.addActionListener(e->focusNode(n));JButton previewOutput=button("View output");previewOutput.addActionListener(e->openPreview(n.id()));JPanel quick=new JPanel(new GridLayout(1,2,4,0));quick.setOpaque(false);quick.add(locate);quick.add(previewOutput);quick.setAlignmentX(0);quick.setMaximumSize(new Dimension(Integer.MAX_VALUE,32));inspector.add(quick);inspector.add(Box.createVerticalStrut(8));
+        if(n.kind().equals("Self Sense")){JTextArea labels=new JTextArea("Age · health · interaction · compute/budget · node count · local weights · fitness · window progress\nThen attempt count and average gain for each mutation, in vote order.");labels.setEditable(false);labels.setLineWrap(true);labels.setWrapStyleWord(true);field("TELEMETRY CHANNELS",labels);}
+        if(n.kind().equals("Mutation Vote")){JTextArea labels=new JTextArea("One channel per mutation:\n"+String.join("\n",Arrays.stream(GraphEvolution.Mutation.values()).map(Enum::name).toList())+"\nPositive favors, negative discourages. Only active in Self-improvement mode.");labels.setEditable(false);labels.setLineWrap(true);labels.setWrapStyleWord(true);field("CONTROL CHANNELS",labels);}
         if(n.kind().equals("Webcam")){
             Webcam.Config cfg=Webcam.Config.parse(n.file());
             JButton settings=button(cfg.label());settings.setToolTipText("Select camera index, color channel and spatial scan");
@@ -837,7 +850,7 @@ public final class Ganglion extends JPanel {
         Properties layout=graphProperties(snapshot,engine.interval);ConnectionEdits.save(layout,snapshot,lockedCables);
         layout.setProperty("view.zoom",Double.toString(canvas.zoom));layout.setProperty("view.x",Double.toString(canvas.ox));layout.setProperty("view.y",Double.toString(canvas.oy));
         int selection=-1;for(int i=0;i<snapshot.size();i++)if(snapshot.get(i).id().equals(selected))selection=i;
-        layout.setProperty("selected.index",Integer.toString(selection));return layout;
+        layout.setProperty("selected.index",Integer.toString(selection));evolutionPolicy.save(layout);return layout;
     }
     void startRecovery(JSpinner interval){
         // Do not let the starter graph overwrite the previous session before the user chooses.
@@ -983,7 +996,7 @@ public final class Ganglion extends JPanel {
                 engine.genomes.clear();engine.genomePaths.clear();engine.materials.clear();engine.delayMemory.clear();engine.activityMixers.clear();engine.repeatMemory.clear();engine.repeatStatus=Map.of();
                 engine.frame=new Engine.Frame(Map.of(),Map.of(),Map.of(),0,0);engine.publishedStamps=Map.of();engine.ticks=0;engine.globalReward.reset();return null;
             });
-            history.clear();redoHistory.clear();historyMuted=true;signalAura.clear();nodes.clear();nodes.addAll(loaded.nodes());lockedCables=ConnectionEdits.load(loaded.properties(),loaded.nodes());selectedCable=null;previousWiring=List.of();previousLayout=List.of();previousLocks=Set.of();for(Scope s:pinned.values())instruments.remove(s);pinned.clear();
+            history.clear();redoHistory.clear();historyMuted=true;evolutionPolicy.load(loaded.properties());engine.evolutionHistory=evolutionPolicy.signals();signalAura.clear();nodes.clear();nodes.addAll(loaded.nodes());lockedCables=ConnectionEdits.load(loaded.properties(),loaded.nodes());selectedCable=null;previousWiring=List.of();previousLayout=List.of();previousLocks=Set.of();for(Scope s:pinned.values())instruments.remove(s);pinned.clear();
             int selection=0;try{selection=Integer.parseInt(loaded.properties().getProperty("selected.index","0"));}catch(NumberFormatException ignored){}
             selectOnly(selection>=0&&selection<nodes.size()?nodes.get(selection).id():null);
             interval.setValue(loaded.interval());publish();refreshInspector();double[] view=savedView(loaded.properties());if(view==null)canvas.fit(nodes);else{canvas.zoom=view[0];canvas.ox=view[1];canvas.oy=view[2];canvas.repaint();}
