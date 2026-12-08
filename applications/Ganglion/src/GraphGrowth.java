@@ -28,7 +28,7 @@ final class GraphGrowth {
             List<Source> ordinary=available.stream().filter(s->!s.node().kind().equals("Keflex")).toList();
             List<Source> parents=ordinary.isEmpty()?available:ordinary;
             Source parent=parents.get(random.nextInt(parents.size()));
-            String kind=switch(random.nextInt(4)){case 0->"Dense";case 1->"Conv1D";case 2->"Delay";default->"Repeat";};
+            String kind=switch(random.nextInt(5)){case 0->"Dense";case 1->"Conv1D";case 2->"Delay";case 3->"Conv2D";default->"Repeat";};
             if(kind.equals("Repeat")){
                 Engine.Node loop=new Engine.Node(UUID.randomUUID().toString(),"Repeat",0,0,32,"linear",RepeatMemory.random(random).encode(),false,parent.node().id());
                 loop=place(loop,parent.node(),nodes,random);nodes.add(loop);added.add(loop);available.add(new Source(loop,new int[]{frames}));functions.add(loop);continue;
@@ -47,28 +47,27 @@ final class GraphGrowth {
             int max=(int)Math.min(32,Math.min(262144L/rows,4_000_000L/((long)taps*channels+1)));
             if(max<1)throw new IllegalArgumentException("No legal width for "+kind+" on the current input.");
             List<Integer> widths=WIDTHS.stream().filter(w->w<=max).toList();
-            int units=widths.isEmpty()?max:widths.get(random.nextInt(widths.size()));
-            Engine.Node n=new Engine.Node(UUID.randomUUID().toString(),kind,0,0,units,"tanh","",false,parent.node().id());
+            int units=kind.equals("Conv2D")?2+random.nextInt(3):widths.isEmpty()?max:widths.get(random.nextInt(widths.size()));
+            Engine.Node n=new Engine.Node(UUID.randomUUID().toString(),kind,0,0,units,"linear","",false,parent.node().id());
             n=place(n,parent.node(),nodes,random);
             HashSet<String> used=new HashSet<>();used.add(parent.node().id());
-            String activation=pickFunction(functions,used,random),reward=pickFunction(functions,used,random),mutation=pickFunction(functions,used,random);
+            String activation=pickFunction(functions,used,random,nodes),reward=pickFunction(functions,used,random,nodes),mutation=pickFunction(functions,used,random,nodes);
             n=n.function(activation).learn(n.learning().reward(reward).mutation(mutation));
             nodes.add(n);added.add(n);
-            int[] output=kind.equals("Dense")&&input.length==1?new int[]{units}:new int[]{rows,units};
+            int[] output=kind.equals("Conv2D")?new int[]{1024,units}:kind.equals("Dense")&&input.length==1?new int[]{units}:new int[]{rows,units};
             available.add(new Source(n,output));functions.add(n);
             if(!Engine.canWire(nodes,n.input(),n.id())||activation!=null&&!Engine.canFunction(nodes,activation,n.id())||reward!=null&&!Engine.canLearningFunction(nodes,reward,n.id())||mutation!=null&&!Engine.canLearningFunction(nodes,mutation,n.id()))
                 throw new IllegalStateException("Growth produced an invalid connection");
         }
         return new Result(List.copyOf(nodes),List.copyOf(added));
     }
-    static String pickFunction(List<Engine.Node> functions,Set<String> used,Random random){
+    static String pickFunction(List<Engine.Node> functions,Set<String> used,Random random,List<Engine.Node> nodes){
         if(functions.isEmpty())return null;
         List<Engine.Node> unused=functions.stream().filter(n->!used.contains(n.id())).toList();
         List<Engine.Node> choices=unused.isEmpty()?functions:unused;
         // Favor existing file functions, but allow signals from earlier neural outputs.
-        List<Engine.Node> keflex=choices.stream().filter(n->n.kind().equals("Keflex")).toList();
-        if(!keflex.isEmpty()&&random.nextInt(4)!=0)choices=keflex;
-        Engine.Node source=choices.get(random.nextInt(choices.size()));used.add(source.id());
+        // All function sources have equal initial opportunity.
+        Engine.Node source=null;double best=Double.POSITIVE_INFINITY;for(Engine.Node option:choices){double score=random.nextDouble()*4+GraphFixer.uses(option.id(),nodes);if(score<best){best=score;source=option;}}used.add(source.id());
         return source.kind().equals("Keflex")?source.id():Engine.signal(source.id());
     }
     static Engine.Node place(Engine.Node n,Engine.Node parent,List<Engine.Node> nodes,Random random){
@@ -86,14 +85,14 @@ final class GraphGrowth {
             for(int[] offset:positions){
                 int x=parent.x()+offset[0]*spacing+random.nextInt(2*jitter+1)-jitter;
                 int y=parent.y()+offset[1]*spacing+random.nextInt(2*jitter+1)-jitter;
-                if(free(x,y,nodes))return n.move(x,y);
+                if(free(x,y,nodes,n.kind().equals("Conv2D")?340:154,n.kind().equals("Conv2D")?285:153))return n.move(x,y);
             }
         }
         throw new IllegalStateException("No free position around parent");
     }
     static boolean free(int x,int y,List<Engine.Node> nodes){
-        for(Engine.Node n:nodes)if(Math.abs((long)n.x()-x)<184&&Math.abs((long)n.y()-y)<183)return false;
-        return true;
+        return free(x,y,nodes,154,153);}
+    static boolean free(int x,int y,List<Engine.Node> nodes,int w,int h){for(Engine.Node n:nodes){int nw=n.kind().equals("Conv2D")?340:154,nh=n.kind().equals("Conv2D")?285:153;if(x<n.x()+nw+30&&x+w+30>n.x()&&y<n.y()+nh+30&&y+h+30>n.y())return false;}return true;
     }
     static int[] shape(Engine.Node n,Map<String,Engine.Node> index,Map<String,int[]> cache,Set<String> visiting,int frames){
         if(n==null||!visiting.add(n.id()))return null;
@@ -105,7 +104,7 @@ final class GraphGrowth {
             case "WAV"->n.input()==null?new int[]{frames}:in;
             case "File","Keflex"->new int[]{n.units()==0?frames:n.units()};
             case "Dense"->in==null?null:in.length==1?new int[]{n.units()}:new int[]{in[0],n.units()};
-            case "Conv1D"->in==null?null:new int[]{in[0],n.units()};
+            case "Conv1D"->in==null?null:new int[]{in[0],n.units()};case "Conv2D"->new int[]{1024,n.units()};
             case "GRU"->in==null?null:new int[]{n.units()};
             case "Audio Mix"->in==null?null:new int[]{in[0]};
             case "RMS"->new int[]{1};

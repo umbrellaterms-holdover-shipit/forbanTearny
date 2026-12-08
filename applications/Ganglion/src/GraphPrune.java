@@ -4,7 +4,7 @@ import java.util.*;
 final class GraphPrune {
     record Result(List<Engine.Node> nodes,Set<String> removed){}
     static boolean eligible(Engine.Node n,boolean all){
-        return all||Set.of("Dense","Conv1D","GRU").contains(n.kind());
+        return all||Set.of("Dense","Conv1D","Conv2D","GRU").contains(n.kind());
     }
     static Result random(List<Engine.Node> original,int count,boolean all,Random random){
         ArrayList<Engine.Node> candidates=new ArrayList<>();

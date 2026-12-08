@@ -10,7 +10,7 @@ final class LinearLayer {
     static final long MAX_WEIGHTS=4_000_000,LOCAL_OPS=8_000_000;
     final String kind;final int channels,units,taps,kernelSize;final float[] weights;
     record Spec(String kind,int channels,int units,int rows,int[] shape){
-        int taps(){return kind.equals("Conv1D")?3:1;}
+        int taps(){return kind.equals("Conv2D")?9:kind.equals("Conv1D")?3:1;}
         long operations(){return (long)rows*channels*units*taps();}
         String key(){return kind+","+units+",linear,"+channels;}
         int count(){return (channels*taps()+1)*units;}
@@ -18,13 +18,13 @@ final class LinearLayer {
     static Spec spec(Engine.Node n,float[] in,int[] shape)throws IOException{
         Engine.validateShape(shape,in.length);
         int channels,rows;int[] out;
-        if(n.kind().equals("Conv1D")){
+        if(n.kind().equals("Conv2D")){if(shape.length!=3||shape[0]!=SignalSurface.ROWS||shape[1]!=SignalSurface.COLS||n.units()>SignalSurface.MAX_FILTERS)throw new IOException("Invalid surface dimensions");channels=shape[2];rows=shape[0]*shape[1];out=new int[]{shape[0],shape[1],n.units()};}else if(n.kind().equals("Conv1D")){
             if(shape.length>2)throw new IOException("Conv1D needs [time, channels]");
             channels=shape.length==1?1:shape[1];rows=shape[0];out=new int[]{rows,n.units()};
         }else if(n.kind().equals("Dense")){
             channels=shape[shape.length-1];rows=in.length/channels;out=shape.clone();out[out.length-1]=n.units();
         }else throw new IOException("Unsupported local layer");
-        if(n.units()<1||n.units()>1024||(long)rows*n.units()>262144||(long)(channels*(n.kind().equals("Conv1D")?3:1)+1)*n.units()>MAX_WEIGHTS)throw new IOException("Linear layer exceeds output or parameter budget");
+        if(n.units()<1||n.units()>1024||(long)rows*n.units()>262144||(long)(channels*(n.kind().equals("Conv2D")?9:n.kind().equals("Conv1D")?3:1)+1)*n.units()>MAX_WEIGHTS)throw new IOException("Linear layer exceeds output or parameter budget");
         return new Spec(n.kind(),channels,n.units(),rows,out);
     }
     LinearLayer(Spec spec,float[] weights)throws IOException{
@@ -44,7 +44,7 @@ final class LinearLayer {
     Engine.Tensor evaluate(float[] input,Spec spec)throws IOException{
         if(!matches(spec)||input.length!=spec.rows()*channels)throw new IOException("Incompatible linear input");
         float[] out=new float[spec.rows()*units];
-        NeuralKernels.centered(input,spec.rows(),channels,units,taps,weights,0,out);
+        if(kind.equals("Conv2D"))SignalSurface.convolution(input,spec.shape()[0],spec.shape()[1],channels,units,weights,out);else NeuralKernels.centered(input,spec.rows(),channels,units,taps,weights,0,out);
         for(float v:out)if(!Float.isFinite(v))throw new IOException("Nonfinite linear output");
         return new Engine.Tensor(out,spec.shape());
     }

@@ -578,7 +578,7 @@ public class GanglionTest {
         var scarce=GraphGrowth.grow(List.of(mic),5,4800,new Random(3));check(scarce.added().stream().allMatch(n->n.input()!=null&&(Set.of("Delay","Repeat").contains(n.kind())||n.function()!=null)));
         try{GraphGrowth.grow(List.of(),1,4800,new Random());throw new AssertionError("Missing source");}catch(IllegalArgumentException expected){}
         var longBlock=GraphGrowth.grow(List.of(mic),20,240000,new Random(6));check(longBlock.nodes().size()==21);
-        check(Ganglion.PALETTE_KINDS.equals(List.of("Body Sensors","Muscle Output","Concatenate","Microphone","Webcam","WAV","Keflex","Conv1D","Dense","Observe","Mixer","Gain","Delay","Repeat")));
+        check(Ganglion.PALETTE_KINDS.equals(List.of("Body Sensors","Muscle Output","Concatenate","Microphone","Webcam","WAV","Keflex","Conv1D","Conv2D","Dense","Observe","Mixer","Gain","Delay","Repeat")));
         byte[] audio=AudioOutput.sonified(new float[]{-1,1},new int[]{2},480);check(audio.length==960&&audio[0]==0&&audio[1]==(byte)128&&audio[958]==(byte)255&&audio[959]==127);
     }
     static void repeatNodes()throws Exception{
@@ -779,7 +779,11 @@ public class GanglionTest {
         List<String> ids=p.nodes().stream().map(Engine.Node::id).toList();
         return p.nodes().stream().map(n->n.kind()+":"+n.units()+":"+n.activation()+":"+n.x()+":"+n.y()+":"+ids.indexOf(n.input())+":"+ids.indexOf(n.function())+":"+ids.indexOf(n.learning().reward())+":"+ids.indexOf(n.learning().mutation())+":"+n.learning().enabled()+":"+n.learning().rate()+":"+n.learning().every()).toList();
     }
+    static void surfaceTest()throws Exception{var grid=SignalSurface.pack(List.of(new float[]{-1,1},new float[]{1,-1}));check(grid.values()[0]==-1&&grid.values()[511]==1&&grid.values()[512]==1&&grid.values()[1023]==-1);var n=node("surface","Conv2D",null).config(1,"linear","",false);var spec=LinearLayer.spec(n,grid.values(),grid.shape());float[] w=new float[10];w[4]=1;check(Arrays.equals(new LinearLayer(spec,w).evaluate(grid.values(),spec).values(),grid.values()));check(SignalSurface.bilinear(new float[]{0,1,2,3},new int[]{2,2,1},.5,.5,0)==1.5f);}
+    static void rewireTest(){List<Engine.Node> patch=new ArrayList<>();patch.add(node("source","Sine",null));patch.add(node("k","Keflex",null));for(int i=0;i<12;i++)patch.add(node("n"+i,i%3==0?"Conv2D":"Dense",null));patch.add(node("mix","Mixer",null));var first=GraphRewire.rewire(patch,new Random(1));var second=GraphRewire.rewire(first.nodes(),new Random(2));check(first.nodes().size()==patch.size()&&second.changed()>5);check(second.nodes().stream().filter(n->Engine.trainable(n.kind())).allMatch(n->n.input()!=null&&n.function()!=null));for(var n:second.nodes()){if(n.input()!=null)check(Engine.canWire(second.nodes(),n.input(),n.id()));for(String id:n.extraInputs())check(Engine.canWire(second.nodes(),id,n.id()));}}
     public static void main(String[] args)throws Exception{
+        rewireTest();
+        surfaceTest();
         environment();
         randomGraphs();
         graphRepair();

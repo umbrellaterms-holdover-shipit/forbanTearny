@@ -19,7 +19,7 @@ final class GraphArchive {
     record Saved(int weights,int uninitialized){}
     static Properties layoutProperties(Properties graph){
         Properties copy=new Properties();copy.putAll(graph);
-        copy.keySet().removeIf(k->k.toString().endsWith(".weightKey"));
+        copy.keySet().removeIf(k->k.toString().endsWith(".weightKey")||k.toString().endsWith(".surfaceWeights"));
         copy.setProperty("checkpointMode","layout-only");return copy;
     }
     static Saved saveLayout(Path target,Properties graph,List<Engine.Node> nodes)throws Exception{
@@ -38,21 +38,21 @@ final class GraphArchive {
         return message.contains("unknown request")?"The running Python worker does not support weight checkpoints. Pull forbanTearny and restart Ganglion after saving your layout.":message;
     }
     static Saved save(Path target,Properties graph,List<Engine.Node> nodes,Engine engine)throws Exception{
-        Engine.Worker worker=engine.localLayers.isEmpty()?engine.worker:engine.ensureWorker();
+        Engine.Worker worker=engine.localLayers.values().stream().allMatch(l->l.kind.equals("Conv2D"))?engine.worker:engine.ensureWorker();
         return save(target,graph,nodes,worker,engine.pythonNodes,engine.localLayers);
     }
     static Saved save(Path target,Properties graph,List<Engine.Node> nodes,Engine.Worker worker,Set<String> previouslyEvaluated)throws Exception{
         return save(target,graph,nodes,worker,previouslyEvaluated,Map.of());
     }
     static Saved save(Path target,Properties graph,List<Engine.Node> nodes,Engine.Worker worker,Set<String> previouslyEvaluated,Map<String,LinearLayer> localLayers)throws Exception{
-        graph=(Properties)graph.clone();graph.keySet().removeIf(k->k.toString().endsWith(".weightKey"));
+        graph=(Properties)graph.clone();graph.keySet().removeIf(k->k.toString().endsWith(".weightKey")||k.toString().endsWith(".surfaceWeights"));
         Path parent=target.toAbsolutePath().getParent(),dir=Files.createTempDirectory("ganglion-checkpoint"),temp=null;
         int weights=0,missing=0;
         try{
             temp=Files.createTempFile(parent,"ganglion-",".tmp");
             try(ZipOutputStream zip=new ZipOutputStream(Files.newOutputStream(temp))){
                 for(int i=0;i<nodes.size();i++){
-                    Engine.Node n=nodes.get(i);if(!neural(n))continue;
+                    Engine.Node n=nodes.get(i);if(n.kind().equals("Conv2D")){LinearLayer s=localLayers.get(n.id());if(s!=null&&s.units==n.units()){graph.setProperty(i+".surfaceWeights",Base64.getEncoder().encodeToString(Engine.bytes(s.weights)));weights++;}else missing++;continue;}if(!neural(n))continue;
                     LinearLayer local=localLayers.get(n.id());if(local!=null&&!compatible(n,local.key()))local=null;
                     if(worker==null||!worker.alive()){
                         if(local!=null||previouslyEvaluated.contains(n.id()))throw new IOException("Python worker stopped; cannot save learned weights for "+n.kind());
@@ -99,6 +99,7 @@ final class GraphArchive {
         }
         return props;
     }
+    static Map<String,LinearLayer> restoreSurfaces(Properties graph,List<Engine.Node> nodes)throws IOException{Map<String,LinearLayer> out=new HashMap<>();for(int i=0;i<nodes.size();i++){String data=graph.getProperty(i+".surfaceWeights");if(data==null)continue;Engine.Node n=nodes.get(i);if(!n.kind().equals("Conv2D")||data.length()>4096)throw new IOException("Invalid surface checkpoint");try{LinearLayer.Spec spec=LinearLayer.spec(n,new float[1024],new int[]{16,64,1});out.put(n.id(),new LinearLayer(spec,Engine.floats(Base64.getDecoder().decode(data))));}catch(IllegalArgumentException e){throw new IOException("Invalid surface checkpoint",e);}}return out;}
     static Engine.Worker restore(Path path,Properties graph,List<Engine.Node> nodes,String root,String python)throws Exception{
         boolean hasWeights=false;for(int i=0;i<nodes.size();i++)if(graph.containsKey(i+".weightKey")){hasWeights=true;break;}
         if(!hasWeights)return null;

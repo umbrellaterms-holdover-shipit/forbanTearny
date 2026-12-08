@@ -15,7 +15,7 @@ final class GraphFixer {
             default -> true;
         };
     }
-    static boolean multi(Engine.Node n){return Set.of("Mixer","Concatenate").contains(n.kind());}
+    static boolean multi(Engine.Node n){return Set.of("Mixer","Concatenate","Dense","Conv1D","Conv2D").contains(n.kind());}
     static String get(Engine.Node n,Port p){return switch(p){case DATA->n.input();case ACTIVATION->n.function();case REWARD->n.learning().reward();case MUTATION->n.learning().mutation();};}
     static Engine.Node set(Engine.Node n,Port p,String value){return switch(p){
         case DATA->n.wire(value);case ACTIVATION->n.function(value);
@@ -141,9 +141,9 @@ final class GraphFixer {
             }
             String ref=port==Port.DATA||direct?source.id():Engine.signal(source.id());
             boolean feedback=depends(source.id(),dest.id(),m,new HashSet<>());
-            boolean delayed=port==Port.DATA&&dest.kind().equals("Delay")||port!=Port.DATA&&!direct&&root==null&&Engine.signalRef(ref)&&Set.of("Dense","Conv1D","Gain","Mixer","Delay","Repeat").contains(source.kind());
+            boolean delayed=port==Port.DATA&&dest.kind().equals("Delay")||port!=Port.DATA&&!direct&&root==null&&Engine.signalRef(ref)&&Set.of("Dense","Conv1D","Conv2D","Gain","Mixer","Delay","Repeat").contains(source.kind());
             if(!allowed(nodes,dest,port,ref)||feedback&&!delayed)continue;
-            double cost=distance(source,dest)+Math.min(uses(source.id(),nodes),5)*35;
+            double cost=distance(source,dest)+Math.pow(uses(source.id(),nodes),1.5)*90;
             if(port==Port.DATA){
                 if(root!=null)cost+=250;
                 if(dest.kind().equals("Delay")&&feedback)cost-=1_000_000;
@@ -152,7 +152,7 @@ final class GraphFixer {
                 if(source.kind().equals("Keflex")&&referencedAsFunction(source.id(),nodes))cost+=500;
                 if(dest.kind().equals("Observe")&&signal(source,m,new HashSet<>())==Signal.MONO)cost-=100;
             }else{
-                if(direct||root!=null)cost-=350;
+                if(root!=null)cost-=35;
                 if(source.kind().equals("Observe"))cost+=150;
                 if(feedback)cost+=100; // legal previous-tick signals, prefer independent suppliers when otherwise equal
             }
@@ -260,7 +260,7 @@ final class GraphFixer {
         // A mixer/concatenate has expandable input ports, not a required number of inputs.
         // Attach otherwise-unused productive leaves to an already placed compatible merge.
         for(int i:order){
-            Engine.Node n=nodes.get(i);if(!multi(n)||n.input()==null)continue;
+            Engine.Node n=nodes.get(i);if(!Set.of("Mixer","Concatenate").contains(n.kind())||n.input()==null)continue;
             for(Engine.Node source:List.copyOf(nodes)){
                 Map<String,Engine.Node> m=index(nodes);
                 if(n.kind().equals("Mixer")&&!autoMixerSource(source,n,m,failed))continue;

@@ -304,8 +304,9 @@ final class Engine implements AutoCloseable {
                 case "Audio Mix" -> {require(in);out=SampleStream.mono(in,shapes.get(n.input));if(graphCallDepth==0&&audioStamps.containsKey(n.input))audioStamps.put(n.id,audioStamps.get(n.input));else if(activeFrames>0&&out.length==activeFrames)markAudio(n,out.length);else throw new IOException("Audio Mix requires a preserved time axis; use Sonify for arbitrary tensors");}
                 case "RMS" -> {require(in);double sum=0;for(float x:in)sum+=(double)x*x;out=new float[]{(float)Math.sqrt(sum/in.length)};}
                 case "Activation" -> {require(in);shape=shapes.get(n.input);out=activate(n,in,shape,index);}
-                case "Dense","Conv1D","GRU" -> {
+                case "Dense","Conv1D","Conv2D","GRU" -> {
                     require(in);int[] inputShape=shapes.get(n.input);
+                    if(trainable(n.kind)&&(n.kind.equals("Conv2D")||!n.extraInputs.isEmpty()||inputShape.length>2&&n.kind.equals("Conv1D"))){ArrayList<float[]> parts=new ArrayList<>();ArrayList<int[]> dims=new ArrayList<>();parts.add(in);dims.add(inputShape);for(String id:n.extraInputs){Node src=index.get(id);float[] v=src==null?null:evaluate(src,index,values,shapes,errors,visiting);require(v);parts.add(v);dims.add(shapes.get(id));}Tensor combined=SignalSurface.combine(n.kind,parts,dims);in=combined.values;inputShape=combined.shape;}
                     LinearLayer.Spec spec=n.kind.equals("GRU")?null:LinearLayer.spec(n,in,inputShape);
                     LinearLayer local=spec==null?null:localLayer(n,spec);
                     Worker w=null;Tensor result;
@@ -342,7 +343,7 @@ final class Engine implements AutoCloseable {
         LinearLayer old=localLayers.get(n.id);
         if(old!=null&&old.matches(spec))return old;
         if(old!=null)localLayers.remove(n.id);
-        if(spec.operations()>LinearLayer.LOCAL_OPS)return null;
+        if(spec.operations()>LinearLayer.LOCAL_OPS){if(n.kind.equals("Conv2D"))throw new IOException("Surface exceeds arithmetic budget");return null;}
         LinearLayer layer=null;
         if(pythonNodes.contains(n.id)){
             Worker w=ensureWorker();
@@ -432,7 +433,7 @@ final class Engine implements AutoCloseable {
         return due;
     }
     static boolean learningDue(Node n,long ticks){return Math.floorMod(ticks,n.learning.every)==Math.floorMod(n.id.hashCode(),n.learning.every);}
-    static boolean trainable(String kind){return Set.of("Dense","Conv1D").contains(kind);}
+    static boolean trainable(String kind){return Set.of("Dense","Conv1D","Conv2D").contains(kind);}
     static boolean canLearningFunction(List<Node> nodes,String source,String dest){
         Node s=null,d=null;for(Node n:nodes){if(n.id.equals(refNode(source)))s=n;if(n.id.equals(dest))d=n;}
         return s!=null&&d!=null&&trainable(d.kind)&&(signalRef(source)||!source.equals(dest)&&providesFunction(s.kind));
@@ -529,8 +530,8 @@ final class Engine implements AutoCloseable {
             return invokeRaw(id,in,shape,index,stack);
         if(root==null){
             float[] value=frame.values.get(id);
-            if(value==null){if(frame.errors.containsKey(id)&&!frame.errors.get(id).contains("Signal"))throw new IOException("Signal source: "+frame.errors.get(id));return new float[]{0};}
-            return value;
+            if(value==null){if(frame.errors.containsKey(id)&&!frame.errors.get(id).contains("Signal"))throw new IOException("Signal source: "+frame.errors.get(id));return in.clone();}
+            return SignalSurface.transfer(value,frame.shapes.get(id),in,shape);
         }
         if(!activeGraphCalls.add(id))throw new IOException("Recursive graph function");
         graphCallDepth++;
@@ -550,7 +551,7 @@ final class Engine implements AutoCloseable {
         return AudioMath.fitEndpoints(values,length);
     }
     static boolean providesFunction(String kind){return Set.of("Activation","Gain","Keflex").contains(kind);}
-    static boolean acceptsFunction(String kind){return Set.of("Dense","Conv1D","Activation").contains(kind);}
+    static boolean acceptsFunction(String kind){return Set.of("Dense","Conv1D","Conv2D","Activation").contains(kind);}
     static boolean canFunction(List<Node> nodes,String source,String dest){
         Map<String,Node> map=new HashMap<>();for(Node n:nodes)map.put(n.id,n);
         Node s=map.get(refNode(source)),d=map.get(dest);
@@ -562,7 +563,7 @@ final class Engine implements AutoCloseable {
         return true;
     }
     float[] activate(Node n,float[] in,int[] shape,Map<String,Node> index)throws IOException{
-        if(n.function==null)return builtin(n.activation,in,shape);
+        if(n.function==null)return trainable(n.kind)?in:builtin(n.activation,in,shape);
         return invoke(n.function,in,shape,index,new HashSet<>());
     }
     float[] invoke(String id,float[] in,int[] shape,Map<String,Node> index,Set<String> stack)throws IOException{
