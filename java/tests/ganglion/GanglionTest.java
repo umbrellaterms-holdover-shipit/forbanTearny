@@ -27,6 +27,26 @@ public class GanglionTest {
             var fused=new LinearLayer(new LinearLayer.Spec(kind,2,2,1,new int[]{2}),GraphCondense.fuse(conv,lb));
             check(GraphCondense.fusionScore(conv,lb,fused,new float[0])>.999);
         }
+        var c=node("c","Dense","s").config(4,"linear","",false);
+        var d=node("d","Dense","c").config(2,"linear","",false);
+        var batch=GraphCondense.batch(List.of(source,a,b,output,c,d,node("out2","Observe","d")),
+            Map.of("a",la,"b",lb,"c",la,"d",lb),Set.of(),Set.of(),List.of(),.999,"Nodes",8);
+        check(batch!=null&&batch.removed().equals(Set.of("a","c"))&&batch.reductions()==2&&batch.savedParameters()>0);
+        for(String kind:List.of("Conv1D","Conv2D")){
+            int taps=kind.equals("Conv1D")?3:9;
+            float[] w=new float[(2*taps+1)*3];Random rng=new Random(31);
+            for(int i=0;i<w.length;i+=3){w[i]=rng.nextFloat();w[i+1]=rng.nextFloat();w[i+2]=0;}
+            float[] v=new float[(3*taps+1)*2];for(int i=0;i<v.length;i++)v[i]=rng.nextFloat()-.5f;
+            var first=new LinearLayer(new LinearLayer.Spec(kind,2,3,1,new int[]{3}),w);
+            var second=new LinearLayer(new LinearLayer.Spec(kind,3,2,1,new int[]{2}),v);
+            var narrowed=GraphCondense.kernelNarrow(first,second);
+            check(narrowed!=null&&narrowed[0].units==2&&narrowed[1].channels==2);
+            check(GraphCondense.kernelScore(first,second,narrowed,new float[0])>.999);
+            var an=node("ca",kind,"s").config(3,"linear","",false);
+            var bn=node("cb",kind,"ca").config(2,"linear","",false);
+            var reduction=GraphCondense.attempt(List.of(source,an,bn,node("co","Observe","cb")),Map.of("ca",first,"cb",second),Set.of(),Set.of(),List.of(),.999,"Compute");
+            check(reduction!=null&&reduction.weights().get("ca").units==2&&reduction.after()<reduction.before());
+        }
         check(GraphHistory.layoutOnly(nodes,List.of(source,a.move(10,12),b,output)));
         check(!GraphHistory.layoutOnly(nodes,List.of(source,b,output)));
         try(Engine engine=new Engine()){

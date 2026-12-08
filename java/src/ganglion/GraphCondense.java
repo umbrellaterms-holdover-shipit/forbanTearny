@@ -9,7 +9,7 @@ final class GraphCondense {
     record Sample(String id,int channels,float[] rows){}
     record Result(List<Engine.Node> nodes,Map<String,LinearLayer> weights,Set<String> removed,
                   long before,long after,double similarity,String method){}
-    static final int MAX_ROWS=96,MAX_CHANNELS=128;
+    static final int MAX_ROWS=96,MAX_CHANNELS=128,MAX_PASSES=12;
     static Map<String,Sample> sample(Engine.Frame f,Set<String> inputs){
         Map<String,Sample> out=new HashMap<>();
         for(var entry:f.shapes().entrySet()){
@@ -112,24 +112,102 @@ final class GraphCondense {
         }
         return new LinearLayer[]{na,dense(k,o,bw)};
     }
+    record Batch(List<Engine.Node> nodes,Map<String,LinearLayer> weights,Set<String> removed,
+                 long savedOps,long savedParameters,double minimumSimilarity,int reductions){}
+    static Batch batch(List<Engine.Node> original,Map<String,LinearLayer> originalWeights,
+                       Set<String> selection,Set<String> protectedIds,List<Map<String,Sample>> history,
+                       double minimum,String optimize,int limit)throws IOException{
+        List<Engine.Node> nodes=original;Map<String,LinearLayer> weights=new HashMap<>(originalWeights),changed=new HashMap<>();
+        Set<String> removed=new HashSet<>(),protect=new HashSet<>(protectedIds);
+        int count=0;long ops=0,parameters=0;double similarity=1;
+        for(int i=0;i<Math.min(MAX_PASSES,Math.max(1,limit));i++){
+            Result r=attempt(nodes,weights,selection,protect,history,minimum,optimize);
+            if(r==null)break;
+            Set<String> affected=new HashSet<>(r.removed());affected.addAll(r.weights().keySet());
+            for(String id:affected){LinearLayer old=weights.get(id);if(old!=null)parameters+=old.weights.length;}
+            for(var l:r.weights().values())parameters-=l.weights.length;
+            ops+=r.before()-r.after();nodes=r.nodes();weights.putAll(r.weights());changed.putAll(r.weights());
+            for(String id:r.removed()){weights.remove(id);changed.remove(id);}
+            removed.addAll(r.removed());protect.addAll(affected);count++;similarity=Math.min(similarity,r.similarity());
+        }
+        return count==0?null:new Batch(nodes,Map.copyOf(changed),Set.copyOf(removed),ops,parameters,similarity,count);
+    }
+    /** Reconstruct a removed output channel in kernel space and transfer its
+     * contribution into every downstream tap. No spatial flattening. */
+    static LinearLayer[] kernelNarrow(LinearLayer a,LinearLayer b)throws IOException{
+        int h=a.units,k=h-1,o=b.units,d=a.channels*a.taps+1;
+        if(k<1||b.channels!=h)return null;
+        double least=Double.POSITIVE_INFINITY;int drop=0;
+        for(int j=0;j<h;j++){
+            double norm=0,impact=0;
+            for(int i=0;i<d;i++){double v=a.weights[i*h+j];norm+=v*v;}
+            for(int t=0;t<b.taps;t++)for(int q=0;q<o;q++){double v=b.weights[(t*h+j)*o+q];impact+=v*v;}
+            if(norm*impact<least){least=norm*impact;drop=j;}
+        }
+        int[] keep=new int[k];for(int i=0,j=0;i<h;i++)if(i!=drop)keep[j++]=i;
+        float[] aw=new float[d*k],bw=new float[(b.taps*k+1)*o];double[] coeff=new double[k],residual=new double[d];
+        for(int i=0;i<d;i++){
+            residual[i]=a.weights[i*h+drop];
+            for(int j=0;j<k;j++)aw[i*k+j]=a.weights[i*h+keep[j]];
+        }
+        int sweeps=(int)Math.min(40,Math.max(1,2_000_000L/Math.max(1L,(long)d*k)));
+        for(int s=0;s<sweeps;s++)for(int j=0;j<k;j++){
+            double norm=1e-15,dot=0;
+            for(int i=0;i<d;i++){double v=aw[i*k+j];norm+=v*v;dot+=v*residual[i];}
+            double delta=dot/norm;coeff[j]+=delta;
+            for(int i=0;i<d;i++)residual[i]-=delta*aw[i*k+j];
+        }
+        for(int t=0;t<b.taps;t++)for(int j=0;j<k;j++)for(int q=0;q<o;q++)
+            bw[(t*k+j)*o+q]=(float)(b.weights[(t*h+keep[j])*o+q]+coeff[j]*b.weights[(t*h+drop)*o+q]);
+        System.arraycopy(b.weights,b.taps*h*o,bw,b.taps*k*o,o);
+        for(float w:bw)if(!Float.isFinite(w))return null;
+        return new LinearLayer[]{new LinearLayer(new LinearLayer.Spec(a.kind,a.channels,k,1,new int[]{k}),aw),
+            new LinearLayer(new LinearLayer.Spec(b.kind,k,o,1,new int[]{o}),bw)};
+    }
+    static float[] pairOutput(LinearLayer a,LinearLayer b,float[] x,int rows)throws IOException{
+        var mid=a.evaluate(x,new LinearLayer.Spec(a.kind,a.channels,a.units,rows,shape(a.kind,rows,a.units)));
+        return b.evaluate(mid.values(),new LinearLayer.Spec(b.kind,b.channels,b.units,rows,shape(a.kind,rows,b.units))).values();
+    }
+    static double kernelScore(LinearLayer a,LinearLayer b,LinearLayer[] candidate,float[] observed)throws IOException{
+        double score=1;Random rng=new Random(0xC0FFEE);
+        for(double scale:new double[]{0,.1,1,4}){
+            int rows=16;float[] x=new float[rows*a.channels];
+            for(int i=0;i<x.length;i++)x[i]=(float)(scale*rng.nextGaussian());
+            score=Math.min(score,similarity(pairOutput(a,b,x,rows),pairOutput(candidate[0],candidate[1],x,rows)));
+        }
+        if(a.kind.equals("Dense")&&b.kind.equals("Dense")&&observed.length>0){
+            int rows=observed.length/a.channels;
+            score=Math.min(score,similarity(pairOutput(a,b,observed,rows),pairOutput(candidate[0],candidate[1],observed,rows)));
+        }
+        return score;
+    }
+    static boolean compatiblePair(Engine.Node a,Engine.Node b){
+        if(b.kind().equals("Dense"))return true;
+        if(b.kind().equals("Conv1D"))return a.kind().equals("Conv1D");
+        if(b.kind().equals("Conv2D")&&a.kind().equals("Conv2D")){
+            var x=SurfaceArt.config(a);var y=SurfaceArt.config(b);
+            return x.width()==y.width()&&x.height()==y.height();
+        }
+        return false;
+    }
     static Result attempt(List<Engine.Node> nodes,Map<String,LinearLayer> weights,Set<String> selection,
                           Set<String> protectedIds,List<Map<String,Sample>> history,double minimum,String optimize)throws IOException{
         Map<String,Engine.Node> index=GraphFixer.index(nodes);
         Result best=null;
         for(Engine.Node b:nodes){
-            if(!b.kind().equals("Dense")||!plain(b)||protectedIds.contains(b.id())||!dataOnly(nodes,b.id())||Engine.argumentRoot(b.id(),index)!=null)continue;
+            if(!plain(b)||protectedIds.contains(b.id())||!dataOnly(nodes,b.id())||Engine.argumentRoot(b.id(),index)!=null)continue;
             Engine.Node a=index.get(b.input());
-            if(a==null||!plain(a)||protectedIds.contains(a.id())||!dataOnly(nodes,a.id()))continue;
+            if(a==null||!plain(a)||!compatiblePair(a,b)||protectedIds.contains(a.id())||!dataOnly(nodes,a.id()))continue;
             if(!selection.isEmpty()&&(!selection.contains(a.id())||!selection.contains(b.id())))continue;
             if(nodes.stream().anyMatch(n->!n.id().equals(b.id())&&references(n,a.id())))continue;
             LinearLayer la=weights.get(a.id()),lb=weights.get(b.id());
-            if(la==null||lb==null||!la.kind.equals(a.kind())||!lb.kind.equals("Dense")
+            if(la==null||lb==null||!la.kind.equals(a.kind())||!lb.kind.equals(b.kind())
                 ||la.units!=lb.channels||la.units!=a.units()||lb.units!=b.units())continue;
             int c=la.channels,h=la.units,o=lb.units;
             if(c>MAX_CHANNELS||h>MAX_CHANNELS||o>MAX_CHANNELS)continue;
-            long before=(long)c*h*la.taps+(long)h*o,fused=(long)c*o*la.taps;
+            long before=(long)c*h*la.taps+(long)h*o*lb.taps,fused=(long)c*o*la.taps;
             float[] test=rows(history,a.input(),c,1),train=rows(history,a.input(),c,0);
-            if(fused<before&&((long)c*la.taps+1)*o<la.weights.length+lb.weights.length){
+            if(lb.kind.equals("Dense")&&fused<before&&((long)c*la.taps+1)*o<la.weights.length+lb.weights.length){
                 LinearLayer candidate=new LinearLayer(new LinearLayer.Spec(la.kind,c,o,1,new int[]{o}),fuse(la,lb));
                 // Analytic fusion is valid for all inputs in real arithmetic;
                 // also test float behavior on held-out and deterministic probes.
@@ -141,7 +219,20 @@ final class GraphCondense {
                     if(better(result,best,optimize))best=result;
                 }
             }
-            if(la.kind.equals("Dense")&&!optimize.equals("Nodes")&&history.size()>=4&&test.length/c>=8&&h>1){
+            if(!optimize.equals("Nodes")&&h>1){
+                LinearLayer[] candidate=kernelNarrow(la,lb);
+                if(candidate!=null){
+                    double score=kernelScore(la,lb,candidate,test);
+                    if(score>=minimum){
+                        var next=new ArrayList<Engine.Node>();
+                        for(var n:nodes)next.add(n.id().equals(a.id())?n.config(h-1,n.activation(),n.file(),n.ingest()):n);
+                        Result result=new Result(List.copyOf(next),Map.of(a.id(),candidate[0],b.id(),candidate[1]),Set.of(),
+                            before,(long)c*(h-1)*la.taps+(long)(h-1)*o*lb.taps,score,"Kernel channel distillation");
+                        if(better(result,best,optimize))best=result;
+                    }
+                }
+            }
+            if(la.kind.equals("Dense")&&lb.kind.equals("Dense")&&!optimize.equals("Nodes")&&history.size()>=4&&test.length/c>=8&&h>1){
                 LinearLayer[] candidate=narrow(la,lb,train);
                 if(candidate!=null){
                     double score=similarity(eval(eval(test,c,la),h,lb),eval(eval(test,c,candidate[0]),h-1,candidate[1]));
