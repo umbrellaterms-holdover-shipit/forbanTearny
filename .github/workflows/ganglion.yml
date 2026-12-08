@@ -1,0 +1,30 @@
+name: Ganglion core checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'java/src/ganglion/**'
+      - 'java/tests/ganglion/**'
+      - 'java/src/shared/**'
+      - 'java/src/capabilities/**'
+      - '.github/workflows/ganglion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ganglion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Compile integrated Ganglion
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ganglion"
+          mapfile -t ganglion < <(find java/src/ganglion -name '*.java' | sort)
+          "$JAVA_HOME_21_X64/bin/javac" --release 21 -encoding UTF-8 -sourcepath java/src -d "$RUNNER_TEMP/ganglion" "${ganglion[@]}" java/tests/ganglion/GanglionTest.java
+      - name: Core regression tests
+        run: '"$JAVA_HOME_21_X64/bin/java" -Djava.awt.headless=true -cp "$RUNNER_TEMP/ganglion" ganglion.GanglionTest'
