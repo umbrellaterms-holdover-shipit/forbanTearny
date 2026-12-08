@@ -52,6 +52,37 @@ final class GraphEvolution {
         if(count>0)for(int i=0;i<out.length;i++)out[i]/=count;
         return out;
     }
+    record Credit(Engine.Node controller,float[] input){}
+    /** Capture a local single-row Dense controller's decision-time input.
+     * Other graph circuits may vote but are not assumed to be differentiable. */
+    static List<Credit> credits(List<Engine.Node> nodes,Engine.Frame frame){
+        var index=GraphFixer.index(nodes);var credits=new ArrayList<Credit>();var seen=new HashSet<String>();
+        for(var vote:nodes)if(vote.kind().equals(ACTUATOR)&&!frame.errors().containsKey(vote.id())){
+            var n=index.get(vote.input());
+            if(n==null||!n.kind().equals("Dense")||!n.learning().enabled()||!n.extraInputs().isEmpty()
+                ||n.units()!=Mutation.values().length||!seen.add(n.id()))continue;
+            var input=frame.values().get(n.input());var shape=frame.shapes().get(n.input());
+            if(input==null||shape==null||shape.length!=2||shape[0]!=1||input.length>256)continue;
+            credits.add(new Credit(n,input.clone()));
+        }
+        return List.copyOf(credits);
+    }
+    static boolean reinforce(LinearLayer layer,float[] input,Mutation action,double gain,double rate){
+        if(layer==null||!layer.kind.equals("Dense")||layer.units!=Mutation.values().length||input.length!=layer.channels
+            ||!Double.isFinite(gain)||!Double.isFinite(rate)||rate<=0)return false;
+        double step=Math.min(.05,rate)*Math.max(-1,Math.min(1,gain));
+        if(step==0)return false;
+        for(float v:input)if(!Float.isFinite(v))return false;
+        double norm=1;for(float v:input)norm+=(double)v*v;norm=Math.sqrt(norm);
+        int column=action.ordinal();
+        for(int i=0;i<input.length;i++){
+            int j=i*layer.units+column;
+            layer.weights[j]=(float)Math.max(-100,Math.min(100,layer.weights[j]+step*input[i]/norm));
+        }
+        int bias=layer.kernelSize+column;
+        layer.weights[bias]=(float)Math.max(-100,Math.min(100,layer.weights[bias]+step/norm));
+        return true;
+    }
     /** Explore every available operator, then favor those that earned reward.
      * Unavailable mutations are counted too, so impossible operations do not
      * monopolize the next experiment. All decisions remain outside the graph. */
