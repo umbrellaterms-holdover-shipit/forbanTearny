@@ -123,20 +123,29 @@ public final class KeflexAtlas extends JPanel {
     }
     private void evaluate(Pane p,Set<Pane> done){
         if(!done.add(p))return;
-        if(p.source!=null&&!p.pinned&&!p.delayed&&!p.editing)evaluate(p.source,done);
+        if(!p.pinned&&!p.editing){if(p.source!=null&&!p.delayed)evaluate(p.source,done);if(p.mixMode!=AtlasMix.Mode.SINGLE&&p.second!=null)evaluate(p.second,done);}
         if(!p.editing&&(!p.pinned||p.plot.view==null))p.refresh();
     }
     private boolean cycle(Pane target,Pane source){
-        Set<Pane> visited=new HashSet<>();
-        for(Pane p=source;p!=null; p=p.delayed?null:p.source)if(p==target||!visited.add(p))return true;
-        return false;
+        return AtlasMix.reaches(source,target,p->{List<Pane> deps=new ArrayList<>();if(p.source!=null&&!p.delayed)deps.add(p.source);if(p.second!=null&&p.mixMode!=AtlasMix.Mode.SINGLE)deps.add(p.second);return deps;});
     }
     private byte[] bank(int bank){return bank==1?bankB:bank==2?bankC:material;}
-    private byte[] input(Pane p){
+    private byte[] primary(Pane p){
         if(p.source==null)return bank(p.bank);
         if(p.delayed)return p.memory==null?bank(p.bank):p.memory;
-        if(p.source.plot.view==null)throw new IllegalStateException("Upstream unavailable");
-        return AtlasMaterial.encode(p.source.plot.view,p.source.encoding);
+        return output(p.source);
+    }
+    private byte[] output(Pane p){if(p.plot.view==null)throw new IllegalStateException("Upstream unavailable");return AtlasMaterial.encode(p.plot.view,p.encoding);}
+    private byte[] input(Pane p){
+        byte[] a=primary(p);
+        if(p.mixMode==AtlasMix.Mode.SINGLE&&p.gain==1)return a;
+        byte[] b=p.mixMode==AtlasMix.Mode.SINGLE?null:p.second==null?bank(p.secondBank):output(p.second);
+        return AtlasMix.process(a,b,p.mixMode,p.mixLength,p.mixWeight,p.gain);
+    }
+    private void configureMix(Pane p,AtlasMix.Mode mode,Pane second,int bank,int length,double weight,double gain){
+        if(mode!=AtlasMix.Mode.SINGLE&&cycle(p,second))throw new IllegalArgumentException("Immediate mixer cycle");
+        p.mixMode=mode;p.second=second;p.secondBank=bank;p.mixLength=length;p.mixWeight=weight;p.gain=gain;
+        p.endEdit();p.pinned=false;p.pin.setSelected(false);p.pinnedBytes=null;refresh();
     }
     private void route(Pane target,Pane source,boolean delayed,int bank){
         if(!delayed&&cycle(target,source))throw new IllegalArgumentException("Immediate cycle");
@@ -181,7 +190,7 @@ public final class KeflexAtlas extends JPanel {
         }
         Group g=(Group)node;List<Object> tabs=new ArrayList<>();
         for(int i=0;i<g.getTabCount();i++){Pane p=(Pane)g.getComponentAt(i);
-            tabs.add(Map.of("id",p.id,"lens",p.lens.name(),"source",p.source==null?0:p.source.id,"encoding",p.encoding.name(),"bank",p.bank,"delay",p.delayed,"localOffset",p.localOffset,"localCount",p.localCount));
+            tabs.add(Map.ofEntries(Map.entry("id",p.id),Map.entry("lens",p.lens.name()),Map.entry("source",p.source==null?0:p.source.id),Map.entry("encoding",p.encoding.name()),Map.entry("bank",p.bank),Map.entry("delay",p.delayed),Map.entry("localOffset",p.localOffset),Map.entry("localCount",p.localCount),Map.entry("mixMode",p.mixMode.name()),Map.entry("second",p.second==null?0:p.second.id),Map.entry("secondBank",p.secondBank),Map.entry("mixLength",p.mixLength),Map.entry("mixWeight",p.mixWeight),Map.entry("gain",p.gain)));
         }
         return Map.of("tabs",tabs,"selected",Math.max(0,g.getSelectedIndex()));
     }
@@ -198,12 +207,12 @@ public final class KeflexAtlas extends JPanel {
         finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(java.io.IOException ignored){}}
     }
     private static int number(Object x){return Math.toIntExact(((Number)x).longValue());}
-    private JComponent restoreNode(Object value,int depth,Map<Integer,Pane> ids,Map<Pane,Integer> links){
+    private JComponent restoreNode(Object value,int depth,Map<Integer,Pane> ids,Map<Pane,Integer> links,Map<Pane,Integer> seconds){
         if(depth>24||!(value instanceof Map<?,?> m))throw new IllegalArgumentException("Bad layout");
         if(m.containsKey("split")){
             int orientation=number(m.get("split"));
             if(orientation!=JSplitPane.HORIZONTAL_SPLIT&&orientation!=JSplitPane.VERTICAL_SPLIT)throw new IllegalArgumentException("Bad split");
-            JComponent a=restoreNode(m.get("first"),depth+1,ids,links),b=restoreNode(m.get("second"),depth+1,ids,links);
+            JComponent a=restoreNode(m.get("first"),depth+1,ids,links,seconds),b=restoreNode(m.get("second"),depth+1,ids,links,seconds);
             JSplitPane split=new JSplitPane(orientation,a,b);split.setUI(new AtlasChrome.Split());split.setBorder(null);split.setDividerSize(7);split.setContinuousLayout(true);split.setResizeWeight(.5);split.setMinimumSize(new Dimension(0,0));
             double ratio=Math.max(.05,Math.min(.95,((Number)m.get("ratio")).doubleValue()));
             SwingUtilities.invokeLater(()->{if(split.getParent()!=null)split.setDividerLocation(ratio);});return split;
@@ -218,7 +227,11 @@ public final class KeflexAtlas extends JPanel {
             p.bank=t.containsKey("bank")?number(t.get("bank")):0;p.delayed=Boolean.TRUE.equals(t.get("delay"));
             p.localOffset=t.containsKey("localOffset")?number(t.get("localOffset")):-1;p.localCount=t.containsKey("localCount")?number(t.get("localCount")):0;
             if(p.bank<0||p.bank>2||p.localOffset< -1||p.localCount!=0&&(p.localCount<16||p.localCount>512))throw new IllegalArgumentException("Bad lens controls");
-            panes.add(p);ids.put(id,p);links.put(p,number(t.get("source")));g.insert(p);nextId=Math.max(nextId,id+1);
+            p.mixMode=t.containsKey("mixMode")?AtlasMix.Mode.valueOf((String)t.get("mixMode")):AtlasMix.Mode.SINGLE;
+            p.secondBank=t.containsKey("secondBank")?number(t.get("secondBank")):1;p.mixLength=t.containsKey("mixLength")?number(t.get("mixLength")):1024;
+            p.mixWeight=t.containsKey("mixWeight")?((Number)t.get("mixWeight")).doubleValue():.5;p.gain=t.containsKey("gain")?((Number)t.get("gain")).doubleValue():1;
+            if(p.secondBank<0||p.secondBank>2||p.mixLength<1||p.mixLength>AtlasMix.MAX_OUTPUT||p.mixWeight<0||p.mixWeight>1||p.gain<0||p.gain>4)throw new IllegalArgumentException("Invalid mixer");
+            panes.add(p);ids.put(id,p);links.put(p,number(t.get("source")));seconds.put(p,t.containsKey("second")?number(t.get("second")):0);g.insert(p);nextId=Math.max(nextId,id+1);
         }
         g.setSelectedIndex(Math.min(g.getTabCount()-1,Math.max(0,number(m.get("selected")))));return g;
     }
@@ -230,13 +243,14 @@ public final class KeflexAtlas extends JPanel {
             if(!(Json.read(Files.readString(path)) instanceof Map<?,?> m)||number(m.get("version"))!=1)throw new java.io.IOException("Invalid layout");
             int n=number(m.get("count"));if(n>=16&&n<=512)count.setValue(n);
             if(m.get("tree")==null){setRoot(null);return true;}
-            Map<Integer,Pane> ids=new LinkedHashMap<>();Map<Pane,Integer> links=new LinkedHashMap<>();
-            JComponent node=restoreNode(m.get("tree"),0,ids,links);
+            Map<Integer,Pane> ids=new LinkedHashMap<>();Map<Pane,Integer> links=new LinkedHashMap<>(),seconds=new LinkedHashMap<>();
+            JComponent node=restoreNode(m.get("tree"),0,ids,links,seconds);
             for(var link:links.entrySet()){
                 if(link.getValue()==0){link.getKey().delayed=false;continue;}Pane p=link.getKey(),source=ids.get(link.getValue());
                 if(source==null||!p.delayed&&cycle(p,source))throw new IllegalArgumentException("Invalid route");
                 p.source=source;if(p.delayed)p.memory=bank(p.bank);
             }
+            for(var link:seconds.entrySet()){if(link.getValue()==0)continue;Pane p=link.getKey(),s=ids.get(link.getValue());if(s==null||p.mixMode!=AtlasMix.Mode.SINGLE&&cycle(p,s))throw new IllegalArgumentException("Invalid mixer route");p.second=s;}
             setRoot(node);if(!groups.isEmpty())select(groups.get(0));return true;
         }catch(Exception e){UsageTelemetry.reportFailure(frame,"atlas-layout-restore",e);return false;}
         finally{restoring=false;}
@@ -283,7 +297,7 @@ public final class KeflexAtlas extends JPanel {
         }
         target.insert(pane,index);select(target);refresh();workspace.revalidate();workspace.repaint();
     }
-    private void close(Pane p){Group g=p.group;if(g!=null){g.remove(p);p.group=null;removeEmpty(g);}panes.remove(p);for(Pane other:panes)if(other.source==p){other.source=null;other.delayed=false;other.memory=null;}if(active!=null)select(active);refresh();workspace.revalidate();workspace.repaint();}
+    private void close(Pane p){Group g=p.group;if(g!=null){g.remove(p);p.group=null;removeEmpty(g);}panes.remove(p);for(Pane other:panes){if(other.source==p){other.source=null;other.delayed=false;other.memory=null;}if(other.second==p)other.second=null;}if(active!=null)select(active);refresh();workspace.revalidate();workspace.repaint();}
     private record Drop(Group group,Side side,int index,Rectangle bounds){}
     private Drop drop(Point screen){
         if(!workspace.isShowing())return null;Point p=new Point(screen);SwingUtilities.convertPointFromScreen(p,workspace);if(!workspace.contains(p))return null;
@@ -330,10 +344,11 @@ public final class KeflexAtlas extends JPanel {
         boolean editing;double brushLow,brushHigh,previousValue;int previousIndex=-1;
         Group group;Pane source;AtlasMaterial.Encoding encoding=AtlasMaterial.Encoding.FLOAT64_LE;
         int bank,localOffset=-1,localCount;String localText;boolean delayed;byte[] memory;
+        AtlasMix.Mode mixMode=AtlasMix.Mode.SINGLE;Pane second;int secondBank=1,mixLength=1024;double mixWeight=.5,gain=1;
         boolean pinned;byte[] pinnedBytes;int pinnedOffset,pinnedCount;String pinnedText;
         Pane(KeflexLenses.Lens lens,int id){
             super(new BorderLayout(4,4));this.lens=lens;this.id=id;creature=lens==KeflexLenses.Lens.ANATOMY?new AtlasCreatureCanvas(index->{if(group!=null)select(group);UsageTelemetry.nativeInput(frame);act("atlas-creature-poke",()->status.setText("Organ "+index+" pulsed"));}):null;setMinimumSize(new Dimension(90,60));setBackground(AtlasChrome.PANEL);
-            JPanel bar=AtlasChrome.row();AtlasChrome.style(sourceButton);AtlasChrome.style(pin);AtlasChrome.style(draw);bar.add(sourceButton);bar.add(pin);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");AtlasChrome.style(out);AtlasChrome.style(params);bar.add(params);if(creature==null)bar.add(draw);
+            JPanel bar=AtlasChrome.row();AtlasChrome.style(sourceButton);AtlasChrome.style(pin);AtlasChrome.style(draw);bar.add(sourceButton);bar.add(pin);JButton mixButton=AtlasChrome.button("Mix",this::editMix);mixButton.setToolTipText("Combine a second live source, mask or amplify bytes");bar.add(mixButton);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");AtlasChrome.style(out);AtlasChrome.style(params);bar.add(params);if(creature==null)bar.add(draw);
             if(creature!=null){
                 JToggleButton living=new JToggleButton("Alive",true);AtlasChrome.style(living);living.addActionListener(e->act("atlas-creature-alive",()->creature.animate(living.isSelected())));bar.add(living);
                 bar.add(AtlasChrome.button("Fit",()->act("atlas-fit",creature::fit)));
@@ -445,6 +460,19 @@ public final class KeflexAtlas extends JPanel {
             }
             previousIndex=idx;previousValue=value;plot.repaint();
         }
+        void editMix(){
+            JComboBox<AtlasMix.Mode> modes=new JComboBox<>(AtlasMix.Mode.values());modes.setSelectedItem(mixMode);
+            List<Pane> choices=new ArrayList<>();choices.add(null);choices.add(null);choices.add(null);
+            JComboBox<String> sources=new JComboBox<>(new String[]{"Specimen A","Specimen B","Specimen C"});
+            for(Pane p:panes)if(!cycle(this,p)){choices.add(p);sources.addItem(p.id+" · "+p.lens);}
+            int index=second==null?secondBank:choices.indexOf(second);sources.setSelectedIndex(Math.max(0,index));
+            JSlider weight=new JSlider(0,100,(int)Math.round(mixWeight*100));weight.setMajorTickSpacing(25);weight.setPaintLabels(true);
+            JSlider level=new JSlider(0,400,(int)Math.round(gain*100));level.setMajorTickSpacing(100);level.setPaintLabels(true);
+            JSpinner length=new JSpinner(new SpinnerNumberModel(mixLength,1,AtlasMix.MAX_OUTPUT,128));
+            JPanel body=new JPanel(new GridLayout(0,1,4,4));body.add(Theme.caption("Processor applied before the interpretation"));body.add(modes);body.add(Theme.caption("Second input (live)"));body.add(sources);body.add(Theme.caption("Mix / mask threshold (%)"));body.add(weight);body.add(Theme.caption("Byte gain (%) · saturating"));body.add(level);body.add(Theme.caption("Output byte count · inputs wrap"));body.add(length);
+            if(JOptionPane.showConfirmDialog(frame,body,"Lens "+id+" mixer",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+            int s=sources.getSelectedIndex();act("atlas-mix",()->configureMix(this,(AtlasMix.Mode)modes.getSelectedItem(),choices.get(s),s<3?s:secondBank,(int)length.getValue(),weight.getValue()/100.0,level.getValue()/100.0));
+        }
         void editParameters(){
             JCheckBox ownOffset=new JCheckBox("Independent byte offset",localOffset>=0),ownCount=new JCheckBox("Independent draw count",localCount!=0),ownText=new JCheckBox("Independent text input",localText!=null);
             JSpinner at=new JSpinner(new SpinnerNumberModel(localOffset<0?offset.getValue():localOffset,0,Integer.MAX_VALUE,1));
@@ -460,7 +488,7 @@ public final class KeflexAtlas extends JPanel {
                 byte[] bytes=pinned?pinnedBytes:input(this);int at=pinned?pinnedOffset:drawOffset(this,bytes);
                 plot.view=KeflexLenses.evaluate(lens,bytes,at,pinned?pinnedCount:drawCount(this),pinned?pinnedText:drawText(this));
                 if(creature!=null)creature.install(bytes,at);
-                caption.setText((pinned?"Pinned · ":"")+plot.view.note());caption.setToolTipText(caption.getText());
+                caption.setText((pinned?"Pinned · ":"")+(mixMode!=AtlasMix.Mode.SINGLE||gain!=1?mixMode+" · "+bytes.length+" B · ":"")+plot.view.note());caption.setToolTipText(caption.getText());
                 sourceButton.setText(pinned?"Pinned":source==null?"Specimen "+(char)('A'+bank)+" ▾":(delayed?"◷ ":"")+ "Lens "+source.id+" ▾");
                 sourceButton.setForeground(delayed&&!pinned?new Color(244,186,116):Theme.TEXT);
             }catch(RuntimeException e){plot.view=null;if(creature!=null)creature.clear();caption.setText("Input unavailable or invalid");UsageTelemetry.reportFailure(frame,"render",e);}

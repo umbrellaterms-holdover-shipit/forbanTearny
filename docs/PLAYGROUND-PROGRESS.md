@@ -382,3 +382,8 @@ Compared actual Overtone Chrome/Overtone source and FileCreaturePlayground. Repl
 ## Keflex Atlas — living anatomy
 
 Replaced static tree chart for anatomy with dedicated native FileCreature.Motion canvas, textured water, gradient tissue, energy pulses, selected-organ arcs, pan/zoom/fit and pause. Inspect selected organ and hatch one-bit pinned sibling without modifying original bytes. Explicit sound shares PondAudio and closes with window; capture current pose to route/export as an XY/scalar output, reconnect via Live input. Visual motion is separate from feedback clock; standard output is rest pose, captured output freezes. Fixed telemetry IDs and canvas actions, no content logging, no new dependencies. Source authored; full app compile, interactive visuals and real audio device remain unverified.
+
+
+## Keflex Atlas — two-input processors
+
+Added AtlasMix core and per-lens Mix controls with independent live secondary input, byte mix/threshold, saturating gain, output byte length, eight binary operations plus single-input mode. Immediate cycle checks traverse both live edges; delayed primary remains a clock boundary. Mixer configuration and second source IDs persist with backward-compatible layout. Closing source falls back to bank. Authored AtlasMixTest for arithmetic, wrap, masks, interleaving, gain and graph reachability. Full compile and Windows interaction unverified; no new dependencies or paid calls.
