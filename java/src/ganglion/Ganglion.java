@@ -20,7 +20,7 @@ public final class Ganglion extends JPanel {
     volatile boolean autoCondenseEnabled;boolean autoCondenseBusy,compressionDialog;
     JCheckBox evolutionToggle;JLabel globalRewardStatus=new JLabel("Global reward: not installed");
     final GraphEvolution.Policy evolutionPolicy=new GraphEvolution.Policy();
-    record EvolutionTrial(GraphEvolution.Observation baseline,GraphHistory.Entry checkpoint,List<Engine.Node> candidate,GraphEvolution.Mutation mutation,String description,double budget){}
+    record EvolutionTrial(GraphEvolution.Observation baseline,GraphHistory.Entry checkpoint,List<Engine.Node> candidate,GraphEvolution.Mutation mutation,String description,double budget,List<GraphEvolution.Credit> credits){}
     EvolutionTrial evolutionTrial;long evolutionAttempt=-1;long evolutionAttemptTick;boolean evolutionRollback;
     JCheckBox autoCondenseToggle;JLabel autoCondenseStatus=new JLabel("Automatic compression off");
     double tickBudget=50,smoothedTickMs;long autoLastCheck,autoLastFrame=-1,autoLastAttemptTick;int autoCursor;
@@ -553,6 +553,14 @@ public final class Ganglion extends JPanel {
         evolutionRollback=true;try{traverseHistory(history,redoHistory,"Undo");}finally{evolutionRollback=false;}
         notifyAction("Unfinished evolutionary trial cancelled");
     }
+    void reinforceEvolution(List<GraphEvolution.Credit> credits,GraphEvolution.Mutation mutation,double gain){
+        if(credits.isEmpty())return;
+        var expected=List.copyOf(engine.graph);
+        engine.clock.execute(()->{if(!GraphHistory.layoutOnly(expected,engine.graph))return;var index=GraphFixer.index(engine.graph);
+            for(var c:credits){var n=index.get(c.controller().id());if(n==null||!n.learning().enabled()||!Objects.equals(n.input(),c.controller().input())||n.units()!=c.controller().units()||!n.kind().equals(c.controller().kind()))continue;
+                GraphEvolution.reinforce(engine.localLayers.get(n.id()),c.input(),mutation,gain,n.learning().rate());}
+        });
+    }
     void updateEvolution(Engine.Frame f){
         if(evolutionToggle==null)return;
         var epoch=engine.globalReward.current;
@@ -573,11 +581,13 @@ public final class Ganglion extends JPanel {
             boolean wins=GraphEvolution.wins(trial.baseline(),observation,trial.budget());
             evolutionPolicy.record(trial.mutation(),trial.description(),wins?"Retained":"Rejected",wins?delta:Math.min(-.002,delta));
             if(wins){
+                reinforceEvolution(trial.credits(),trial.mutation(),delta);
                 notifyAction("Architecture retained · global reward improved");return;
             }
             evolutionRollback=true;
             try{traverseHistory(history,redoHistory,"Undo");}
             finally{evolutionRollback=false;}
+            if(history.peek()!=trial.checkpoint())reinforceEvolution(trial.credits(),trial.mutation(),Math.min(-.002,delta));
             notifyAction("Architecture rejected · global reward did not improve");evolutionAttempt=-1;return;
         }
         if(observation.ticks()<GraphEvolution.WINDOW||epoch.id()==evolutionAttempt&&f.ticks()-evolutionAttemptTick<GraphEvolution.WINDOW
@@ -586,6 +596,7 @@ public final class Ganglion extends JPanel {
         var original=List.copyOf(nodes);var locks=Set.copyOf(lockedCables);var protect=compressionProtection(true);var samples=List.copyOf(condensationSamples);
         double budget=tickBudget;
         var mutation=evolutionPolicy.choose(observation.millis()<budget*.8&&nodes.size()<497,new Random(),GraphEvolution.votes(original,f));
+        var credits=GraphEvolution.credits(original,f);
         engine.clock.execute(()->{
             GraphEvolution.Candidate candidate=null;GraphHistory.Entry checkpoint=null;Exception failure=null;
             var baseline=engine.globalReward.observation;
@@ -609,11 +620,11 @@ public final class Ganglion extends JPanel {
             SwingUtilities.invokeLater(()->{
                 try{
                     if(problem!=null){evolutionToggle.setSelected(false);notifyAction("Evolution stopped: "+GraphArchive.explanation(problem));return;}
-                    if(proposal==null||undo==null){evolutionPolicy.record(mutation,"No legal proposal","Unavailable",-.01);notifyAction("No legal "+mutation+" mutation found");return;}
+                    if(proposal==null||undo==null){evolutionPolicy.record(mutation,"No legal proposal","Unavailable",-.01);reinforceEvolution(credits,mutation,-.01);notifyAction("No legal "+mutation+" mutation found");return;}
                     history.push(undo);redoHistory.clear();historyMuted=true;
                     try{nodes.clear();nodes.addAll(proposal.nodes());publish();refreshInspector();recoveryArmed=true;}
                     finally{historyMuted=false;}
-                    evolutionTrial=new EvolutionTrial(baseline,undo,proposal.nodes(),mutation,proposal.description(),budget);
+                    evolutionTrial=new EvolutionTrial(baseline,undo,proposal.nodes(),mutation,proposal.description(),budget,credits);
                     condensationSamples.clear();notifyAction(proposal.description()+" · measuring global reward");
                 }finally{autoCondenseBusy=false;if(!evolutionToggle.isSelected())cancelEvolution();}
             });
