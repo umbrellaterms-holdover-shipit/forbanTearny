@@ -59,7 +59,7 @@ public class PassageMaterialTest {
     }
     
     static void assertEqual(Object expected, Object actual, String msg) {
-        if (!Objects.equals(expected, actual))
+        if (!Objects.deepEquals(expected, actual))
             throw new AssertionError(msg + ": expected " + expected + " but got " + actual);
     }
     
