@@ -645,3 +645,8 @@ The user separates integration/deduplication from making playable experiments. C
 ### Atlas macro direction
 
 User approved shifting from feature accumulation to material exploration. Preserve the advanced Laboratory; build the Cabinet (explicit persistent material, names, origins and descendants), Prism (synchronized manifestations and direct byte interactions), then Expedition (low-friction discoveries). Favor tangible consequences and persistence over additional lens count. Keep material local, bounded, explicit to collect; no automatic external transmission. Next verify compilation and interactions and extend exact sculpted-form persistence and shared material handoff without creating a second launcher.
+
+
+## Macro review and living documentation (2026-12-07)
+
+The [macro improvement roadmap](IMPROVEMENT-ROADMAP.md) records M01–M14, including Cabinet integrity, hidden Atlas work, task lifecycle, launch cache, colony delivery, material exchange, verification, Ganglion graph exploration, workspace/discovery and new domains of play. These are cross-cutting proposed packages, not new numbered builds or ant assignments. Preserve the two-head ownership above: Play owns experience and instrument behavior, Consolidation owns shared implementation and integration. Prioritize data integrity and responsiveness before expanding lens count or creating variants. The [documentation map](DOCUMENTATION.md) and [developer guide](DEVELOPMENT-GUIDE.md) describe the maintained current contracts. No new paid work, budget, archive numbering or board changes.
