@@ -15,7 +15,15 @@ public final class OxygenKnowledgeTest {
             Files.writeString(root.resolve("garden.md"),raw);
             try(var runtime=JvmOxygenHost.open(new OxygenConfig(root,profile,Map.of("mock",true)));
                 var http=new OxygenHttp(runtime,0,"a".repeat(64))){
-                var backend=OxygenKnowledge.connect(http.port(),"a".repeat(64),http.instance(),()->false);
+                Path config=temp.resolve("oxygen.json"),sessions=Files.createDirectory(temp.resolve("sessions")),dir=Files.createDirectory(sessions.resolve("oxygen-test"));
+                Files.writeString(config,shared.Json.write(Map.of("vault",root.toString(),"profile",profile.toString())));
+                Files.writeString(profile.resolve("oxygen-api.key"),"a".repeat(64));
+                var process=ProcessHandle.current();
+                Files.writeString(dir.resolve("ready.json"),shared.Json.write(Map.of("version",1,"pid",process.pid(),"port",http.port(),"instance",http.instance(),
+                    "config",config.toRealPath().toString(),"started",process.info().startInstant().orElseThrow().toString())));
+                var discovered=OxygenKnowledge.discover(sessions);
+                check(discovered.size()==1,"actual session discovery");
+                var backend=OxygenKnowledge.connect(discovered.get(0),()->false);
                 var hits=backend.search("river",20,()->false);
                 check(hits.size()==1,"actual Oxygen HTTP index search");
                 var hit=hits.get(0);

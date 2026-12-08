@@ -188,6 +188,7 @@ public final class CorpusPlayground {
     private void selectBackend(OxygenKnowledge next){
         oxygen=next;searchMode.setText(next==null?"Playground index":"Chatterbox vault · read-only");
         query.setToolTipText(next==null?"Search words or quoted phrases. Empty search shows recent passages.":"Chatterbox lexical search; enter words. No import or write access.");
+        replacingResults=true;try{results.clear();}finally{replacingResults=false;}
         showEmpty("Search source changed","Enter a query to search the selected index.");
         search();
     }
