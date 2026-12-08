@@ -48,7 +48,8 @@ public final class KeflexAtlas extends JPanel {
     private final PondAudio creatureAudio=new PondAudio(this::audioStatus);
     private final Timer creatureClock=new Timer(33,e->{for(Pane p:panes)if(p.creature!=null)p.creature.tick();});
     private final Timer clock=new Timer(250,e->tickFeedback());
-    private final Timer sweep=new Timer(200,e->moveOffset(1));
+    private int sweepStride=1;
+    private final Timer sweep=new Timer(200,e->moveOffset(sweepStride));
     private enum Side { TAB, LEFT, RIGHT, ABOVE, BELOW }
     public static void main(String[] args){SwingUtilities.invokeLater(KeflexAtlas::openWindow);}
     public static void openWindow(){
@@ -77,7 +78,7 @@ public final class KeflexAtlas extends JPanel {
             material=KeflexBits.ingest(material,NativeKeflex.strand(text.getText()),offset.getValue());setOffset(offset.getValue());refresh();
         })),AtlasChrome.button("Apply",()->act("render",this::refresh))));
         JToggleButton runClock=new JToggleButton("Run");AtlasChrome.style(runClock);runClock.addActionListener(e->act("atlas-feedback-run",()->{if(runClock.isSelected())clock.start();else clock.stop();}));
-        dock.add(AtlasChrome.section("FEEDBACK",AtlasChrome.button("Step",()->act("atlas-feedback-step",this::tickFeedback)),runClock,AtlasChrome.button("Reset",()->act("atlas-feedback-reset",this::resetFeedback))));
+        dock.add(AtlasChrome.section("FEEDBACK",AtlasChrome.button("Step",()->act("atlas-feedback-step",this::tickFeedback)),runClock,AtlasChrome.button("Reset",()->act("atlas-feedback-reset",this::resetFeedback)),AtlasChrome.button("Timing",this::timing)));
         JPanel palette=AtlasChrome.row();JButton all=AtlasChrome.button("+ Lens",()->{});all.addActionListener(e->lensMenu(all));palette.add(all);
         for(var lens:List.of(KeflexLenses.Lens.ANATOMY,KeflexLenses.Lens.TURTLE,KeflexLenses.Lens.PLANES,KeflexLenses.Lens.UNIFORM,KeflexLenses.Lens.RGB,KeflexLenses.Lens.SPECTRUM)){
             JLabel tile=AtlasChrome.grip(lens.toString());tile.setToolTipText("Click to add a tab; drag to any pane edge to split.");bindDrag(tile,null,lens);palette.add(tile);
@@ -101,6 +102,14 @@ public final class KeflexAtlas extends JPanel {
         long start=System.nanoTime();boolean ok=false;
         try{r.run();ok=true;}catch(RuntimeException e){UsageTelemetry.reportFailure(frame,op,e);status.setText("Operation failed: "+e.getClass().getSimpleName());}
         finally{UsageTelemetry.nativeOperation(frame,op,false,ok,(System.nanoTime()-start)/1000000);}
+    }
+    private void timing(){
+        JSpinner speed=new JSpinner(new SpinnerNumberModel(sweep.getDelay(),40,5000,10));
+        JSpinner stride=new JSpinner(new SpinnerNumberModel(sweepStride,1,65536,1));
+        JSpinner feedback=new JSpinner(new SpinnerNumberModel(clock.getDelay(),40,5000,10));
+        JPanel p=new JPanel(new GridLayout(0,1,4,4));p.add(Theme.caption("Offset sweep interval (ms)"));p.add(speed);p.add(Theme.caption("Bytes per sweep step"));p.add(stride);p.add(Theme.caption("Feedback interval (ms)"));p.add(feedback);
+        if(JOptionPane.showConfirmDialog(frame,p,"Atlas timing",JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION)
+            act("atlas-timing",()->{sweep.setDelay((int)speed.getValue());sweep.setInitialDelay(sweep.getDelay());sweepStride=(int)stride.getValue();clock.setDelay((int)feedback.getValue());clock.setInitialDelay(clock.getDelay());});
     }
     private void moveOffset(int delta){if(!loading){setOffset(Math.floorMod(offset.getValue()+delta,material.length));refresh();}}
     private void setOffset(int value){changing=true;try{offset.setMaximum(material.length-1);offset.setValue(Math.max(0,Math.min(value,material.length-1)));}finally{changing=false;}}
@@ -166,13 +175,13 @@ public final class KeflexAtlas extends JPanel {
     }
     private void configureMix(Pane p,AtlasMix.Mode mode,Pane second,int bank,int length,double weight,double gain){
         if(mode!=AtlasMix.Mode.SINGLE&&cycle(p,second))throw new IllegalArgumentException("Immediate mixer cycle");
-        p.mixMode=mode;p.second=second;p.secondBank=bank;p.mixLength=length;p.mixWeight=weight;p.gain=gain;
+        p.plot.trace.clear();p.mixMode=mode;p.second=second;p.secondBank=bank;p.mixLength=length;p.mixWeight=weight;p.gain=gain;
         p.endEdit();p.pinned=false;p.pin.setSelected(false);p.pinnedBytes=null;refresh();
     }
     private void route(Pane target,Pane source,boolean delayed,int bank){
         if(!delayed&&cycle(target,source))throw new IllegalArgumentException("Immediate cycle");
         target.source=source;target.delayed=source!=null&&delayed;target.bank=bank;
-        target.memory=target.delayed?bank(bank):null;target.endEdit();target.pinned=false;target.pin.setSelected(false);target.pinnedBytes=null;refresh();
+        target.memory=target.delayed?bank(bank):null;target.plot.trace.clear();target.endEdit();target.pinned=false;target.pin.setSelected(false);target.pinnedBytes=null;refresh();
     }
     private void resetFeedback(){
         for(Pane p:panes)if(p.delayed)p.memory=bank(p.bank);
@@ -212,14 +221,14 @@ public final class KeflexAtlas extends JPanel {
         }
         Group g=(Group)node;List<Object> tabs=new ArrayList<>();
         for(int i=0;i<g.getTabCount();i++){Pane p=(Pane)g.getComponentAt(i);
-            tabs.add(Map.ofEntries(Map.entry("id",p.id),Map.entry("lens",p.lens.name()),Map.entry("source",p.source==null?0:p.source.id),Map.entry("encoding",p.encoding.name()),Map.entry("bank",p.bank),Map.entry("delay",p.delayed),Map.entry("localOffset",p.localOffset),Map.entry("localCount",p.localCount),Map.entry("mixMode",p.mixMode.name()),Map.entry("second",p.second==null?0:p.second.id),Map.entry("secondBank",p.secondBank),Map.entry("mixLength",p.mixLength),Map.entry("mixWeight",p.mixWeight),Map.entry("gain",p.gain)));
+            tabs.add(Map.ofEntries(Map.entry("id",p.id),Map.entry("lens",p.lens.name()),Map.entry("source",p.source==null?0:p.source.id),Map.entry("encoding",p.encoding.name()),Map.entry("bank",p.bank),Map.entry("delay",p.delayed),Map.entry("localOffset",p.localOffset),Map.entry("localCount",p.localCount),Map.entry("mixMode",p.mixMode.name()),Map.entry("second",p.second==null?0:p.second.id),Map.entry("secondBank",p.secondBank),Map.entry("mixLength",p.mixLength),Map.entry("mixWeight",p.mixWeight),Map.entry("gain",p.gain),Map.entry("trace",p.plot.trace.limit()),Map.entry("traceDecay",p.plot.decay),Map.entry("sensitivity",p.plot.sensitivity),Map.entry("fit",p.plot.fit),Map.entry("palette",p.plot.palette.name()),Map.entry("trailMode",p.plot.trailMode.name())));
         }
         return Map.of("tabs",tabs,"selected",Math.max(0,g.getSelectedIndex()));
     }
     private boolean saveLayout(){
         Path tmp=null;
         try{
-            Map<String,Object> state=new LinkedHashMap<>();state.put("version",1);state.put("count",count.getValue());state.put("tree",describe(root));
+            Map<String,Object> state=new LinkedHashMap<>();state.put("version",1);state.put("count",count.getValue());state.put("sweepDelay",sweep.getDelay());state.put("sweepStride",sweepStride);state.put("feedbackDelay",clock.getDelay());state.put("tree",describe(root));
             Path path=layoutPath();Files.createDirectories(path.getParent());tmp=Files.createTempFile(path.getParent(),"atlas-",".tmp");
             Files.writeString(tmp,Json.write(state));
             try{Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
@@ -249,6 +258,12 @@ public final class KeflexAtlas extends JPanel {
             p.bank=t.containsKey("bank")?number(t.get("bank")):0;p.delayed=Boolean.TRUE.equals(t.get("delay"));
             p.localOffset=t.containsKey("localOffset")?number(t.get("localOffset")):-1;p.localCount=t.containsKey("localCount")?number(t.get("localCount")):0;
             if(p.bank<0||p.bank>2||p.localOffset< -1||p.localCount!=0&&(p.localCount<16||p.localCount>512))throw new IllegalArgumentException("Bad lens controls");
+            p.plot.trace.limit(t.containsKey("trace")?number(t.get("trace")):0);
+            p.plot.decay=t.containsKey("traceDecay")?((Number)t.get("traceDecay")).doubleValue():.13;
+            p.plot.sensitivity=t.containsKey("sensitivity")?((Number)t.get("sensitivity")).doubleValue():1;
+            p.plot.fit=!Boolean.FALSE.equals(t.get("fit"));p.plot.palette=t.containsKey("palette")?Plot.Palette.valueOf((String)t.get("palette")):Plot.Palette.LAGOON;
+            p.plot.trailMode=t.containsKey("trailMode")?Plot.TrailMode.valueOf((String)t.get("trailMode")):Plot.TrailMode.FRAMES;
+            if(p.plot.decay<0||p.plot.decay>1||p.plot.sensitivity<.1||p.plot.sensitivity>8)throw new IllegalArgumentException("Bad visual settings");
             p.mixMode=t.containsKey("mixMode")?AtlasMix.Mode.valueOf((String)t.get("mixMode")):AtlasMix.Mode.SINGLE;
             p.secondBank=t.containsKey("secondBank")?number(t.get("secondBank")):1;p.mixLength=t.containsKey("mixLength")?number(t.get("mixLength")):1024;
             p.mixWeight=t.containsKey("mixWeight")?((Number)t.get("mixWeight")).doubleValue():.5;p.gain=t.containsKey("gain")?((Number)t.get("gain")).doubleValue():1;
@@ -264,6 +279,10 @@ public final class KeflexAtlas extends JPanel {
             if(Files.size(path)>65536)throw new java.io.IOException("Layout too large");
             if(!(Json.read(Files.readString(path)) instanceof Map<?,?> m)||number(m.get("version"))!=1)throw new java.io.IOException("Invalid layout");
             int n=number(m.get("count"));if(n>=16&&n<=512)count.setValue(n);
+            int sd=m.containsKey("sweepDelay")?number(m.get("sweepDelay")):200,fd=m.containsKey("feedbackDelay")?number(m.get("feedbackDelay")):250;
+            sweepStride=m.containsKey("sweepStride")?number(m.get("sweepStride")):1;
+            if(sd<40||sd>5000||fd<40||fd>5000||sweepStride<1||sweepStride>65536)throw new IllegalArgumentException("Bad timing");
+            sweep.setDelay(sd);sweep.setInitialDelay(sd);clock.setDelay(fd);clock.setInitialDelay(fd);
             if(m.get("tree")==null){setRoot(null);return true;}
             Map<Integer,Pane> ids=new LinkedHashMap<>();Map<Pane,Integer> links=new LinkedHashMap<>(),seconds=new LinkedHashMap<>();
             JComponent node=restoreNode(m.get("tree"),0,ids,links,seconds);
@@ -370,7 +389,7 @@ public final class KeflexAtlas extends JPanel {
         boolean pinned;byte[] pinnedBytes;int pinnedOffset,pinnedCount;String pinnedText;
         Pane(KeflexLenses.Lens lens,int id){
             super(new BorderLayout(4,4));this.lens=lens;this.id=id;creature=lens==KeflexLenses.Lens.ANATOMY?new AtlasCreatureCanvas(index->{if(group!=null)select(group);UsageTelemetry.nativeInput(frame);act("atlas-creature-poke",()->status.setText("Organ "+index+" pulsed"));}):null;setMinimumSize(new Dimension(90,60));setBackground(AtlasChrome.PANEL);
-            JPanel bar=AtlasChrome.row();AtlasChrome.style(sourceButton);AtlasChrome.style(pin);AtlasChrome.style(draw);bar.add(sourceButton);bar.add(pin);JButton mixButton=AtlasChrome.button("Mix",this::editMix);mixButton.setToolTipText("Combine a second live source, mask or amplify bytes");bar.add(mixButton);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");AtlasChrome.style(out);AtlasChrome.style(params);bar.add(params);if(creature==null)bar.add(draw);
+            JPanel bar=AtlasChrome.row();AtlasChrome.style(sourceButton);AtlasChrome.style(pin);AtlasChrome.style(draw);bar.add(sourceButton);bar.add(pin);JButton mixButton=AtlasChrome.button("Mix",this::editMix);mixButton.setToolTipText("Combine a second live source, mask or amplify bytes");bar.add(mixButton);JButton out=new JButton("Output ▾");bar.add(out);JButton params=new JButton("Lens ⚙");AtlasChrome.style(out);AtlasChrome.style(params);bar.add(params);if(creature==null){bar.add(draw);bar.add(AtlasChrome.button("View ▾",this::visualMenu));}
             if(creature!=null){
                 JToggleButton living=new JToggleButton("Alive",true);AtlasChrome.style(living);living.addActionListener(e->act("atlas-creature-alive",()->creature.animate(living.isSelected())));bar.add(living);
                 bar.add(AtlasChrome.button("Fit",()->act("atlas-fit",creature::fit)));
@@ -419,7 +438,7 @@ public final class KeflexAtlas extends JPanel {
                 boolean stroke,erase;
                 @Override public void mousePressed(MouseEvent e){if(!editing)return;stroke=SwingUtilities.isLeftMouseButton(e)||SwingUtilities.isRightMouseButton(e);erase=SwingUtilities.isRightMouseButton(e);previousIndex=-1;if(stroke)paintValue(e.getPoint(),erase);}
                 @Override public void mouseDragged(MouseEvent e){if(stroke&&editing)paintValue(e.getPoint(),erase);}
-                @Override public void mouseReleased(MouseEvent e){if(stroke){stroke=false;previousIndex=-1;act("atlas-draw-stroke",KeflexAtlas.this::refresh);}}
+                @Override public void mouseReleased(MouseEvent e){if(stroke){stroke=false;previousIndex=-1;plot.capture();act("atlas-draw-stroke",KeflexAtlas.this::refresh);}}
             };plot.addMouseListener(painter);plot.addMouseMotionListener(painter);
         }
         private void hatch(byte[] genome,int at){
@@ -530,6 +549,27 @@ public final class KeflexAtlas extends JPanel {
             }
             previousIndex=idx;previousValue=value;plot.repaint();
         }
+        void visualMenu(){
+            var p=plot;
+            JComboBox<Plot.Palette> palette=new JComboBox<>(Plot.Palette.values());palette.setSelectedItem(p.palette);
+            JComboBox<Plot.TrailMode> trail=new JComboBox<>(Plot.TrailMode.values());trail.setSelectedItem(p.trailMode);
+            JSlider length=new JSlider(0,AtlasTrace.MAX_FRAMES,p.trace.limit());length.setMajorTickSpacing(16);length.setPaintLabels(true);
+            JSlider decay=new JSlider(0,100,(int)Math.round(p.decay*100));decay.setMajorTickSpacing(25);decay.setPaintLabels(true);
+            JSlider sensitivity=new JSlider(10,800,(int)Math.round(p.sensitivity*100));sensitivity.setMajorTickSpacing(200);sensitivity.setPaintLabels(true);
+            JCheckBox fit=new JCheckBox("Auto fit (off locks current range)",p.fit);
+            JPanel body=new JPanel(new GridLayout(0,1,3,3));body.add(Theme.caption("Color atmosphere"));body.add(palette);body.add(Theme.caption("History style"));body.add(trail);body.add(Theme.caption("Distinct frames retained · 0 disables"));body.add(length);body.add(Theme.caption("Per-frame decay (%)"));body.add(decay);body.add(Theme.caption("Visual sensitivity (%) · does not change data"));body.add(sensitivity);body.add(fit);
+            body.add(AtlasChrome.button("Clear trail",()->act("atlas-trail-clear",()->{p.trace.clear();p.repaint();})));
+            body.add(AtlasChrome.button("Reset camera",()->act("atlas-fit",p::resetCamera)));
+            // Preview settings while the dialog is open. Closing preserves what is visible.
+            Runnable apply=()->{
+                p.palette=(Plot.Palette)palette.getSelectedItem();p.trailMode=(Plot.TrailMode)trail.getSelectedItem();p.trace.limit(length.getValue());
+                p.decay=decay.getValue()/100.0;p.sensitivity=sensitivity.getValue()/100.0;p.setFit(fit.isSelected());p.capture();p.repaint();
+            };
+            palette.addActionListener(e->apply.run());trail.addActionListener(e->apply.run());fit.addActionListener(e->apply.run());
+            length.addChangeListener(e->apply.run());decay.addChangeListener(e->apply.run());sensitivity.addChangeListener(e->apply.run());
+            JDialog dialog=new JDialog(frame,"Lens "+id+" / visual instrument",false);dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);body.setBorder(Theme.inset(10));dialog.setContentPane(body);dialog.pack();dialog.setLocationRelativeTo(this);
+            dialog.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){act("atlas-view-settings",()->{});}});dialog.setVisible(true);
+        }
         void editMix(){
             JComboBox<AtlasMix.Mode> modes=new JComboBox<>(AtlasMix.Mode.values());modes.setSelectedItem(mixMode);
             List<Pane> choices=new ArrayList<>();choices.add(null);choices.add(null);choices.add(null);
@@ -557,6 +597,7 @@ public final class KeflexAtlas extends JPanel {
             try{
                 byte[] bytes=pinned?pinnedBytes:input(this);int at=pinned?pinnedOffset:drawOffset(this,bytes);
                 plot.view=KeflexLenses.evaluate(lens,bytes,at,pinned?pinnedCount:drawCount(this),pinned?pinnedText:drawText(this));
+                if(creature==null)plot.capture();
                 if(creature!=null)creature.install(bytes,at);
                 caption.setText((pinned?"Pinned · ":"")+(mixMode!=AtlasMix.Mode.SINGLE||gain!=1?mixMode+" · "+bytes.length+" B · ":"")+plot.view.note());caption.setToolTipText(caption.getText());
                 sourceButton.setText(pinned?"Pinned":source==null?"Specimen "+(char)('A'+bank)+" ▾":(delayed?"◷ ":"")+ "Lens "+source.id+" ▾");
@@ -566,16 +607,62 @@ public final class KeflexAtlas extends JPanel {
         }
     }
     private static final class Plot extends JPanel{
-        KeflexLenses.View view;Point hover;double zoom=1;boolean editing;double editLow,editHigh;
+        KeflexLenses.View view;Point hover,panStart;double zoom=1,panX,panY,sensitivity=1,decay=.13;
+        boolean editing,fit=true,locked;double editLow,editHigh,lockLow,lockHigh,lockXLow,lockXHigh;
+        enum Palette { LAGOON, AMETHYST, EMBER, MOONLIGHT }
+        enum TrailMode { FRAMES, CENTERS }
+        Palette palette=Palette.LAGOON;TrailMode trailMode=TrailMode.FRAMES;
+        final AtlasTrace trace=new AtlasTrace();
+        Color bright(){return switch(palette){case LAGOON->TEAL;case AMETHYST->new Color(211,165,255);case EMBER->new Color(255,199,124);case MOONLIGHT->new Color(220,235,255);};}
+        Color dim(){return switch(palette){case LAGOON->PURPLE;case AMETHYST->new Color(99,102,232);case EMBER->new Color(184,70,86);case MOONLIGHT->new Color(84,128,182);};}
+        void capture(){
+            if(view==null)return;
+            if(view.kind()==KeflexLenses.Kind.LINE||view.kind()==KeflexLenses.Kind.PATH||view.kind()==KeflexLenses.Kind.POINTS){
+                trace.capture(view.x(),view.y());
+            }
+            if(!fit&&!locked)lock();
+        }
+        void lock(){
+            if(view==null||view.y().length==0)return;
+            lockLow=min(view.y());lockHigh=max(view.y());
+            lockXLow=view.x().length==0?0:min(view.x());lockXHigh=view.x().length==0?Math.max(1,view.y().length-1):max(view.x());locked=true;
+        }
+        void setFit(boolean value){if(fit!=value){fit=value;locked=false;if(!fit)lock();}}
+        void resetCamera(){zoom=1;panX=panY=0;locked=false;if(!fit)lock();repaint();}
         static final Color DEEP=new Color(9,15,25),TEAL=new Color(98,225,199),PURPLE=new Color(176,148,250),GOLD=new Color(244,186,116);
         Plot(){
-            setBackground(DEEP);setPreferredSize(new Dimension(250,180));setToolTipText("Hover to inspect; wheel zooms geometric views; double-click resets zoom.");
+            trace.limit(0);setBackground(DEEP);setPreferredSize(new Dimension(250,180));setToolTipText("Hover to inspect; wheel zooms geometric views; double-click resets zoom.");
             MouseAdapter m=new MouseAdapter(){
                 public void mouseMoved(MouseEvent e){hover=e.getPoint();repaint();}
                 public void mouseExited(MouseEvent e){hover=null;repaint();}
-                public void mouseClicked(MouseEvent e){if(e.getClickCount()==2){zoom=1;repaint();}}
-                public void mouseWheelMoved(MouseWheelEvent e){zoom=Math.max(1,Math.min(12,zoom*Math.pow(1.15,-e.getPreciseWheelRotation())));repaint();}
+                public void mouseClicked(MouseEvent e){if(e.getClickCount()==2)resetCamera();}
+                public void mousePressed(MouseEvent e){if(!editing&&(SwingUtilities.isMiddleMouseButton(e)||e.isShiftDown()))panStart=e.getPoint();}
+                public void mouseDragged(MouseEvent e){if(panStart!=null){panX+=e.getX()-panStart.x;panY+=e.getY()-panStart.y;panStart=e.getPoint();repaint();}}
+                public void mouseReleased(MouseEvent e){panStart=null;}
+                public void mouseWheelMoved(MouseWheelEvent e){zoom=Math.max(.2,Math.min(12,zoom*Math.pow(1.15,-e.getPreciseWheelRotation())));repaint();}
             };addMouseListener(m);addMouseMotionListener(m);addMouseWheelListener(m);
+        }
+        private static int pixel(double v){return (int)Math.max(-1000000,Math.min(1000000,v));}
+        private void paintTrail(Graphics2D g,int left,int top,int w,int h,boolean xy,double xl,double xh,double lo,double hi,double scale,Color bright,Color dim){
+            var frames=trace.frames();int size=frames.size();if(size<2)return;
+            int prevX=0,prevY=0;
+            for(int j=0;j<size;j++){
+                var f=frames.get(j);double[] a=f.y(),x=f.x();if(xy!=(x.length>0))continue;
+                double opacity=AtlasTrace.opacity(j,size,decay);Color c=blend(dim,bright,j/(double)Math.max(1,size-1));
+                int alpha=Math.max(0,Math.min(200,(int)(150*opacity)));
+                if(trailMode==TrailMode.CENTERS){
+                    int cx=xy?pixel(left+w/2.0+panX+(AtlasTrace.center(x)-(xl/2+xh/2))*scale):left+(int)(w*j/(double)(size-1));
+                    int cy=xy?pixel(top+h/2.0+panY-(AtlasTrace.center(a)-(lo/2+hi/2))*scale):pixel(top+h*(.5-(unit(AtlasTrace.center(a),lo,hi)-.5)*sensitivity));
+                    g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),alpha));g.setStroke(new BasicStroke(2));if(j>0)g.drawLine(prevX,prevY,cx,cy);g.fillOval(cx-3,cy-3,6,6);prevX=cx;prevY=cy;continue;
+                }
+                if(j==size-1)continue; // current frame is rendered separately
+                g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),Math.min(120,alpha)));g.setStroke(new BasicStroke(1));
+                int lastX=0,lastY=0;for(int i=0;i<a.length;i++){
+                    int px=xy?pixel(left+w/2.0+panX+(x[i]-(xl/2+xh/2))*scale):left+(int)(w*i/(double)Math.max(1,a.length-1));
+                    int py=xy?pixel(top+h/2.0+panY-(a[i]-(lo/2+hi/2))*scale):pixel(top+h*(.5-(unit(a[i],lo,hi)-.5)*sensitivity));
+                    if(view.kind()==KeflexLenses.Kind.POINTS)g.fillOval(px-1,py-1,3,3);else if(i>0)g.drawLine(lastX,lastY,px,py);lastX=px;lastY=py;
+                }
+            }
         }
         private static double min(double[] a){double v=Double.POSITIVE_INFINITY;for(double d:a)v=Math.min(v,d);return v;}
         private static double max(double[] a){double v=Double.NEGATIVE_INFINITY;for(double d:a)v=Math.max(v,d);return v;}
@@ -592,14 +679,15 @@ public final class KeflexAtlas extends JPanel {
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));
                 g.setPaint(new GradientPaint(0,0,new Color(18,27,43),Math.max(1,getWidth()),Math.max(1,getHeight()),DEEP));g.fillRect(0,0,getWidth(),getHeight());
                 int left=48,top=18,w=Math.max(1,getWidth()-left-14),h=Math.max(1,getHeight()-top-30);
-                double[] a=view.y(),x=view.x();double lo=editing?editLow:min(a),hi=editing?editHigh:max(a);
+                double[] a=view.y(),x=view.x();double lo=editing?editLow:!fit&&locked?lockLow:min(a),hi=editing?editHigh:!fit&&locked?lockHigh:max(a);
+                Color bright=bright(),dim=dim();
                 if(view.kind()==KeflexLenses.Kind.GRID||view.kind()==KeflexLenses.Kind.COLOR){
                     left=12;top=12;w=Math.max(1,getWidth()-24);h=Math.max(1,getHeight()-36);
                     int cols=view.columns(),rows=(a.length+cols-1)/cols;
                     java.awt.image.BufferedImage image=new java.awt.image.BufferedImage(cols,rows,java.awt.image.BufferedImage.TYPE_INT_RGB);
                     for(int i=0;i<a.length;i++){
                         Color c;if(view.kind()==KeflexLenses.Kind.COLOR)c=new Color((int)a[i]);
-                        else{double u=hi==lo?(hi==0?0:1):unit(a[i],lo,hi);c=u<.55?blend(DEEP,PURPLE,u/.55):blend(PURPLE,TEAL,(u-.55)/.45);}
+                        else{double u=hi==lo?(hi==0?0:1):unit(a[i],lo,hi);u=Math.max(0,Math.min(1,u*sensitivity));c=u<.55?blend(DEEP,dim,u/.55):blend(dim,bright,(u-.55)/.45);}
                         image.setRGB(i%cols,i/cols,c.getRGB());
                     }
                     g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);g.drawImage(image,left,top,w,h,null);
@@ -607,29 +695,34 @@ public final class KeflexAtlas extends JPanel {
                     if(hover!=null&&hover.x>=left&&hover.x<left+w&&hover.y>=top&&hover.y<top+h){int c=(hover.x-left)*cols/w,r=(hover.y-top)*rows/h,i=r*cols+c;if(i<a.length)tip(g,"["+r+", "+c+"] "+(view.kind()==KeflexLenses.Kind.COLOR?String.format("#%06X",(int)a[i]):fmt(a[i])));}
                     return;
                 }
-                boolean bars=view.kind()==KeflexLenses.Kind.BARS,xy=x.length>0;double bottom=bars?0:lo,ceiling=bars?Math.max(1,hi):hi;
+                boolean bars=view.kind()==KeflexLenses.Kind.BARS,xy=x.length>0;
+                double xl=xy?(!fit&&locked?lockXLow:min(x)):0,xh=xy?(!fit&&locked?lockXHigh:max(x)):Math.max(1,a.length-1);
+                if(fit&&!editing&&trace.limit()>0&&trace.frames().size()>1){for(var f:trace.frames()){lo=Math.min(lo,min(f.y()));hi=Math.max(hi,max(f.y()));if(xy&&f.x().length>0){xl=Math.min(xl,min(f.x()));xh=Math.max(xh,max(f.x()));}}}
+                double bottom=bars?0:lo,ceiling=bars?Math.max(1,hi):hi;
                 for(int i=0;i<=4;i++){int y=top+i*h/4;g.setColor(new Color(54,69,87,120));g.drawLine(left,y,left+w,y);
                     if(!xy){g.setColor(Theme.MUTED);String s=fmt(ceiling*(1-i/4.0)+bottom*(i/4.0));g.drawString(s,Math.max(2,left-6-g.getFontMetrics().stringWidth(s)),y+4);}}
-                g.setColor(Theme.MUTED);g.drawString(xy?"x: "+fmt(min(x))+" … "+fmt(max(x))+"   y: "+fmt(lo)+" … "+fmt(hi):"0  …  "+(a.length-1),left,top+h+16);
+                g.setColor(Theme.MUTED);g.drawString(xy?"x: "+fmt(xl)+" … "+fmt(xh)+"   y: "+fmt(lo)+" … "+fmt(hi):"0  …  "+(a.length-1),left,top+h+16);
                 if(bars){
-                    g.setPaint(new GradientPaint(0,top,TEAL,0,top+h,new Color(44,83,121)));
-                    for(int i=0;i<a.length;i++){int x0=left+i*w/a.length,v=(int)(h*a[i]/ceiling);if(v>0)g.fillRoundRect(x0,top+h-v,Math.max(1,w/a.length-1),v,3,3);}
+                    g.setPaint(new GradientPaint(0,top,bright,0,top+h,dim));
+                    for(int i=0;i<a.length;i++){int x0=left+i*w/a.length,v=(int)(h*Math.max(0,Math.min(1,a[i]/ceiling*sensitivity)));if(v>0)g.fillRoundRect(x0,top+h-v,Math.max(1,w/a.length-1),v,3,3);}
                     if(hover!=null&&hover.x>=left&&hover.x<left+w){int i=Math.min(a.length-1,(hover.x-left)*a.length/w);tip(g,"["+i+"] "+fmt(a[i]));}return;
                 }
-                int[] px=new int[a.length],py=new int[a.length];double xl=xy?min(x):0,xh=xy?max(x):Math.max(1,a.length-1);
-                double scale=xy?Math.min(w/Math.max(1e-12,xh-xl),h/Math.max(1e-12,hi-lo))*.92*zoom:1;
-                for(int i=0;i<a.length;i++){px[i]=xy?left+w/2+(int)((x[i]-(xl+xh)/2)*scale):left+(int)(w*unit(i,xl,xh));py[i]=xy?top+h/2-(int)((a[i]-(lo+hi)/2)*scale):top+(int)(h*(1-unit(a[i],lo,hi)));}
+                int[] px=new int[a.length],py=new int[a.length];
+                
+                double scale=xy?Math.min(w/Math.max(1e-12,xh-xl),h/Math.max(1e-12,hi-lo))*.92*zoom*sensitivity:1;
+                for(int i=0;i<a.length;i++){px[i]=xy?pixel(left+w/2.0+panX+(x[i]-(xl/2+xh/2))*scale):left+(int)(w*unit(i,xl,xh));py[i]=xy?pixel(top+h/2.0+panY-(a[i]-(lo/2+hi/2))*scale):pixel(top+h*(.5-(unit(a[i],lo,hi)-.5)*(editing?1:sensitivity)));}
                 Shape clip=g.getClip();g.clipRect(left,top,w+1,h+1);
+                if(!editing)paintTrail(g,left,top,w,h,xy,xl,xh,lo,hi,scale,bright,dim);
                 if(view.kind()==KeflexLenses.Kind.TREE){
                     for(int i=0;i<a.length;i++){int p=view.parents()[i];if(p>=0){g.setColor(new Color(123,103,225,35));g.setStroke(new BasicStroke(9,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.drawLine(px[p],py[p],px[i],py[i]);g.setColor(blend(PURPLE,TEAL,i/(double)Math.max(1,a.length-1)));g.setStroke(new BasicStroke(2.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.drawLine(px[p],py[p],px[i],py[i]);}}
                 }else if(view.kind()==KeflexLenses.Kind.LINE){
                     Path2D area=new Path2D.Double();area.moveTo(px[0],top+h);for(int i=0;i<a.length;i++)area.lineTo(px[i],py[i]);area.lineTo(px[a.length-1],top+h);area.closePath();
                     g.setPaint(new GradientPaint(0,top,new Color(98,225,199,85),0,top+h,new Color(98,225,199,0)));g.fill(area);
-                    g.setColor(TEAL);g.setStroke(new BasicStroke(1.6f));g.drawPolyline(px,py,a.length);
+                    g.setPaint(new GradientPaint(left,top,bright,left+w,top,dim));g.setStroke(new BasicStroke(1.6f));g.drawPolyline(px,py,a.length);
                 }else if(view.kind()==KeflexLenses.Kind.PATH){
-                    for(int i=1;i<a.length;i++){Color c=blend(PURPLE,TEAL,i/(double)a.length);g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),38));g.setStroke(new BasicStroke(6));g.drawLine(px[i-1],py[i-1],px[i],py[i]);g.setColor(c);g.setStroke(new BasicStroke(1.6f));g.drawLine(px[i-1],py[i-1],px[i],py[i]);}
+                    for(int i=1;i<a.length;i++){Color c=blend(dim,bright,i/(double)a.length);g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),38));g.setStroke(new BasicStroke(6));g.drawLine(px[i-1],py[i-1],px[i],py[i]);g.setColor(c);g.setStroke(new BasicStroke(1.6f));g.drawLine(px[i-1],py[i-1],px[i],py[i]);}
                 }
-                if(view.kind()!=KeflexLenses.Kind.LINE)for(int i=0;i<a.length;i++){Color c=blend(PURPLE,TEAL,i/(double)Math.max(1,a.length-1));g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),45));g.fillOval(px[i]-6,py[i]-6,12,12);g.setColor(c);g.fillOval(px[i]-2,py[i]-2,5,5);}
+                if(view.kind()!=KeflexLenses.Kind.LINE)for(int i=0;i<a.length;i++){Color c=blend(dim,bright,i/(double)Math.max(1,a.length-1));g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),45));g.fillOval(px[i]-6,py[i]-6,12,12);g.setColor(c);g.fillOval(px[i]-2,py[i]-2,5,5);}
                 if(view.kind()==KeflexLenses.Kind.PATH){g.setColor(GOLD);g.fillOval(px[0]-4,py[0]-4,8,8);}g.setClip(clip);
                 if(hover!=null&&hover.x>=left&&hover.x<=left+w&&hover.y>=top&&hover.y<=top+h){
                     int best=0;double d=Double.POSITIVE_INFINITY;for(int i=0;i<a.length;i++){double dd=xy?Math.hypot(hover.x-px[i],hover.y-py[i]):Math.abs(hover.x-px[i]);if(dd<d){d=dd;best=i;}}

@@ -392,3 +392,8 @@ Added AtlasMix core and per-lens Mix controls with independent live secondary in
 ## Keflex Atlas — material discovery and living variants
 
 Added explicit-folder random file discovery via FilePond.randomFile/read in SwingWorker, reading only the bounded circular region. Anatomy Variants menu supports same-material siblings at another byte, exact offsets, expressed-region mutation, ingestion from banks or lens outputs, crossbreeding with other visible anatomy panes using shared GenomeMaskBlend, and publishing expressed material into any bank. Each child is a new pinned pane; parent is unchanged. Captured inspector offset now stays consistent when source changes; paused anatomy remains paused on new material. Added AtlasVariantsTest for circular region and non-destructive mutations. No new dependencies; full application compilation and Windows UI remain unverified. Fixed operation IDs, no paths or material logged.
+
+
+## Keflex Atlas — visual history and live view controls
+
+Added AtlasTrace bounded distinct-frame snapshots (64 maximum) captured at interpretation changes, not repaint; frame or center trails, decay, sensitivity, four palettes, fit/locked range, middle/shift drag pan and wheel zoom, nonmodal visual control panel. Trace samples are session-local, settings persist. Independent sweep and feedback intervals and sweep stride. Geometry history uses common bounds, not independently fitted frames. Display controls do not change encoded material. Added AtlasTraceTest for deduplication, copy, cap, decay and overflow-safe center. Full application compile, UI and telemetry session remain unverified. No new dependencies.
