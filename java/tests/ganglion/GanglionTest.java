@@ -134,6 +134,27 @@ public class GanglionTest {
         var vframe=new Engine.Frame(Map.of("s",new float[]{1,2}),Map.of("s",new int[]{2}),Map.of(),10,1);
         var identityBatch=GraphCondense.batch(List.of(source,identity,out),Map.of("identity",eye),Set.of(),Set.of(),List.of(),.999,"Compute",1);
         check(identityBatch!=null&&GraphRace.validate(GraphRace.plan(List.of(source,identity,out),Map.of("identity",eye),identityBatch,vframe))>.999);
+        var rewarded=GraphReward.install(nodes,new Random(4));
+        var rewardedIndex=GraphFixer.index(rewarded);
+        check(rewarded.size()==nodes.size()+3);
+        for(var n:rewarded)if(Engine.trainable(n.kind())){
+            var bus=rewardedIndex.get(Engine.refNode(n.learning().reward()));
+            check(GraphReward.mixer(bus)&&rewardedIndex.get(bus.input()).kind().equals("Microphone"));
+        }
+        check(GraphReward.install(rewarded,new Random(5)).equals(rewarded));
+        var mic=rewarded.stream().filter(n->n.kind().equals("Microphone")).findFirst().orElseThrow();
+        var ledger=new GraphReward.Ledger();
+        for(int i=0;i<96;i++)ledger.tick(rewarded,Map.of(mic.id(),new float[]{.1f,-.1f}),Map.of());
+        var epoch=ledger.current;check(epoch.ticks()==96&&epoch.healthy()==96&&epoch.total()>96);
+        ledger.tick(rewarded.stream().map(n->n.move(n.x()+1,n.y())).toList(),Map.of(),Map.of());
+        check(ledger.current.id()==epoch.id()&&ledger.current.ticks()==97);
+        ledger.tick(nodes,Map.of(),Map.of());check(ledger.current.ticks()==1);
+        check(GraphEvolution.wins(new GraphReward.Epoch(1,96,96,0,96),epoch));
+        check(!GraphEvolution.wins(epoch,epoch));
+        var retainedReward=GraphReward.install(List.of(source,a.learn(a.learning().reward(Engine.signal("s"))),b,output),new Random(4));
+        var ri=GraphFixer.index(retainedReward);
+        check(ri.get(Engine.refNode(ri.get("a").learning().reward())).extraInputs().contains("s"));
+        check(GraphCondense.plain(rewardedIndex.get("a"),rewardedIndex));
         check(GraphHistory.layoutOnly(nodes,List.of(source,a.move(10,12),b,output)));
         check(!GraphHistory.layoutOnly(nodes,List.of(source,b,output)));
         try(Engine engine=new Engine()){

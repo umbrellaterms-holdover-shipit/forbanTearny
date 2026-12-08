@@ -41,6 +41,7 @@ final class Engine implements AutoCloseable {
         Frame(Map<String,float[]> values,Map<String,int[]> shapes,Map<String,String> errors,double millis,long ticks,Map<String,float[]> callableOutputs){this(values,shapes,errors,millis,ticks,callableOutputs,Map.of());}
     }
     volatile List<Node> graph=List.of();
+    final GraphReward.Ledger globalReward=new GraphReward.Ledger();
     volatile Frame frame=new Frame(Map.of(),Map.of(),Map.of(),0,0);
     final Map<String,float[]> callableOutputs=new HashMap<>();
     final Map<String,String> mixerWarnings=new HashMap<>();
@@ -179,6 +180,7 @@ final class Engine implements AutoCloseable {
             perf=new Perf(work,pythonNanos/1e6,requestCount,learnNanos/1e6,learningTrials,callableNanos/1e6,functionCalls,renderMs,localNanos/1e6,localCalls);
             if(work>blockMs)lateBlocks++;
             publishedStamps=Map.copyOf(audioStamps);samplePosition+=frames;
+            globalReward.tick(nodes,values,errors);
             frame=new Frame(Map.copyOf(values),Map.copyOf(shapes),Map.copyOf(errors),work,++ticks,Map.copyOf(callableOutputs),Map.copyOf(mixerWarnings));
             publishStreamStats(devices,frames,work,true);
         } catch(Exception e){frame=new Frame(Map.of(),Map.of(),Map.of("runtime",e.toString()),0,ticks);}
@@ -288,6 +290,10 @@ final class Engine implements AutoCloseable {
                 case "Observe" -> {require(in);out=in;shape=inShape;}
                 case "Audio Fit" -> {require(in);out=SampleStream.sonify(in,inShape,activeFrames>0?activeFrames:Math.max(1,SampleStream.RATE*interval/1000));markAudio(n,out.length);if(graphCallDepth==0&&audioStamps.containsKey(n.input)&&audioStamps.get(n.input).frames()==out.length)audioStamps.put(n.id,audioStamps.get(n.input));}
                 case "Mixer" -> {
+                    if(GraphReward.mixer(n)){
+                        Input mic=input(n,n.input,index,values,shapes,errors,visiting);require(mic.values());
+                        out=mic.values();shape=mic.shape();break;
+                    }
                     int frames=activeFrames>0?activeFrames:Math.max(1,SampleStream.RATE*interval/1000);
                     ArrayList<String> ids=new ArrayList<>();if(n.input!=null)ids.add(n.input);ids.addAll(n.extraInputs);
                     ArrayList<String> skipped=new ArrayList<>();
@@ -463,6 +469,7 @@ final class Engine implements AutoCloseable {
     }
     void collectFunction(String id,Map<String,Node> index,Set<String> seen,List<Keflex> result)throws IOException{
         if(id==null||!seen.add(id))return;
+        Node bus=index.get(refNode(id));if(GraphReward.mixer(bus)){for(String source:bus.extraInputs)collectFunction(rewardSource(source,index),index,seen,result);return;}
         if(signalRef(id)){String target=refNode(id);Node f=index.get(target);if(argumentRoot(target,index)!=null){collectGraph(target,index,seen,result);return;}if(f!=null&&providesFunction(f.kind)&& (f.kind.equals("Keflex")||f.input==null))collectFunction(target,index,seen,result);return;}
         Node n=index.get(id);
         if(n==null)throw new IOException("Missing callable function");
@@ -482,7 +489,30 @@ final class Engine implements AutoCloseable {
     static double rms(float[] values){double sum=0;for(float x:values)sum+=(double)x*x;return Math.sqrt(sum/Math.max(1,values.length));}
     double reward(Node n,float[] output,int[] shape,Map<String,Node> index)throws IOException{
         if(n.learning.reward==null)return -Math.abs(rms(output)-.25);
-        float[] r=invokeRaw(n.learning.reward,output,shape,index,new HashSet<>());
+        return rewardPart(n.learning.reward,output,shape,index,new HashSet<>());
+    }
+    static String rewardSource(String id,Map<String,Node> index){
+        Node n=index.get(id);
+        return n!=null&&providesFunction(n.kind)&&(n.kind.equals("Keflex")||n.input==null)?id:signal(id);
+    }
+    double rewardPart(String ref,float[] output,int[] shape,Map<String,Node> index,Set<String> visited)throws IOException{
+        Node bus=index.get(refNode(ref));
+        if(GraphReward.mixer(bus)){
+            if(!visited.add(bus.id))throw new IOException("Reward mixer cycle");
+            try{
+                double sum=0;
+                // Sample the previous microphone block as a response field.
+                // Missing microphone data contributes no invented reward.
+                if(bus.input!=null&&frame.values.containsKey(bus.input))
+                    sum+=rewardPart(signal(bus.input),output,shape,index,visited);
+                for(String id:bus.extraInputs){
+                    String source=rewardSource(id,index);
+                    if(signalReady(source,index))sum+=rewardPart(source,output,shape,index,visited);
+                }
+                return sum;
+            }finally{visited.remove(bus.id);}
+        }
+        float[] r=invokeRaw(ref,output,shape,index,new HashSet<>());
         double sum=0;for(float x:r){if(!Float.isFinite(x))throw new IOException("Reward is nonfinite");sum+=x;}
         return sum/r.length;
     }
@@ -571,7 +601,7 @@ final class Engine implements AutoCloseable {
     }
     static boolean providesFunction(String kind){return Set.of("Gain","Keflex").contains(kind);}
     boolean delayedSignal(String ref,Map<String,Node> index){if(!signalRef(ref))return false;Node f=index.get(refNode(ref));return f!=null&&argumentRoot(f.id,index)==null&&!(providesFunction(f.kind)&&(f.kind.equals("Keflex")||f.input==null));}
-    boolean signalReady(String ref,Map<String,Node> index){return !delayedSignal(ref,index)||frame.values.containsKey(refNode(ref));}
+    boolean signalReady(String ref,Map<String,Node> index){return !delayedSignal(ref,index)||frame.values.containsKey(refNode(ref))||GraphReward.mixer(index.get(refNode(ref)));}
     boolean functionsReady(Node n,Map<String,Node> index){boolean ready=signalReady(n.learning.reward,index)&&signalReady(n.learning.mutation,index);if(!ready)mixerWarnings.put(n.id,"Learning waiting for previous-tick function field");return ready;}
     float[] invoke(String id,float[] in,int[] shape,Map<String,Node> index,Set<String> stack)throws IOException{
         return fitFunctionOutput(invokeRaw(id,in,shape,index,stack),in.length);

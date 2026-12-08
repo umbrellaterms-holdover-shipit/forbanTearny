@@ -84,7 +84,7 @@ final class GraphFactor {
         int examined=0;var ordered=new ArrayList<>(nodes);
         ordered.sort(Comparator.comparingLong((Engine.Node n)->weights.containsKey(n.id())?ops(weights.get(n.id())):0).reversed());
         for(var n:ordered){
-            if(!GraphCondense.plain(n)||protectedIds.contains(n.id())||!selection.isEmpty()&&!selection.contains(n.id())
+            if(!GraphCondense.plain(n,index)||protectedIds.contains(n.id())||!selection.isEmpty()&&!selection.contains(n.id())
                 ||!GraphCondense.dataOnly(nodes,n.id())||Engine.argumentRoot(n.id(),index)!=null)continue;
             var l=weights.get(n.id());if(l==null||!l.kind.equals(n.kind())||l.units!=n.units()
                 ||l.channels>GraphCondense.MAX_CHANNELS||l.units>GraphCondense.MAX_CHANNELS||l.units<3||l.channels*l.taps<3)continue;

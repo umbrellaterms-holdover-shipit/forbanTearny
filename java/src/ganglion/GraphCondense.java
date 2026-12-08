@@ -26,6 +26,11 @@ final class GraphCondense {
         return Set.of("Dense","Conv1D","Conv2D").contains(n.kind())&&n.input()!=null&&n.extraInputs().isEmpty()
             &&n.learning().reward()==null&&n.learning().mutation()==null;
     }
+    static boolean plain(Engine.Node n,Map<String,Engine.Node> index){
+        if(plain(n))return true;
+        var bus=index.get(Engine.refNode(n.learning().reward()));
+        return GraphReward.mixer(bus)&&bus.extraInputs().isEmpty()&&plain(n.learn(n.learning().reward(null)));
+    }
     static boolean references(Engine.Node n,String id){
         return Objects.equals(n.input(),id)||n.extraInputs().contains(id)
             
@@ -158,9 +163,9 @@ final class GraphCondense {
     }
     static Result prune(List<Engine.Node> nodes,Map<String,LinearLayer> weights,Set<String> selection,
                         Set<String> protectedIds,List<Map<String,Sample>> history,double minimum,boolean allowDead)throws IOException{
-        Set<String> live=live(nodes,protectedIds);Result best=null;
+        Set<String> live=live(nodes,protectedIds);Result best=null;var index=GraphFixer.index(nodes);
         for(var n:nodes){
-            if(!plain(n)||protectedIds.contains(n.id())||!selection.isEmpty()&&!selection.contains(n.id()))continue;
+            if(!plain(n,index)||protectedIds.contains(n.id())||!selection.isEmpty()&&!selection.contains(n.id()))continue;
             LinearLayer l=weights.get(n.id());if(l==null||!l.kind.equals(n.kind())||l.units!=n.units())continue;
             long ops=(long)l.channels*l.units*l.taps;
             var consumers=nodes.stream().filter(other->references(other,n.id())).toList();
@@ -262,9 +267,9 @@ final class GraphCondense {
         Map<String,Engine.Node> index=GraphFixer.index(nodes);
         Result best=null;
         for(Engine.Node b:nodes){
-            if(!plain(b)||protectedIds.contains(b.id())||!dataOnly(nodes,b.id())||Engine.argumentRoot(b.id(),index)!=null)continue;
+            if(!plain(b,index)||protectedIds.contains(b.id())||!dataOnly(nodes,b.id())||Engine.argumentRoot(b.id(),index)!=null)continue;
             Engine.Node a=index.get(b.input());
-            if(a==null||!plain(a)||!compatiblePair(a,b)||protectedIds.contains(a.id())||!dataOnly(nodes,a.id()))continue;
+            if(a==null||!plain(a,index)||!compatiblePair(a,b)||protectedIds.contains(a.id())||!dataOnly(nodes,a.id()))continue;
             if(!selection.isEmpty()&&(!selection.contains(a.id())||!selection.contains(b.id())))continue;
             if(nodes.stream().anyMatch(n->!n.id().equals(b.id())&&references(n,a.id())))continue;
             LinearLayer la=weights.get(a.id()),lb=weights.get(b.id());

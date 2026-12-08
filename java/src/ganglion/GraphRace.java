@@ -33,7 +33,7 @@ final class GraphRace {
             if(!visiting.add(id))throw new IOException("Changed region contains feedback");
             try{
                 var n=index.get(id);var layer=weights.get(id);
-                if(n==null||layer==null||!GraphCondense.plain(n))throw new IOException("Unsupported replay layer "+id);
+                if(n==null||layer==null||!GraphCondense.plain(n,index))throw new IOException("Unsupported replay layer "+id);
                 var in=value(n.input());
                 if(n.kind().equals("Conv2D"))in=SignalSurface.surface(n,List.of(in.values()),List.of(in.shape()));
                 else if(n.kind().equals("Conv1D")&&in.shape().length>2)

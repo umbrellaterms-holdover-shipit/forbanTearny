@@ -7,7 +7,7 @@ final class MixerOutputs implements AutoCloseable {
     record Route(String device,List<String> nodes){}
     static List<Route> routes(List<Engine.Node> graph){
         Map<String,List<String>> byDevice=new LinkedHashMap<>();
-        for(var n:graph)if(n.kind().equals("Mixer")&&!n.file().isBlank())
+        for(var n:graph)if(n.kind().equals("Mixer")&&!GraphReward.mixer(n)&&!n.file().isBlank())
             byDevice.computeIfAbsent(n.file(),k->new ArrayList<>()).add(n.id());
         return byDevice.entrySet().stream().map(e->new Route(e.getKey(),List.copyOf(e.getValue()))).toList();
     }
