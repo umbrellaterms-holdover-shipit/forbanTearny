@@ -89,6 +89,19 @@ public final class IntegratedApplicationsTest {
             check(m.original().equals(m.sources()),"no sibling checkout required");
             check(c.original().equals(c.sources()),"no Chatterbox sibling checkout required");
             check(IntegratedApplications.sources(c).contains(root.resolve("java/src/capabilities/Pcm16.java")),"Chatterbox shares PCM source");
+            write(root,"applications/Overtone/src/Overtone.java","public class Overtone { public static void main(String[] args){System.out.println(\"overtone fixture\");} }");
+            write(root,"applications/Overtone/PLAYGROUND-SOURCE.txt","fixture");
+            for(String name:List.of("UsageTelemetry","RepositoryRoot","ErrorDetails","Json","TelemetryRevision"))
+                write(root,"java/src/shared/"+name+".java","package shared; public class "+name+" {}");
+            var o=IntegratedApplications.prepare(root,IntegratedApplications.App.OVERTONE,jdk);
+            check(o.original().equals(root.toRealPath()),"Overtone child working directory supports shared telemetry");
+            check(IntegratedApplications.libraries(o,false).isEmpty()&&IntegratedApplications.libraries(o,true).isEmpty(),"Overtone must not load merged jars");
+            check(IntegratedApplications.sources(o).size()==6,"Overtone source and canonical telemetry");
+            var audio=IntegratedApplications.open(o);
+            check(audio.rebuilt()&&audio.process().waitFor(10,TimeUnit.SECONDS)&&audio.process().exitValue()==0,"Overtone isolated fixture launch");
+            check(Files.readString(audio.log()).contains("overtone fixture"),"Overtone main selected");
+            var audioCached=IntegratedApplications.open(o);
+            check(!audioCached.rebuilt()&&audioCached.process().waitFor(10,TimeUnit.SECONDS)&&audioCached.process().exitValue()==0,"Overtone cached compilation");
             System.out.println("IntegratedApplicationsTest passed");
         }finally{IntegratedApplications.remove(base);}
     }

@@ -24,6 +24,7 @@ public final class Playground {
             grid.add(tile("keflex-atlas","NEW / INTERPRETATIONS","Keflex Atlas","Dock and compare many views of the same specimen.",KeflexAtlas::openWindow));
             grid.add(tile("germarium","05 / INHERITED GEOMETRY","Germarium","Breed files, touch their bytes, grow word constellations.",GermariumPlayground::show));
             grid.add(tile("corpus","06 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
+            grid.add(tile("overtone","APPLICATION / AUDIO WORKSPACE","Overtone","Open the original dockable audio processors and mixer.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.OVERTONE)));
             grid.add(tile("ganglion","APPLICATION / NEURAL PATCHWORK","Ganglion","Open the full neural graph editor.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.GANGLION)));
             grid.add(tile("maritime-age","APPLICATION / OCEAN WORLD","Maritime Age","Open the original world and sailing game.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.MARITIME)));
             grid.add(tile("chatterbox","APPLICATION / KNOWLEDGE","Chatterbox","Open the complete vault and listening workspace.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.CHATTERBOX)));

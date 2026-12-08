@@ -1,0 +1,40 @@
+import javax.swing.*;
+import java.nio.file.*;
+
+public final class WorkspacePersistenceTest {
+    static void check(boolean b){if(!b)throw new AssertionError();}
+    public static void main(String[] args)throws Exception{
+        Path file=Files.createTempFile("overtone-test-",".xml");
+        try{
+            SwingUtilities.invokeAndWait(()->{
+                Chrome.install();Overtone a=new Overtone(),b=new Overtone();
+                a.timer.stop();b.timer.stop();
+                try{
+                    Overtone.ProcessorPane graph=a.active;
+                    Overtone.ProcessorPane mix=a.addProcessor(Overtone.Side.RIGHT,Overtone.Kind.MIXER);
+                    Overtone.ProcessorPane amp=a.addProcessor(Overtone.Side.CENTER,Overtone.Kind.AMPLIFIER);
+                    Overtone.ProcessorPane side=a.addProcessor(Overtone.Side.BELOW,Overtone.Kind.SIDEWINDER);
+                    graph.setSource(mix.mixer.output);amp.setSource(a.sources.defaultMic());amp.amplifier.setGain(9);
+                    amp.amplifier.bypassButton.doClick();
+                    mix.mixer.channels.get(0).change(amp.amplifier.output);
+                    mix.mixer.channels.get(0).restoreControls(-6,.3f,true,false);
+                    mix.mixer.masterDb=-3;mix.mixer.selectMonitorDevice("missing-test-device");
+                    graph.graph.fit=false;graph.fitButton.setSelected(false);
+                    side.seeker.intervalSeconds=.7;side.seeker.explicitSamples=100;side.seeker.changed();
+                    WorkspaceState.save(a,file);WorkspaceState.restore(b,file);
+                    check(b.panes.size()==4&&b.groups.size()==3&&b.active.kind==Overtone.Kind.SIDEWINDER);
+                    Overtone.ProcessorPane g=b.panes.get(0),m=b.panes.get(1),am=b.panes.get(2),sw=b.panes.get(3);
+                    check(g.source==m.mixer.output&&!g.graph.fit&&!g.fitButton.isSelected());
+                    check(m.mixer.channels.get(0).source==am.amplifier.output);
+                    check(m.mixer.channels.get(0).db==-6&&m.mixer.channels.get(0).mute&&m.mixer.channels.get(0).m.isSelected());
+                    check(m.mixer.channels.get(0).panSlider.getValue()==30&&m.mixer.masterDb==-3);
+                    check(!m.mixer.monitor&&m.mixer.selectedMonitorKey.equals("missing-test-device"));
+                    check(am.amplifier.db==9&&am.amplifier.bypass&&am.amplifier.bypassButton.isSelected());
+                    check(sw.seeker.intervalSeconds==.7&&sw.seeker.explicitSamples==100);
+                }catch(Exception e){throw new RuntimeException(e);}
+                finally{a.disposeWorkspace();b.disposeWorkspace();}
+            });
+            System.out.println("Workspace round trip passed");
+        }finally{Files.deleteIfExists(file);}
+    }
+}
