@@ -2,6 +2,10 @@
 
 Read the relevant existing code and documentation before changing the repository. For Playground tasks, read [docs/PLAYGROUND-PLAN.md](docs/PLAYGROUND-PLAN.md), [docs/PLAYGROUND-PROGRESS.md](docs/PLAYGROUND-PROGRESS.md) and [docs/PLAYGROUND-CATALOG.md](docs/PLAYGROUND-CATALOG.md). Preserve concurrent contributions; check the current branch before editing or committing. Use existing dependencies and local assets; do not automatically download models or dependencies. Preserve archive numbering and workspace synchronization rules.
 
+## Living documentation and macro review
+
+Start with [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md). Read [architecture](docs/ARCHITECTURE.md), [developer guide](docs/DEVELOPMENT-GUIDE.md), and the [macro improvement roadmap](docs/IMPROVEMENT-ROADMAP.md) when choosing cross-cutting work. Relevant contract pages are part of the deliverable: document actual entry points/callers, inputs and outputs, units and limits, ownership, persistence, threading, failure modes, verification and remaining blockers. Clearly label proposed changes versus implemented source versus executed tests. Update current documentation and add historical progress rather than rewriting history. Preserve both development heads and existing numbered milestones. Macro packages M01–M14 are direct-supervisor proposals, not authorization for new ant jobs.
+
 ## Telemetry is mandatory for Playground builds
 
 Every agent/contributor creating or modifying an instrument or CLI capability must implement its telemetry in the same build. Follow the [mandatory acceptance checklist](docs/PLAYGROUND-PLAN.md#mandatory-telemetry-acceptance-checklist) and [telemetry specification](docs/PLAYGROUND-TELEMETRY.md).
