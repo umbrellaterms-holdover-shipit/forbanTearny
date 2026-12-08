@@ -19,7 +19,8 @@ public final class Ganglion extends JPanel {
     final GraphHistory history=new GraphHistory(),redoHistory=new GraphHistory();
     volatile boolean autoCondenseEnabled;boolean autoCondenseBusy,compressionDialog;
     JCheckBox evolutionToggle;JLabel globalRewardStatus=new JLabel("Global reward: not installed");
-    record EvolutionTrial(GraphReward.Epoch baseline,GraphHistory.Entry checkpoint,List<Engine.Node> candidate){}
+    final GraphEvolution.Policy evolutionPolicy=new GraphEvolution.Policy();
+    record EvolutionTrial(GraphEvolution.Observation baseline,GraphHistory.Entry checkpoint,List<Engine.Node> candidate,GraphEvolution.Mutation mutation,String description,double budget){}
     EvolutionTrial evolutionTrial;long evolutionAttempt=-1;long evolutionAttemptTick;boolean evolutionRollback;
     JCheckBox autoCondenseToggle;JLabel autoCondenseStatus=new JLabel("Automatic compression off");
     double tickBudget=50,smoothedTickMs;long autoLastCheck,autoLastFrame=-1,autoLastAttemptTick;int autoCursor;
@@ -103,13 +104,14 @@ public final class Ganglion extends JPanel {
         JButton rewardInstall=button("Wire global reward");rewardInstall.setAlignmentX(0);rewardInstall.setMaximumSize(new Dimension(Integer.MAX_VALUE,34));
         rewardInstall.setToolTipText("Add a microphone-fed reward mixer to every neural layer; retain existing reward sources.");
         rewardInstall.addActionListener(e->installGlobalReward());palette.add(rewardInstall);
-        evolutionToggle=new JCheckBox("Evolve architecture",false);evolutionToggle.setOpaque(false);evolutionToggle.setForeground(MUTED);evolutionToggle.setAlignmentX(0);
+        evolutionToggle=new JCheckBox("Self-improvement",false);evolutionToggle.setOpaque(false);evolutionToggle.setForeground(MUTED);evolutionToggle.setAlignmentX(0);
         evolutionToggle.setToolTipText("Run live architectural experiments; compare interaction and survival reward over at least 96 ticks.");
-        evolutionToggle.addActionListener(e->{if(evolutionToggle.isSelected()){if(!installGlobalReward()){evolutionToggle.setSelected(false);return;}autoCondenseEnabled=false;autoCondenseToggle.setSelected(false);evolutionAttempt=-1;}else evolutionTrial=null;});palette.add(evolutionToggle);
+        evolutionToggle.addActionListener(e->{if(evolutionToggle.isSelected()){if(!installGlobalReward()){evolutionToggle.setSelected(false);return;}autoCondenseEnabled=false;autoCondenseToggle.setSelected(false);evolutionAttempt=-1;}else if(evolutionTrial!=null)cancelEvolution();});palette.add(evolutionToggle);
+        JButton journalButton=button("Evolution journal");journalButton.setAlignmentX(0);journalButton.setMaximumSize(new Dimension(Integer.MAX_VALUE,34));journalButton.addActionListener(e->{JTextArea report=new JTextArea(evolutionPolicy.report(),18,55);report.setEditable(false);JOptionPane.showMessageDialog(this,new JScrollPane(report),"Evolution journal",JOptionPane.PLAIN_MESSAGE);});palette.add(journalButton);
         globalRewardStatus.setForeground(MUTED);globalRewardStatus.setAlignmentX(0);palette.add(globalRewardStatus);
         autoCondenseToggle=new JCheckBox("Auto-condense while running",false);autoCondenseToggle.setOpaque(false);autoCondenseToggle.setForeground(MUTED);autoCondenseToggle.setAlignmentX(0);
         autoCondenseToggle.setToolTipText("Replay a recorded block and accept only a measured speedup. Each rewrite is undoable. Never deletes unused branches automatically.");
-        autoCondenseToggle.addActionListener(e->{autoCondenseEnabled=autoCondenseToggle.isSelected();autoLastCheck=System.nanoTime();autoCondenseStatus.setText(autoCondenseEnabled?"Watching tick budget":"Automatic compression off");});palette.add(autoCondenseToggle);
+        autoCondenseToggle.addActionListener(e->{autoCondenseEnabled=autoCondenseToggle.isSelected();if(autoCondenseEnabled&&evolutionToggle.isSelected()){autoCondenseEnabled=false;autoCondenseToggle.setSelected(false);notifyAction("Self-improvement already manages condensation");return;}autoLastCheck=System.nanoTime();autoCondenseStatus.setText(autoCondenseEnabled?"Watching tick budget":"Automatic compression off");});palette.add(autoCondenseToggle);
         tickBudget=prefs.getDouble("condense.budget.ms",50);if(!Double.isFinite(tickBudget)||tickBudget<1||tickBudget>5000)tickBudget=50;
         JSpinner budget=new JSpinner(new SpinnerNumberModel(tickBudget,1.0,5000.0,5.0));budget.setAlignmentX(0);budget.setMaximumSize(new Dimension(Integer.MAX_VALUE,32));budget.setToolTipText("Target tick duration in milliseconds. Over budget, compression checks occur more often.");budget.addChangeListener(e->{tickBudget=((Number)budget.getValue()).doubleValue();prefs.putDouble("condense.budget.ms",tickBudget);});palette.add(new JLabel("Target tick (ms)"));palette.add(budget);
         autoCondenseStatus.setForeground(MUTED);autoCondenseStatus.setAlignmentX(0);palette.add(autoCondenseStatus);
@@ -535,9 +537,16 @@ public final class Ganglion extends JPanel {
             notifyAction("Microphone reward mixers connected to every neural layer");return true;
         }catch(Exception ex){error(ex);return false;}
     }
+    void cancelEvolution(){
+        var trial=evolutionTrial;if(trial==null)return;evolutionTrial=null;
+        if(history.peek()!=trial.checkpoint()||!GraphHistory.layoutOnly(trial.candidate(),engine.graph))return;
+        evolutionRollback=true;try{traverseHistory(history,redoHistory,"Undo");}finally{evolutionRollback=false;}
+        notifyAction("Unfinished evolutionary trial cancelled");
+    }
     void updateEvolution(Engine.Frame f){
         if(evolutionToggle==null)return;
         var epoch=engine.globalReward.current;
+        var observation=engine.globalReward.observation;
         globalRewardStatus.setText(String.format(Locale.ROOT,"Age %,d ticks · reward %.1f",epoch.ticks(),epoch.total()));
         globalRewardStatus.setToolTipText(String.format(Locale.ROOT,"Interaction %.2f · healthy %,d ticks · selection score %.3f",epoch.interaction(),epoch.healthy(),epoch.rate()));
         if(!evolutionToggle.isSelected()||!engine.running||autoCondenseBusy||compressionDialog||restoring||closing||checkpointBusy)return;
@@ -547,9 +556,12 @@ public final class Ganglion extends JPanel {
             if(history.peek()!=trial.checkpoint()||!GraphHistory.layoutOnly(trial.candidate(),engine.graph)){
                 evolutionTrial=null;return;
             }
-            if(epoch.id()==trial.baseline().id()||epoch.ticks()<GraphEvolution.WINDOW)return;
+            if(observation.epoch()==trial.baseline().epoch()||observation.ticks()<GraphEvolution.WINDOW)return;
             evolutionTrial=null;
-            if(GraphEvolution.wins(trial.baseline(),epoch)){
+            double delta=observation.fitness(trial.budget())-trial.baseline().fitness(trial.budget());
+            boolean wins=GraphEvolution.wins(trial.baseline(),observation,trial.budget());
+            evolutionPolicy.record(trial.mutation(),trial.description(),wins?"Retained":"Rejected",wins?delta:Math.min(-.002,delta));
+            if(wins){
                 notifyAction("Architecture retained · global reward improved");return;
             }
             evolutionRollback=true;
@@ -557,23 +569,25 @@ public final class Ganglion extends JPanel {
             finally{evolutionRollback=false;}
             notifyAction("Architecture rejected · global reward did not improve");evolutionAttempt=-1;return;
         }
-        if(epoch.ticks()<GraphEvolution.WINDOW||epoch.id()==evolutionAttempt&&f.ticks()-evolutionAttemptTick<GraphEvolution.WINDOW
+        if(observation.ticks()<GraphEvolution.WINDOW||epoch.id()==evolutionAttempt&&f.ticks()-evolutionAttemptTick<GraphEvolution.WINDOW
             ||canvas.moving!=null||canvas.resizing!=null||nodes.size()<2)return;
         evolutionAttempt=epoch.id();evolutionAttemptTick=f.ticks();autoCondenseBusy=true;
         var original=List.copyOf(nodes);var locks=Set.copyOf(lockedCables);var protect=compressionProtection(true);var samples=List.copyOf(condensationSamples);
-        boolean grow=f.millis()<tickBudget*.8;
+        double budget=tickBudget;
+        var mutation=evolutionPolicy.choose(observation.millis()<budget*.8&&nodes.size()<497,new Random());
         engine.clock.execute(()->{
             GraphEvolution.Candidate candidate=null;GraphHistory.Entry checkpoint=null;Exception failure=null;
-            var baseline=engine.globalReward.current;
+            var baseline=engine.globalReward.observation;
             try{
                 if(engine.running&&engine.graph.equals(original)){
-                    if(!grow){
+                    if(mutation==GraphEvolution.Mutation.CONDENSE){
                         var reduction=GraphCondense.batch(original,engine.localLayers,Set.of(),protect,samples,.999,"Compute",1);
                         if(reduction!=null&&GraphRace.compare(original,engine.localLayers,reduction,engine.frame,.999).accepted()){
                             candidate=new GraphEvolution.Candidate(GraphReward.install(reduction.nodes(),new Random()),reduction.weights(),"Explore a faster architecture");
                         }
                     }
-                    if(candidate==null)candidate=GraphEvolution.propose(original,engine.localLayers,engine.frame,protect,grow,new Random());
+                    if(candidate==null&&mutation!=GraphEvolution.Mutation.CONDENSE)candidate=GraphEvolution.propose(original,engine.localLayers,engine.frame,protect,mutation,new Random());
+                    if(candidate!=null&&!ConnectionEdits.cables(candidate.nodes()).containsAll(locks))candidate=null;
                     if(candidate!=null){
                         checkpoint=new GraphHistory.Entry(original,locks,GraphHistory.capture(engine));
                         engine.localLayers.putAll(candidate.weights());engine.graph=candidate.nodes();engine.localLayers.keySet().retainAll(GraphFixer.index(candidate.nodes()).keySet());
@@ -584,13 +598,13 @@ public final class Ganglion extends JPanel {
             SwingUtilities.invokeLater(()->{
                 try{
                     if(problem!=null){evolutionToggle.setSelected(false);notifyAction("Evolution stopped: "+GraphArchive.explanation(problem));return;}
-                    if(proposal==null||undo==null){notifyAction("No legal architectural mutation found");return;}
+                    if(proposal==null||undo==null){evolutionPolicy.record(mutation,"No legal proposal","Unavailable",-.01);notifyAction("No legal "+mutation+" mutation found");return;}
                     history.push(undo);redoHistory.clear();historyMuted=true;
                     try{nodes.clear();nodes.addAll(proposal.nodes());publish();refreshInspector();recoveryArmed=true;}
                     finally{historyMuted=false;}
-                    if(evolutionToggle.isSelected())evolutionTrial=new EvolutionTrial(baseline,undo,proposal.nodes());
+                    evolutionTrial=new EvolutionTrial(baseline,undo,proposal.nodes(),mutation,proposal.description(),budget);
                     condensationSamples.clear();notifyAction(proposal.description()+" · measuring global reward");
-                }finally{autoCondenseBusy=false;}
+                }finally{autoCondenseBusy=false;if(!evolutionToggle.isSelected())cancelEvolution();}
             });
         });
     }
@@ -954,7 +968,7 @@ public final class Ganglion extends JPanel {
     }
     void restoreGraph(LoadedGraph loaded,Path weightSource,JSpinner interval)throws Exception{
         if(autoCondenseBusy)throw new IOException("Compression in progress");
-        evolutionTrial=null;evolutionAttempt=-1;if(evolutionToggle!=null)evolutionToggle.setSelected(false);
+        evolutionTrial=null;evolutionAttempt=-1;evolutionPolicy.clear();if(evolutionToggle!=null)evolutionToggle.setSelected(false);
         autoCondenseEnabled=false;if(autoCondenseToggle!=null)autoCondenseToggle.setSelected(false);autoCondenseStatus.setText("Automatic compression off");autoLastFrame=-1;autoLastAttemptTick=0;smoothedTickMs=0;
         boolean wasRunning=engine.running;restoring=true;engine.pause();
         try{
