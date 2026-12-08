@@ -39,7 +39,7 @@ final class AtlasCreatureCanvas extends JPanel {
     void install(byte[] bytes,int at){
         if(offset==at&&genome!=null&&(genome==bytes||Arrays.equals(genome,bytes)))return;
         genome=bytes;offset=at;motion=new FileCreature.Motion(FileCreature.grow(bytes,at,FileCreature.MAX_NODES));
-        motion.alive=true;selected=0;sx=new double[motion.x.length];sy=new double[motion.y.length];repaint();
+        motion.alive=animate;selected=0;sx=new double[motion.x.length];sy=new double[motion.y.length];repaint();
     }
     void clear(){motion=null;genome=null;sx=sy=new double[0];repaint();}
     void animate(boolean value){animate=value;if(motion!=null){motion.alive=value;motion.pose();}repaint();}

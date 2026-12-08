@@ -387,3 +387,8 @@ Replaced static tree chart for anatomy with dedicated native FileCreature.Motion
 ## Keflex Atlas — two-input processors
 
 Added AtlasMix core and per-lens Mix controls with independent live secondary input, byte mix/threshold, saturating gain, output byte length, eight binary operations plus single-input mode. Immediate cycle checks traverse both live edges; delayed primary remains a clock boundary. Mixer configuration and second source IDs persist with backward-compatible layout. Closing source falls back to bank. Authored AtlasMixTest for arithmetic, wrap, masks, interleaving, gain and graph reachability. Full compile and Windows interaction unverified; no new dependencies or paid calls.
+
+
+## Keflex Atlas — material discovery and living variants
+
+Added explicit-folder random file discovery via FilePond.randomFile/read in SwingWorker, reading only the bounded circular region. Anatomy Variants menu supports same-material siblings at another byte, exact offsets, expressed-region mutation, ingestion from banks or lens outputs, crossbreeding with other visible anatomy panes using shared GenomeMaskBlend, and publishing expressed material into any bank. Each child is a new pinned pane; parent is unchanged. Captured inspector offset now stays consistent when source changes; paused anatomy remains paused on new material. Added AtlasVariantsTest for circular region and non-destructive mutations. No new dependencies; full application compilation and Windows UI remain unverified. Fixed operation IDs, no paths or material logged.
