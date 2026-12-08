@@ -1,4 +1,5 @@
 package chatterbox;
+import capabilities.TextIdentity;
 
 import java.util.*;
 import java.util.regex.Pattern;
@@ -23,7 +24,7 @@ record EvidencePassage(String path,String revision,int start,int end,int total,S
         var p=Passages.sample(raw,maximum,seed,anchor);
         return new EvidencePassage(path,hash,p.start(),p.end(),p.total(),p.text(),code);
     }
-    boolean matches(String raw){return raw.length()==total&&Vault.hash(raw).equals(revision)&&raw.substring(start,end).equals(text);}
+    boolean matches(String raw){return TextIdentity.matches(raw,revision,start,end,total,text);}
     record Range(int start,int end,boolean headingFound){}
     private static final Pattern HEADING=Pattern.compile("(?m)^ {0,3}(#{1,6})[ \\t]+([^\\r\\n]+)");
     /** Find a real heading or a bounded offset. Missing heading falls back to beginning,

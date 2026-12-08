@@ -176,8 +176,6 @@ public static final class FindResult {
     }
 
     private static String sha256(String text) throws NoSuchAlgorithmException {
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
-        byte[] digest = md.digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        return HexFormat.of().formatHex(digest);
+        return TextIdentity.sha256(text);
     }
 }

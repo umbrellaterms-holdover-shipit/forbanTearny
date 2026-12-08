@@ -14,6 +14,14 @@ on:
       - 'java/src/capabilities/Pcm16.java'
       - 'java/src/capabilities/AudioMath.java'
       - 'java/src/capabilities/NativeFft.java'
+      - 'java/src/capabilities/TextIdentity.java'
+      - 'java/src/capabilities/TextTokens.java'
+      - 'java/src/capabilities/NativeCorpus.java'
+      - 'java/src/capabilities/NativeQuoteAnchors.java'
+      - 'java/src/capabilities/AnchoredPassage.java'
+      - 'java/src/capabilities/PassageMaterial.java'
+      - 'applications/Chatterbox/oxygen/**'
+      - 'java/tests/SharedKnowledgeTest.java'
       - 'java/src/capabilities/NativeSignal.java'
       - 'java/src/capabilities/NativeComposition.java'
       - 'applications/MaritimeAge/src/Material04.java'
@@ -79,6 +87,9 @@ jobs:
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/portable-pcm" java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java applications/Chatterbox/oxygen/src/chatterbox/PortablePcm.java java/tests/SharedPortablePcmTest.java
           mkdir -p "$RUNNER_TEMP/wind"
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/wind" java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java applications/MaritimeAge/src/Wind05.java java/tests/SharedWindTest.java java/src/capabilities/NativeFft.java applications/MaritimeAge/src/MaterialSpectrum.java java/tests/SharedMaterialSpectrumTest.java
+          mkdir -p "$RUNNER_TEMP/knowledge"
+          mapfile -t oxygen < <(find applications/Chatterbox/oxygen/src applications/Chatterbox/oxygen/jvm-src -name '*.java' | sort)
+          javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/knowledge" "${oxygen[@]}" java/src/capabilities/Pcm16.java java/src/capabilities/AudioMath.java java/src/capabilities/TextIdentity.java java/src/capabilities/TextTokens.java java/src/capabilities/NativeQuoteAnchors.java java/src/capabilities/AnchoredPassage.java java/src/capabilities/PassageMaterial.java java/src/capabilities/NativeCorpus.java java/src/capabilities/CorpusImport.java java/src/capabilities/CorpusRouting.java java/src/shared/Json.java java/tests/NativeCorpusTest.java java/tests/PassageMaterialTest.java java/tests/AnchoredPassageTest.java java/tests/SharedKnowledgeTest.java
           mapfile -t ganglion < <(find applications/Ganglion/src -name '*.java' | sort)
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/ganglion" "${shared[@]}" "${ganglion[@]}" applications/Ganglion/tests/GanglionTest.java java/tests/SharedIpcProcessTest.java
       - name: Shared build and IPC regression
@@ -100,6 +111,10 @@ jobs:
           java -cp "$RUNNER_TEMP/playground" tests.SupervisorNativeFftContractTest
           java -cp "$RUNNER_TEMP/playground" NativeAudioIpcTest
           java -cp "$RUNNER_TEMP/portable-pcm" chatterbox.SharedPortablePcmTest
+          java -ea -cp "$RUNNER_TEMP/knowledge" chatterbox.SharedKnowledgeTest
+          java -ea -cp "$RUNNER_TEMP/knowledge" NativeCorpusTest
+          java -ea -cp "$RUNNER_TEMP/knowledge" PassageMaterialTest
+          java -ea -cp "$RUNNER_TEMP/knowledge" tests.AnchoredPassageTest
           java -cp "$RUNNER_TEMP/playground" capabilities.SharedGeneticsTest
           java -cp "$RUNNER_TEMP/playground" tests.SupervisorNativeGeneticsContractTest
           java -cp "$RUNNER_TEMP/playground" FileCreatureTest

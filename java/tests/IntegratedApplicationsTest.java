@@ -25,6 +25,8 @@ public final class IntegratedApplicationsTest {
             write(root,"java/src/capabilities/Pcm16.java","package capabilities; public class Pcm16 {}");
             write(root,"java/src/capabilities/AudioMath.java","package capabilities; public class AudioMath {}");
             write(root,"java/src/capabilities/NativeFft.java","package capabilities; public class NativeFft {}");
+            write(root,"java/src/capabilities/TextIdentity.java","package capabilities; public class TextIdentity {}");
+            write(root,"java/src/capabilities/TextTokens.java","package capabilities; public class TextTokens {}");
             write(root,"java/src/capabilities/GenomeMaskBlend.java","package capabilities; public class GenomeMaskBlend {}");
             write(root,"applications/Ganglion/src/Ganglion.java",original);
             write(root,"applications/Ganglion/PLAYGROUND-SOURCE.txt","fixture");

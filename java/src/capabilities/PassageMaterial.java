@@ -66,7 +66,7 @@ public final class PassageMaterial {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             if (source != null) md.update(source.getBytes(StandardCharsets.UTF_8));
             md.update(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(md.digest());
+            return TextIdentity.hex(md.digest());
         } catch (NoSuchAlgorithmException e) {
             throw new AssertionError(e);
         }

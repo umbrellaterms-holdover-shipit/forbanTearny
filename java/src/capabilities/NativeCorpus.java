@@ -14,7 +14,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.*;
-import java.text.Normalizer;
 import java.util.*;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
@@ -24,9 +23,8 @@ import java.util.regex.*;
 public final class NativeCorpus {
     private static final int BATCH=512,BUCKETS=256, BUFFER=64*1024;
     private static final long POSTING_BUDGET=24L*1024*1024;
-    private static final Pattern MARKS=Pattern.compile("\\p{M}+");
     private static final Pattern SPACE=Pattern.compile("\\s+");
-    private static final Pattern TOKEN=Pattern.compile("[\\p{L}\\p{N}\\p{M}]+");
+    private static final Pattern TOKEN=TextTokens.FOLDED_WORD;
     private static final Pattern QUERY=Pattern.compile("\"([^\"]+)\"|([^\\s\"]+)");
 
     // Instrumentation: count of bucket file opens (index file per segment)
@@ -55,12 +53,9 @@ public final class NativeCorpus {
         Path base=local==null||local.isBlank()?Path.of(System.getProperty("user.home"),".local","share"):Path.of(local);
         return base.resolve("forbanTearny/native-text-repository");
     }
-    private static String digest(String s){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException e){throw new AssertionError(e);}}
+    private static String digest(String s){return TextIdentity.sha256(s);}
     private static List<String> tokens(String s){
-        String normalized=MARKS.matcher(Normalizer.normalize(s.toLowerCase(Locale.ROOT),Normalizer.Form.NFD)).replaceAll("");
-        List<String> out=new ArrayList<>();Matcher m=TOKEN.matcher(normalized);
-        while(m.find()){String token=m.group();if(token.length()<=128)out.add(token);}
-        return out;
+        return TextTokens.folded(s);
     }
     private record Doc(String locator,String body){}
     private record Segment(String id,int count,long words,byte[] route,int[] lengths){

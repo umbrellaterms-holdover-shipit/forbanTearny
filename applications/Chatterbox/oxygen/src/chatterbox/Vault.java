@@ -1,4 +1,5 @@
 package chatterbox;
+import capabilities.TextTokens;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.charset.StandardCharsets;
@@ -27,7 +28,7 @@ final class Vault {
     final GraphCache.Session graphCache=new GraphCache.Session();
     final MutationService mutations;
     final ArchiveNavigation navigation;
-    static final Pattern TOKEN=Pattern.compile("[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?");
+    static final Pattern TOKEN=TextTokens.POSITIONED_WORD;
     static final Pattern LINK=Pattern.compile("\\[\\[([^]#|]+)(?:[#|][^]]*)?]]|(?<!!)\\[[^]]*]\\(([^)]+)\\)");
     record Hit(String path,String excerpt,double score,int offset,String match){Hit(String path,String excerpt,double score){this(path,excerpt,score,0,"");}public String toString(){return path+"  ·  "+excerpt.replaceAll("\\s+"," ");}}
     Vault(Path p)throws IOException{Files.createDirectories(p);root=p.toRealPath();meta=root.resolve(".chatterbox");index=meta.resolve("indexes");Files.createDirectories(meta);mutations=new MutationService(this);navigation=ArchiveNavigation.all(this);}
@@ -65,7 +66,7 @@ final class Vault {
     }
     private void invalidateInventory(){inventory=null;}
     private List<String> scanNotes(boolean prompts)throws IOException{var out=new ArrayList<String>();Files.walkFileTree(root,new SimpleFileVisitor<Path>(){public FileVisitResult preVisitDirectory(Path d,BasicFileAttributes a){return !d.equals(root)&&(d.getFileName().toString().startsWith(".")||(!prompts&&d.equals(root.resolve("Prompts"))))?FileVisitResult.SKIP_SUBTREE:FileVisitResult.CONTINUE;}public FileVisitResult visitFile(Path p,BasicFileAttributes a){if(a.isRegularFile()&&!p.getFileName().toString().startsWith(".")&&p.toString().toLowerCase(Locale.ROOT).endsWith(".md"))out.add(rel(p));return FileVisitResult.CONTINUE;}});Collections.sort(out);return List.copyOf(out);}
-    static List<Map<String,Object>> tokens(String text){var a=new ArrayList<Map<String,Object>>();Matcher m=TOKEN.matcher(text);while(m.find())a.add(obj("term",m.group().toLowerCase(Locale.ROOT),"start",m.start(),"end",m.end(),"position",a.size()));return a;}
+    static List<Map<String,Object>> tokens(String text){var a=new ArrayList<Map<String,Object>>();TextTokens.positioned(text,(term,start,end)->a.add(obj("term",term,"start",start,"end",end,"position",a.size())));return a;}
     static String bucket(String t){return !t.isEmpty()&&t.charAt(0)>='a'&&t.charAt(0)<='z'?t.substring(0,1):"other";}
     static String hash(String t){return PortableHost.sha256(t);}
     private static String stamp(BasicFileAttributes a){return a.size()+"|"+a.lastModifiedTime()+"|"+Objects.toString(a.fileKey(),"");}
