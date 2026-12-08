@@ -98,7 +98,7 @@ public final class Ganglion extends JPanel {
         JButton condense=button("Condense graph…");condense.setForeground(MINT);condense.setAlignmentX(0);condense.setMaximumSize(new Dimension(Integer.MAX_VALUE,34));condense.setToolTipText("Fuse, bypass, distill and factor layers with validation");condense.addActionListener(e->condenseGraph());palette.add(condense);
         palette.add(Box.createVerticalStrut(12));palette.add(heading("STRUCTURAL LEARNING"));
         autoCondenseToggle=new JCheckBox("Auto-condense while running",false);autoCondenseToggle.setOpaque(false);autoCondenseToggle.setForeground(MUTED);autoCondenseToggle.setAlignmentX(0);
-        autoCondenseToggle.setToolTipText("Periodically test cheaper structures. Every accepted batch is undoable. Never deletes unused branches automatically.");
+        autoCondenseToggle.setToolTipText("Replay a recorded block and accept only a measured speedup. Each rewrite is undoable. Never deletes unused branches automatically.");
         autoCondenseToggle.addActionListener(e->{autoCondenseEnabled=autoCondenseToggle.isSelected();autoLastCheck=System.nanoTime();autoCondenseStatus.setText(autoCondenseEnabled?"Watching tick budget":"Automatic compression off");});palette.add(autoCondenseToggle);
         tickBudget=prefs.getDouble("condense.budget.ms",50);if(!Double.isFinite(tickBudget)||tickBudget<1||tickBudget>5000)tickBudget=50;
         JSpinner budget=new JSpinner(new SpinnerNumberModel(tickBudget,1.0,5000.0,5.0));budget.setAlignmentX(0);budget.setMaximumSize(new Dimension(Integer.MAX_VALUE,32));budget.setToolTipText("Target tick duration in milliseconds. Over budget, compression checks occur more often.");budget.addChangeListener(e->{tickBudget=((Number)budget.getValue()).doubleValue();prefs.putDouble("condense.budget.ms",tickBudget);});palette.add(new JLabel("Target tick (ms)"));palette.add(budget);
@@ -406,15 +406,17 @@ public final class Ganglion extends JPanel {
         while(it.hasNext()){var entry=it.next();size+=entry.getValue().rows().length;if(size>131072)it.remove();}
         condensationSamples.addLast(Map.copyOf(samples));while(condensationSamples.size()>12)condensationSamples.removeFirst();
     }
-    record CondensationEdit(GraphCondense.Batch result,GraphHistory.Entry undo){}
+    record CondensationEdit(GraphCondense.Batch result,GraphHistory.Entry undo,GraphRace.Measurement race){}
+    volatile String compressionReport="";
     void condenseGraph(){
         if(autoCondenseBusy||compressionDialog){notifyAction("Compression already in progress");return;}
         compressionDialog=true;try{condenseDialog();}finally{compressionDialog=false;}
     }
     void condenseDialog(){
         JSpinner similarity=new JSpinner(new SpinnerNumberModel(99.0,80.0,100.0,.5));
-        JComboBox<String> optimize=new JComboBox<>(new String[]{"Compute","Parameters","Nodes"});
+        JComboBox<String> optimize=new JComboBox<>(new String[]{"Runtime","Compute","Parameters","Nodes"});
         JSpinner passes=new JSpinner(new SpinnerNumberModel(8,1,GraphCondense.MAX_PASSES,1));
+        passes.setEnabled(false);optimize.addActionListener(e->passes.setEnabled(!"Runtime".equals(optimize.getSelectedItem())));passes.setToolTipText("Runtime mode benchmarks one rewrite per invocation");
         JComboBox<String> scopeChoice=new JComboBox<>(new String[]{"Entire graph","Selected nodes"});
         if(selectedNodes.size()>1)scopeChoice.setSelectedIndex(1);scopeChoice.setEnabled(!selectedNodes.isEmpty());
         JPanel options=new JPanel(new GridLayout(0,1,4,4));
@@ -422,7 +424,8 @@ public final class Ganglion extends JPanel {
         options.add(new JLabel("Minimum output similarity (%)"));options.add(similarity);
         options.add(new JLabel("Optimize for"));options.add(optimize);
         options.add(new JLabel("Maximum reductions"));options.add(passes);
-        options.add(new JLabel("Fusion, channel distillation and low-rank bottlenecks. Similarity is local."));
+        options.add(new JLabel("Runtime replays the changed region and requires a measured speedup."));
+        options.add(new JLabel("Compute estimates operations; all similarity checks are local."));
         if(JOptionPane.showConfirmDialog(this,options,"Condense graph",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         try{
             similarity.commitEdit();passes.commitEdit();int limit=((Number)passes.getValue()).intValue();
@@ -441,26 +444,41 @@ public final class Ganglion extends JPanel {
     CondensationEdit compress(List<Engine.Node> original,Set<ConnectionEdits.Cable> locks,Set<String> scope,
                               Set<String> protect,List<Map<String,GraphCondense.Sample>> samples,double threshold,String target,int limit,boolean automatic)throws Exception{
         if(!engine.graph.equals(original)||automatic&&(!engine.running||!autoCondenseEnabled))return null;
-        var result=GraphCondense.batch(original,engine.localLayers,scope,protect,samples,threshold,target,limit);
-        if(result==null||automatic&&(!engine.running||!autoCondenseEnabled))return null;
+        compressionReport="No candidate passed structural validation";
+        boolean runtime=target.equals("Runtime");
+        GraphCondense.Batch result=null;GraphRace.Measurement race=null;
+        Set<String> excluded=new HashSet<>(protect);
+        // A rejected expensive candidate should not monopolize structural
+        // learning. Try another region, within a bounded number of replays.
+        for(int attempt=0;attempt<(runtime?3:1);attempt++){
+            result=GraphCondense.batch(original,engine.localLayers,scope,excluded,samples,threshold,runtime?"Compute":target,runtime?1:limit);
+            if(result==null||automatic&&(!engine.running||!autoCondenseEnabled))return null;
+            if(!runtime)break;
+            race=GraphRace.compare(original,engine.localLayers,result,engine.frame,threshold);
+            compressionReport=GraphRace.describe(race);
+            if(race.accepted())break;
+            excluded.addAll(result.removed());excluded.addAll(result.weights().keySet());
+            result=null;
+        }
+        if(result==null)return null;
         var undo=new GraphHistory.Entry(original,locks,GraphHistory.capture(engine));
         if(automatic&&(!engine.running||!autoCondenseEnabled)){undo.close();return null;}
         engine.localLayers.putAll(result.weights());for(String id:result.removed())engine.localLayers.remove(id);
-        engine.graph=result.nodes();return new CondensationEdit(result,undo);
+        engine.graph=result.nodes();return new CondensationEdit(result,undo,race);
     }
     void applyCondensation(CondensationEdit edit){
         history.push(edit.undo());redoHistory.clear();historyMuted=true;
         try{
             nodes.clear();nodes.addAll(edit.result().nodes());publish();refreshInspector();recoveryArmed=true;
             condensationSamples.clear();condensationTick=engine.frame.ticks();
-            var result=edit.result();notifyAction(String.format(Locale.ROOT,"%d reductions · %d → %d nodes · %,d weights and %,d MACs/row saved · %.2f%% minimum local similarity",result.reductions(),edit.undo().nodes().size(),result.nodes().size(),result.savedParameters(),result.savedOps(),100*result.minimumSimilarity()));
+            var result=edit.result();notifyAction(String.format(Locale.ROOT,"%d reductions · %d → %d nodes · %,d weights and %,d MACs/row saved · %.2f%% minimum local similarity",result.reductions(),edit.undo().nodes().size(),result.nodes().size(),result.savedParameters(),result.savedOps(),100*result.minimumSimilarity())+(edit.race()==null?"":" · "+GraphRace.describe(edit.race())));
         }finally{historyMuted=false;}
     }
     void runCompression(Set<String> scope,double threshold,String target,int limit)throws Exception{
         var original=List.copyOf(nodes);var locks=Set.copyOf(lockedCables);var samples=List.copyOf(condensationSamples);
         var protect=compressionProtection(false);
         CondensationEdit edit=archiveTask("Testing smaller network",()->compress(original,locks,scope,protect,samples,threshold,target,limit,false));
-        if(edit==null){notifyAction("No validated reduction found");return;}
+        if(edit==null){notifyAction(compressionReport);return;}
         applyCondensation(edit);
     }
     static Set<String> automaticScope(List<Engine.Node> nodes,int cursor){
@@ -485,13 +503,13 @@ public final class Ganglion extends JPanel {
         var protect=compressionProtection(true);var scope=automaticScope(original,autoCursor);autoCursor+=12;
         engine.clock.execute(()->{
             CondensationEdit edit=null;Exception failure=null;
-            try{edit=compress(original,locks,scope,protect,samples,.999,"Compute",pressure?2:1,true);}catch(Exception ex){failure=ex;}
+            try{edit=compress(original,locks,scope,protect,samples,.999,"Runtime",1,true);}catch(Exception ex){failure=ex;}
             var result=edit;var error=failure;
             SwingUtilities.invokeLater(()->{
                 try{
-                    if(result!=null){applyCondensation(result);autoCondenseStatus.setText("Automatic reduction accepted");}
+                    if(result!=null){applyCondensation(result);autoCondenseStatus.setText("Faster structure accepted");autoCondenseStatus.setToolTipText(compressionReport);}
                     else if(error!=null){autoCondenseEnabled=false;autoCondenseToggle.setSelected(false);autoCondenseStatus.setText("Compression stopped: "+GraphArchive.explanation(error));}
-                    else autoCondenseStatus.setText("No reduction passed validation");
+                    else{autoCondenseStatus.setText("No faster structure found");autoCondenseStatus.setToolTipText(compressionReport);notifyAction(compressionReport);}
                 }finally{autoCondenseBusy=false;}
             });
         });

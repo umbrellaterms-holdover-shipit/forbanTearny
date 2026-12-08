@@ -112,6 +112,28 @@ public class GanglionTest {
         }
         float[] independent=new float[72];for(int i=0;i<8;i++)independent[i*8+i]=1;
         check(GraphFactor.factor(GraphCondense.dense(8,8,independent),new float[0],.999)==null);
+        // Replay a real recorded block through the changed region. Test
+        // numerical and shape validation independently of noisy wall clocks.
+        var signal=new float[256];for(int i=0;i<signal.length;i++)signal[i]=(float)Math.sin(i*.3);
+        var recorded=new Engine.Frame(Map.of("s",signal),Map.of("s",new int[]{128,2}),Map.of(),10,1);
+        var replayBatch=GraphCondense.batch(nodes,weights,Set.of(),Set.of(),List.of(),.999,"Nodes",1);
+        var replay=GraphRace.plan(nodes,weights,replayBatch,recorded);
+        check(GraphRace.validate(replay)>.999);
+        check(replay.before().work>replay.after().work);
+        var report=GraphRace.compare(nodes,weights,replayBatch,recorded,.999);
+        check(report.similarity()>.999&&report.beforeMs()>0&&report.afterMs()>0);
+        check(GraphRace.faster(10,8)&&!GraphRace.faster(10,9.8)&&!GraphRace.faster(0,0)&&!GraphRace.faster(.001,.0001));
+        var missing=new Engine.Frame(Map.of(),Map.of(),Map.of(),0,0);
+        check(!GraphRace.compare(nodes,weights,replayBatch,missing,.999).accepted());
+        // A bad replacement must be rejected even when its arithmetic is cheap.
+        var wrong=GraphCondense.dense(2,2,new float[6]);
+        var badBatch=new GraphCondense.Batch(replayBatch.nodes(),Map.of("b",wrong),Set.of("a"),12,12,1,1);
+        check(!GraphRace.compare(nodes,weights,badBatch,recorded,.999).accepted());
+        // Actual boundary shape mismatch: a vector cannot be replaced with a
+        // sequence simply because the same values can be reconstructed.
+        var vframe=new Engine.Frame(Map.of("s",new float[]{1,2}),Map.of("s",new int[]{2}),Map.of(),10,1);
+        var identityBatch=GraphCondense.batch(List.of(source,identity,out),Map.of("identity",eye),Set.of(),Set.of(),List.of(),.999,"Compute",1);
+        check(identityBatch!=null&&GraphRace.validate(GraphRace.plan(List.of(source,identity,out),Map.of("identity",eye),identityBatch,vframe))>.999);
         check(GraphHistory.layoutOnly(nodes,List.of(source,a.move(10,12),b,output)));
         check(!GraphHistory.layoutOnly(nodes,List.of(source,b,output)));
         try(Engine engine=new Engine()){
