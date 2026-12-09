@@ -71,3 +71,5 @@ B01 initial slice: see [Playground progress](PLAYGROUND-PROGRESS.md#builder-b01-
 B01 second increment: build-only/run controls, JDK selection, exact-content last-build cache, diagnostics/navigation, trace toggle, dynamic port inspector and display freeze. Retention, dependency snapshots, runtime transport/overhead, GUI verification and B02 remain open.
 
 B02/B03 initial design slice: saved immutable model, typed connections, direct Java generation, editor palette/layout/wiring and live traces. Not full milestone acceptance. Next: verify generated app and UI, extend project storage/source ownership, multi-select/grouping/layout containers, descriptor coverage and lifecycle.
+
+Next visual increment: project folders with guarded generated files and handwritten Java compilation; clock/button/constant/offset/custom function palette; multiselection and reusable expanded fragments. Nested module hierarchy, named external ports, resource packaging, responsive layout and runtime verification remain open.

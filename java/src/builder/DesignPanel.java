@@ -21,6 +21,9 @@ final class DesignPanel extends JPanel {
     private ProjectHistory history=new ProjectHistory(BuilderProject.sample());
     private BuilderProject saved;
     private String selected,wireFrom;
+    private final LinkedHashSet<String> selectionIds=new LinkedHashSet<>();
+    private Path folder;
+    Path folder(){return folder;}
     private Path path;
     private boolean locked,updating;
     private final JList<BuilderProject.Kind> palette=new JList<>(BuilderProject.Kind.values());
@@ -41,8 +44,13 @@ final class DesignPanel extends JPanel {
         button(toolbar,"Rename project",()->{String name=JOptionPane.showInputDialog(owner,"Application title",project().title());if(name!=null)change(project().rename(name),"builder-rename");});
         button(toolbar,"Save design",this::save);undo=button(toolbar,"Undo design",()->{history.undo();update("builder-undo");});
         redo=button(toolbar,"Redo design",()->{history.redo();update("builder-redo");});
-        button(toolbar,"Delete selection",()->{if(selected!=null)change(project().remove(selected),"builder-delete");});
-        add(toolbar,BorderLayout.NORTH);
+        button(toolbar,"Delete selection",()->{if(!selectionIds.isEmpty())change(project().removeAll(selectionIds),"builder-delete");});
+        JPanel more=Theme.row();
+        button(more,"Duplicate",()->insert(project().fragment(selectionIds,"Selection")));
+        button(more,"Save fragment",this::saveFragment);button(more,"Insert fragment",this::insertFragment);
+        button(more,"Save project folder",this::saveFolder);button(more,"Open project folder",this::openFolder);
+        JPanel tools=new JPanel(new GridLayout(0,1));tools.add(toolbar);tools.add(more);
+        add(tools,BorderLayout.NORTH);
         palette.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         palette.setSelectedIndex(0);palette.setDragEnabled(true);
         palette.setTransferHandler(new TransferHandler(){
@@ -81,18 +89,70 @@ final class DesignPanel extends JPanel {
     private void addSelected(int x,int y){var kind=palette.getSelectedValue();if(kind!=null)add(kind,x,y);}
     private void add(BuilderProject.Kind kind,int x,int y){
         if(locked)return;
-        BuilderProject next=project().add(kind,x,y);selected=next.nodes().get(next.nodes().size()-1).id();
+        BuilderProject next=project().add(kind,x,y);selected=next.nodes().get(next.nodes().size()-1).id();selectionIds.clear();selectionIds.add(selected);
         change(next,"builder-add");views.setSelectedIndex(kind.visible?0:1);
     }
-    private void select(String id){if(!Objects.equals(selected,id))UsageTelemetry.nativeOperation(owner,"builder-select",false,true,0);selected=id;refreshSelection();canvas.repaint();wiring.repaint();}
+    private void select(String id){select(id,false);}
+    private void select(String id,boolean toggle){
+        if(!toggle)selectionIds.clear();
+        if(id!=null){if(toggle&&selectionIds.contains(id))selectionIds.remove(id);else selectionIds.add(id);}
+        selected=selectionIds.size()==1?selectionIds.iterator().next():null;
+        UsageTelemetry.nativeOperation(owner,"builder-select",false,true,0);refreshSelection();canvas.repaint();wiring.repaint();
+    }
+    private void selectRegion(Rectangle box,boolean append){
+        if(!append)selectionIds.clear();
+        for(var n:project().nodes())if(n.kind().visible&&box.intersects(new Rectangle(n.x(),n.y(),n.width(),n.height())))selectionIds.add(n.id());
+        selected=selectionIds.size()==1?selectionIds.iterator().next():null;
+        refreshSelection();canvas.repaint();wiring.repaint();UsageTelemetry.nativeOperation(owner,"builder-select",false,true,0);
+    }
+    private void insert(BuilderProject fragment){
+        var result=project().insert(fragment,20,20);selectionIds.clear();selectionIds.addAll(result.ids());
+        selected=selectionIds.size()==1?selectionIds.iterator().next():null;change(result.project(),"builder-insert");
+    }
+    private void saveFragment(){
+        if(selectionIds.isEmpty())return;
+        JFileChooser chooser=new JFileChooser();chooser.setSelectedFile(new java.io.File("fragment.builder.json"));
+        if(chooser.showSaveDialog(owner)!=JFileChooser.APPROVE_OPTION)return;
+        Path p=chooser.getSelectedFile().toPath();
+        if(java.nio.file.Files.exists(p)&&JOptionPane.showConfirmDialog(owner,"Replace selected file?","Save fragment",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+        try{ProjectIO.save(p,project().fragment(selectionIds,"Reusable fragment"));status.accept("Fragment saved; only internal wires included.");UsageTelemetry.nativeOperation(owner,"builder-fragment-save",false,true,0);}
+        catch(Exception ex){status.accept(ex.getMessage());UsageTelemetry.reportFailure(owner,"builder-fragment-save",ex);}
+    }
+    private void insertFragment(){
+        JFileChooser chooser=new JFileChooser();if(chooser.showOpenDialog(owner)!=JFileChooser.APPROVE_OPTION)return;
+        try{insert(ProjectIO.load(chooser.getSelectedFile().toPath()));}catch(Exception ex){status.accept(ex.getMessage());UsageTelemetry.reportFailure(owner,"builder-insert",ex);}
+    }
+    private Path chooseFolder(){
+        JFileChooser chooser=new JFileChooser();chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        return chooser.showDialog(owner,"Choose folder")==JFileChooser.APPROVE_OPTION?chooser.getSelectedFile().toPath():null;
+    }
+    private void saveFolder(){
+        Path chosen=folder==null?chooseFolder():folder;if(chosen==null)return;
+        try{
+            Path root=ProjectFolder.initialize(chosen);
+            if(folder==null&&java.nio.file.Files.exists(root.resolve(ProjectFolder.DESIGN)))throw new java.io.IOException("Open existing Builder project instead of overwriting it.");
+            ProjectFolder.save(root,project());folder=root;path=null;saved=project();
+            status.accept("Project saved. Java is generated on Build; handwritten code belongs in src.");
+            UsageTelemetry.nativeOperation(owner,"builder-folder-save",false,true,0);
+        }catch(Exception ex){status.accept(ex.getMessage());UsageTelemetry.reportFailure(owner,"builder-folder-save",ex);}
+    }
+    private void openFolder(){
+        if(!confirmDiscard())return;
+        Path chosen=chooseFolder();if(chosen==null)return;
+        try{
+            Path root=ProjectFolder.open(chosen);BuilderProject p=ProjectFolder.load(root);
+            history=new ProjectHistory(p);folder=root;saved=p;path=null;selected=null;selectionIds.clear();update("builder-folder-open");
+            status.accept("Project opened; only build/run trusted handwritten code.");
+        }catch(Exception ex){status.accept(ex.getMessage());UsageTelemetry.reportFailure(owner,"builder-folder-open",ex);}
+    }
     private BuilderProject.Node selection(){return project().nodes().stream().filter(n->n.id().equals(selected)).findFirst().orElse(null);}
     private void refreshSelection(){
         var n=selection();updating=true;
         title.setText(n==null?"":n.title());
         value.setValue(n==null?0:n.value());
         title.setEnabled(!locked&&n!=null);
-        value.setEnabled(!locked&&n!=null&&(n.kind()==BuilderProject.Kind.SLIDER||n.kind()==BuilderProject.Kind.GAIN));
-        detail.setText(n==null?"Select a component":n.kind().description);
+        value.setEnabled(!locked&&n!=null&&switch(n.kind()){case SLIDER,GAIN,BUTTON,CONSTANT,CLOCK,OFFSET->true;default->false;});
+        detail.setText(n==null?(selectionIds.isEmpty()?"Select a component":selectionIds.size()+" selected"):n.kind().description);
         for(var b:actions)b.setEnabled(!locked);
         if(undo!=null)undo.setEnabled(!locked&&history.canUndo());
         if(redo!=null)redo.setEnabled(!locked&&history.canRedo());
@@ -105,23 +165,24 @@ final class DesignPanel extends JPanel {
     }
     private void change(BuilderProject next,String op){history.change(next);update(op);}
     private void update(String op){
-        wireFrom=null;snapshot=Map.of();if(selection()==null)selected=null;
+        wireFrom=null;snapshot=Map.of();selectionIds.removeIf(id->project().nodes().stream().noneMatch(n->n.id().equals(id)));selected=selectionIds.size()==1?selectionIds.iterator().next():null;
         refreshSelection();canvas.repaint();wiring.revalidate();wiring.repaint();changed.accept(project());
         UsageTelemetry.nativeOperation(owner,op,false,true,0);
     }
     private void newDesign(){
         if(!confirmDiscard())return;
-        history=new ProjectHistory(BuilderProject.empty());saved=project();path=null;selected=null;update("builder-new");
+        history=new ProjectHistory(BuilderProject.empty());saved=project();path=null;folder=null;selected=null;selectionIds.clear();update("builder-new");
     }
     private void open(){
         if(!confirmDiscard())return;
         JFileChooser chooser=new JFileChooser();if(chooser.showOpenDialog(owner)!=JFileChooser.APPROVE_OPTION)return;
         try{
             Path chosen=chooser.getSelectedFile().toPath();BuilderProject p=ProjectIO.load(chosen);
-            history=new ProjectHistory(p);saved=p;path=chosen;selected=null;update("builder-open");status.accept("Design opened. Build explicitly to run.");
+            history=new ProjectHistory(p);saved=p;path=chosen;folder=null;selected=null;selectionIds.clear();update("builder-open");status.accept("Design opened. Build explicitly to run.");
         }catch(Exception e){status.accept("Open failed: "+e.getMessage());UsageTelemetry.reportFailure(owner,"builder-open",e);}
     }
     private void save(){
+        if(folder!=null){saveFolder();return;}
         Path target=path;
         if(target==null){
             JFileChooser chooser=new JFileChooser();chooser.setSelectedFile(new java.io.File("application.builder.json"));
@@ -136,6 +197,7 @@ final class DesignPanel extends JPanel {
         final CellRendererPane renderer=new CellRendererPane();
         BuilderProject.Node dragging,preview;
         int ox,oy;boolean resizing;
+        Point regionStart;Rectangle region;boolean appendRegion;
         Canvas(){
             setPreferredSize(new Dimension(BuilderProject.WIDTH,BuilderProject.HEIGHT));setBackground(Theme.BG);add(renderer);
             setTransferHandler(new TransferHandler(){
@@ -150,22 +212,26 @@ final class DesignPanel extends JPanel {
             });
             MouseAdapter mouse=new MouseAdapter(){
                 public void mousePressed(MouseEvent e){
-                    if(locked)return;dragging=null;preview=null;
+                    if(locked)return;dragging=null;preview=null;regionStart=null;region=null;
                     List<BuilderProject.Node> nodes=project().nodes();
                     for(int i=nodes.size()-1;i>=0;i--){
                         var n=nodes.get(i);if(!n.kind().visible)continue;
                         if(new Rectangle(n.x(),n.y(),n.width(),n.height()).contains(e.getPoint())){
+                            if(e.isShiftDown()){select(n.id(),true);return;}
                             select(n.id());dragging=n;ox=e.getX()-n.x();oy=e.getY()-n.y();
                             resizing=e.getX()>=n.x()+n.width()-13&&e.getY()>=n.y()+n.height()-13;return;
                         }
-                    }select(null);
+                    }regionStart=e.getPoint();appendRegion=e.isShiftDown();if(!appendRegion)select(null);
                 }
                 public void mouseDragged(MouseEvent e){
-                    if(locked||dragging==null)return;
+                    if(locked)return;
+                    if(regionStart!=null){region=new Rectangle(Math.min(regionStart.x,e.getX()),Math.min(regionStart.y,e.getY()),Math.abs(e.getX()-regionStart.x),Math.abs(e.getY()-regionStart.y));repaint();return;}
+                    if(dragging==null)return;
                     preview=resizing?dragging.resize(e.getX()-dragging.x()+1,e.getY()-dragging.y()+1):dragging.move(e.getX()-ox,e.getY()-oy);repaint();
                 }
                 public void mouseReleased(MouseEvent e){
-                    var next=preview;dragging=null;preview=null;
+                    if(region!=null&&!locked)selectRegion(region,appendRegion);
+                    region=null;regionStart=null;var next=preview;dragging=null;preview=null;
                     if(!locked&&next!=null)change(project().replace(next),resizing?"builder-resize":"builder-move");
                     repaint();
                 }
@@ -179,6 +245,7 @@ final class DesignPanel extends JPanel {
                 if(!n.kind().visible)continue;
                 JComponent component=switch(n.kind()){
                     case SLIDER->new JSlider(20,12000,n.value());
+                    case BUTTON->new JButton(n.title());
                     case NUMBER->new JLabel("—");
                     case WAVEFORM->new JPanel();
                     default->throw new IllegalStateException();
@@ -188,11 +255,13 @@ final class DesignPanel extends JPanel {
                 if(n.kind()==BuilderProject.Kind.WAVEFORM){
                     g.setColor(Theme.MUTED);g.drawString("Waveform appears after compilation",n.x()+12,n.y()+34);
                 }
-                if(n.id().equals(selected)){
+                if(selectionIds.contains(n.id())){
                     g.setColor(Theme.ACCENT);g.drawRect(n.x(),n.y(),n.width()-1,n.height()-1);
                     g.fillRect(n.x()+n.width()-10,n.y()+n.height()-10,9,9);
                 }
-            }g.dispose();
+            }
+            if(region!=null){g.setColor(new Color(100,220,196,35));g.fill(region);g.setColor(Theme.ACCENT);g.draw(region);}
+            g.dispose();
         }
     }
     private final class Wiring extends JPanel {
@@ -221,7 +290,7 @@ final class DesignPanel extends JPanel {
                     return;
                 }
                 if(failure(i).distance(e.getPoint())<13){inspect.accept(n.fail());return;}
-                if(bounds(i).contains(e.getPoint())){if(!locked)select(n.id());return;}
+                if(bounds(i).contains(e.getPoint())){if(!locked)select(n.id(),e.isShiftDown());return;}
             }
             for(var w:project().wires()){
                 int a=index(w.from()),b=index(w.to());
@@ -255,7 +324,7 @@ final class DesignPanel extends JPanel {
             for(int i=0;i<project().nodes().size();i++){
                 var n=project().nodes().get(i);Rectangle r=bounds(i);
                 g.setStroke(new BasicStroke(1));g.setColor(Theme.PANEL);g.fillRoundRect(r.x,r.y,r.width,r.height,12,12);
-                g.setColor(n.id().equals(selected)?Theme.ACCENT:Theme.BORDER);g.drawRoundRect(r.x,r.y,r.width,r.height,12,12);
+                g.setColor(selectionIds.contains(n.id())?Theme.ACCENT:Theme.BORDER);g.drawRoundRect(r.x,r.y,r.width,r.height,12,12);
                 g.setColor(Theme.TEXT);g.setFont(new Font(Font.SANS_SERIF,Font.BOLD,12));
                 String name=n.title();while(name.length()>1&&g.getFontMetrics().stringWidth(name)>r.width-18)name=name.substring(0,name.length()-1);
                 g.drawString(name,r.x+9,r.y+21);

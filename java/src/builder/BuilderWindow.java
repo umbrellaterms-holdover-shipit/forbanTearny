@@ -116,7 +116,7 @@ public final class BuilderWindow {
         void updateRunLast(){
             if(again==null||control!=null)return;
             again.setEnabled(lastGood!=null&&lastGoodFile.equals(visual?ProjectGenerator.FILE:"PulseGarden.java")&&
-                    (!visual||lastGoodDesign!=null&&lastGoodDesign.equals(design.project())));
+                    (!visual||design.folder()==null&&lastGoodDesign!=null&&lastGoodDesign.equals(design.project())));
         }
         void chooseJdk(){
             Object[] options={"Choose javac","Automatic","Cancel"};
@@ -150,6 +150,8 @@ public final class BuilderWindow {
             if(control!=null || reuse&&lastGood==null)return;
             boolean visualRun=visual;
             BuilderProject project=visualRun?design.project():null;
+            Path projectRoot=visualRun?design.folder():null;
+            if(projectRoot!=null&&reuse){status.setText("Build project again to include current handwritten sources.");return;}
             if(visualRun&&!project.missingInputs().isEmpty()){status.setText("Connect all required input ports before building.");return;}
             String file=visualRun?ProjectGenerator.FILE:"PulseGarden.java";
             String text=reuse?lastGoodSource:source.getText();
@@ -174,7 +176,7 @@ public final class BuilderWindow {
                     JavaBuild.Build build=prior;
                     if(!reuse){
                         Path root=Path.of(System.getProperty("user.home"),".forbantearny","builder","builds");
-                        var spec=visualRun?ProjectGenerator.spec(root,project):BuilderExample.spec(root,text);
+                        var spec=visualRun?(projectRoot==null?ProjectGenerator.spec(root,project):ProjectFolder.spec(projectRoot,project)):BuilderExample.spec(root,text);
                         var result=JavaBuild.compile(spec,compiler==null?JavaBuild.discover():JavaBuild.selected(compiler),task,prior);
                         SwingUtilities.invokeLater(()->{
                             if(closed||control!=task)return;

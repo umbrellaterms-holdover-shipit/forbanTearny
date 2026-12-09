@@ -10,6 +10,7 @@ public final class ProjectGenerator {
     public static final String FILE="DesignedApp.java";
     public static JavaBuild.Spec spec(Path workspace,BuilderProject p)throws Exception{
         if(!p.missingInputs().isEmpty())throw new IllegalArgumentException("Connect required inputs: "+String.join(", ",p.missingInputs()));
+        if(p.nodes().stream().anyMatch(n->n.kind()==CUSTOM))throw new IllegalArgumentException("Save as a project folder and implement src/UserFunctions.java first.");
         return new JavaBuild.Spec(workspace,Map.of(FILE,generate(p)),List.of(BuilderExample.runtimeClasspath()),"DesignedApp");
     }
     /** Escape Java literals, including backslash before u, controls, and Unicode line separators. */
@@ -40,6 +41,8 @@ public final class ProjectGenerator {
         for(var n:p.nodes()){
             String v="n_"+n.id();
             switch(n.kind()){
+                case BUTTON -> line(b,"    private final JButton "+v+" = new JButton("+literal(n.title())+");");
+                case CLOCK -> {line(b,"    private long tick_"+n.id()+";");line(b,"    private final Timer timer_"+n.id()+" = new Timer("+n.value()+", event -> emit_"+n.id()+"());");}
                 case SLIDER -> line(b,"    private final JSlider "+v+" = new JSlider(20, 12000, "+n.value()+");");
                 case WAVEFORM -> line(b,"    private final Waveform "+v+" = new Waveform();");
                 case NUMBER -> line(b,"    private final JLabel "+v+" = new JLabel(\"—\");");
@@ -65,26 +68,38 @@ public final class ProjectGenerator {
             line(b,"        canvas.add("+v+");");
             line(b,"        canvas.setComponentZOrder("+v+", 0);");
             if(n.kind()==SLIDER)line(b,"        "+v+".addChangeListener(event -> emit_"+n.id()+"());");
+            if(n.kind()==BUTTON)line(b,"        "+v+".addActionListener(event -> emit_"+n.id()+"());");
         }
         line(b,"        frame.setContentPane(new JScrollPane(canvas));");
         line(b,"        frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);");
         line(b,"        frame.addWindowListener(new java.awt.event.WindowAdapter() {");
-        line(b,"            public void windowClosed(java.awt.event.WindowEvent e) { trace.close(); }");
+        line(b,"            public void windowClosed(java.awt.event.WindowEvent e) {");
+        for(var n:p.nodes())if(n.kind()==CLOCK)line(b,"                timer_"+n.id()+".stop();");
+        line(b,"                trace.close();");line(b,"            }");
         line(b,"        });");
         line(b,"        trace.start(); frame.pack(); frame.setLocationByPlatform(true); frame.setVisible(true);");
-        for(var n:p.nodes())if(n.kind()==SLIDER)line(b,"        emit_"+n.id()+"();");
+        for(var n:p.nodes())if(n.kind()==SLIDER||n.kind()==CONSTANT)line(b,"        emit_"+n.id()+"();");
+        for(var n:p.nodes())if(n.kind()==CLOCK)line(b,"        timer_"+n.id()+".start();");
         line(b,"    }");
         for(var n:p.nodes()){
             String id=n.id(),v="n_"+id;
-            if(n.kind()==SLIDER){
+            if(n.kind().input==null){
+                String expression=switch(n.kind()){
+                    case SLIDER -> v+".getValue()";
+                    case BUTTON,CONSTANT -> Integer.toString(n.value());
+                    case CLOCK -> "++tick_"+id;
+                    default -> throw new IllegalStateException();
+                };
                 line(b,"    private void emit_"+id+"() {");
-                line(b,"        try { publish_"+id+"("+v+".getValue()); } catch (RuntimeException ex) { fail_"+id+".activity(); ex.printStackTrace(); }");
+                line(b,"        try { publish_"+id+"("+expression+"); } catch (RuntimeException ex) { fail_"+id+".activity(); ex.printStackTrace(); }");
                 line(b,"    }");
             }else{
                 line(b,"    private void accept_"+id+"("+type(n.kind().input)+" value) {");
                 line(b,"        in_"+id+".activity();");
                 line(b,"        try {");
                 switch(n.kind()){
+                    case OFFSET -> line(b,"            publish_"+id+"(value + "+n.value()+");");
+                    case CUSTOM -> line(b,"            publish_"+id+"(UserFunctions.transform(value));");
                     case GAIN -> line(b,"            publish_"+id+"(value * "+n.value()+" / 100.0);");
                     case OSCILLATOR -> {
                         line(b,"            // Real shared oscillator: one bounded 1024-frame block, 44.1 kHz.");

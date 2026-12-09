@@ -8,6 +8,11 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires) {
     public enum Type { NUMBER, PCM }
     public enum Kind {
         SLIDER(null,Type.NUMBER,"Frequency slider",true,220),
+        BUTTON(null,Type.NUMBER,"Button · emit value",true,1),
+        CONSTANT(null,Type.NUMBER,"Constant",false,220),
+        CLOCK(null,Type.NUMBER,"Clock · tick count",false,250),
+        OFFSET(Type.NUMBER,Type.NUMBER,"Add offset",false,20),
+        CUSTOM(Type.NUMBER,Type.NUMBER,"Java function · UserFunctions",false,0),
         GAIN(Type.NUMBER,Type.NUMBER,"Numeric multiplier",false,100),
         OSCILLATOR(Type.NUMBER,Type.PCM,"Oscillator (NativeTones.mix)",false,0),
         WAVEFORM(Type.PCM,null,"Waveform",true,0),
@@ -26,7 +31,7 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires) {
             checkId(id);Objects.requireNonNull(kind);checkTitle(title);
             if(x<0||y<0||width<60||height<38||width>WIDTH||height>HEIGHT||x>WIDTH-width||y>HEIGHT-height)
                 throw new IllegalArgumentException("Component outside design canvas");
-            if(kind==Kind.SLIDER&&(value<20||value>12000)||kind==Kind.GAIN&&(value<0||value>1000))
+            if(kind==Kind.SLIDER&&(value<20||value>12000)||kind==Kind.GAIN&&(value<0||value>1000)||kind==Kind.CLOCK&&(value<20||value>10000)||value<0||value>12000)
                 throw new IllegalArgumentException("Value outside allowed range");
         }
         public Node move(int x,int y){return new Node(id,kind,title,Math.max(0,Math.min(WIDTH-width,x)),Math.max(0,Math.min(HEIGHT-height,y)),width,height,value);}
@@ -89,6 +94,28 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires) {
     public BuilderProject remove(String id){
         return new BuilderProject(title,nodes.stream().filter(n->!n.id().equals(id)).toList(),
             wires.stream().filter(w->!w.from().equals(id)&&!w.to().equals(id)&&!w.id().equals(id)).toList());
+    }
+    public BuilderProject removeAll(Set<String> ids){
+        return new BuilderProject(title,nodes.stream().filter(n->!ids.contains(n.id())).toList(),
+            wires.stream().filter(w->!ids.contains(w.from())&&!ids.contains(w.to())&&!ids.contains(w.id())).toList());
+    }
+    public BuilderProject fragment(Set<String> ids,String name){
+        return new BuilderProject(name,nodes.stream().filter(n->ids.contains(n.id())).toList(),
+            wires.stream().filter(w->ids.contains(w.from())&&ids.contains(w.to())).toList());
+    }
+    public record Insertion(BuilderProject project,Set<String> ids){}
+    public Insertion insert(BuilderProject fragment,int dx,int dy){
+        if(fragment.nodes().isEmpty())throw new IllegalArgumentException("Empty selection");
+        int minX=fragment.nodes().stream().mapToInt(Node::x).min().orElse(0),minY=fragment.nodes().stream().mapToInt(Node::y).min().orElse(0);
+        int maxX=fragment.nodes().stream().mapToInt(n->n.x()+n.width()).max().orElse(0),maxY=fragment.nodes().stream().mapToInt(n->n.y()+n.height()).max().orElse(0);
+        dx=Math.max(-minX,Math.min(WIDTH-maxX,dx));dy=Math.max(-minY,Math.min(HEIGHT-maxY,dy));
+        Map<String,String> remap=new LinkedHashMap<>();ArrayList<Node> ns=new ArrayList<>(nodes);ArrayList<Wire> ws=new ArrayList<>(wires);
+        for(Node n:fragment.nodes()){
+            String fresh=id();remap.put(n.id(),fresh);
+            ns.add(new Node(fresh,n.kind(),n.title(),n.x()+dx,n.y()+dy,n.width(),n.height(),n.value()));
+        }
+        for(Wire w:fragment.wires())ws.add(new Wire(id(),remap.get(w.from()),remap.get(w.to())));
+        return new Insertion(new BuilderProject(title,ns,ws),Set.copyOf(remap.values()));
     }
     public BuilderProject connect(String from,String to){
         ArrayList<Wire> copy=new ArrayList<>(wires);copy.add(new Wire(id(),from,to));return new BuilderProject(title,nodes,copy);
