@@ -318,4 +318,4 @@ User requested the same ordinary-module integration as Overtone and Ganglion. Al
 
 ## Builder B01 (partial)
 
-`playground-builder` — `java/src/builder/BuilderWindow.java`, `JavaBuild`, `PortTrace`, `TraceModel`, `BuilderExample`. Installed JDK only; explicit source/classpath, independent JVM, actual per-port/edge count and decay, fixed generated example and editable source. No payloads in trace; local live pipe, bounded history/log, separate allowlisted usage actions. `java/tests/builder/BuilderSmoke.java` authored, not executed here. No editor/project model yet.
+`playground-builder` — `java/src/builder/BuilderWindow.java`, `JavaBuild`, `PortTrace`, `TraceModel`, `BuilderExample`. Installed JDK only; explicit source/classpath, independent JVM, actual per-port/edge count and decay, fixed generated example and editable source. No payloads in trace; local live pipe, bounded history/log, separate allowlisted usage actions. `java/tests/builder/BuilderSmoke.java` passed in Linux JDK 21 with Java 17 source target and UTF-8 locale, using exact Git-blob-matched backend sources. Full Swing/Windows integration unverified. No editor/project model yet.
