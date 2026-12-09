@@ -21,8 +21,18 @@ public final class JavaBuild {
                 throw new IllegalArgumentException("Invalid source set or main class");
         }
     }
-    public record Build(Path directory,Path classes,Jdk jdk,Spec spec) {}
-    public record Result(Build build,int exitCode,String diagnostics) { public boolean success(){return build!=null;} }
+    public record Build(Path directory,Path classes,Jdk jdk,Spec spec,String fingerprint) {}
+    public record Result(Build build,int exitCode,String diagnostics) { public boolean success(){return build!=null;} public List<CompilerDiagnostics.Entry> entries(){return CompilerDiagnostics.parse(diagnostics);} }
+    public static Jdk selected(Path javac) throws IOException {
+        javac=javac.toAbsolutePath().normalize();
+        if(!CompilerDiscovery.valid(javac))throw new IOException("Select a local javac executable.");
+        Path java=javac.resolveSibling(javac.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".exe")?"java.exe":"java");
+        if(!Files.isRegularFile(java))throw new IOException("Matching java executable is missing.");
+        return new Jdk(javac,java);
+    }
+    private static String fingerprint(Spec spec,Jdk jdk,Control control)throws IOException,InterruptedException {
+        return BuildFingerprint.compute(spec.sources(),spec.classpath(),spec.main(),jdk.javac(),jdk.java(),control::cancelled);
+    }
     public static Jdk discover() throws IOException {
         for(var choice:CompilerDiscovery.discover()){
             if(choice.executable()==null || choice.executable().isBlank()) continue;
@@ -44,11 +54,18 @@ public final class JavaBuild {
         private void detach(Process p){active.compareAndSet(p,null);}
     }
     public static Result compile(Spec spec,Jdk jdk,Control control) throws IOException,InterruptedException {
+        return compile(spec,jdk,control,null);
+    }
+    public static Result compile(Spec spec,Jdk jdk,Control control,Build previous) throws IOException,InterruptedException {
         if(control.cancelled()) throw new InterruptedException("Cancelled");
+        String key=fingerprint(spec,jdk,control);
+        if(previous!=null && key.equals(previous.fingerprint()) && spec.workspace().equals(previous.spec().workspace())
+                && Files.isRegularFile(previous.classes().resolve(spec.main().replace('.','/')+".class")))
+            return new Result(previous,0,"Reused last successful build (identical input fingerprint).");
         Files.createDirectories(spec.workspace());
         Path build=Files.createTempDirectory(spec.workspace(),"build-");
         Path src=Files.createDirectory(build.resolve("src")), classes=Files.createDirectory(build.resolve("classes"));
-        List<String> args=new ArrayList<>(List.of(jdk.javac().toString(),"-encoding","UTF-8","-proc:none","-d",classes.toString()));
+        List<String> args=new ArrayList<>(List.of(jdk.javac().toString(),"-encoding","UTF-8","-proc:none","-XDrawDiagnostics","-d",classes.toString()));
         if(!spec.classpath().isEmpty()) args.addAll(List.of("-classpath",classpath(spec.classpath())));
         for(var e:new TreeMap<>(spec.sources()).entrySet()){
             Path relative=Path.of(e.getKey());
@@ -66,14 +83,21 @@ public final class JavaBuild {
         try{
             int code=p.waitFor(); drain.join(2000);
             if(control.cancelled()) throw new InterruptedException("Cancelled");
-            return new Result(code==0?new Build(build,classes,jdk,spec):null,code,read(log));
+            if(code!=0)return new Result(null,code,read(log));
+            if(!Files.isRegularFile(classes.resolve(spec.main().replace('.','/')+".class")))
+                return new Result(null,1,read(log)+"\nMain class not produced: "+spec.main());
+            if(!key.equals(fingerprint(spec,jdk,control)))
+                return new Result(null,1,read(log)+"\nBuild dependencies changed during compilation. Rebuild.");
+            return new Result(new Build(build,classes,jdk,spec,key),0,read(log));
         }finally{
             if(p.isAlive())p.destroyForcibly();
             control.detach(p);
         }
     }
-    public static Process launch(Build build,String token,Consumer<String> output,Control control) throws IOException {
+    public static Process launch(Build build,String token,Consumer<String> output,Control control) throws IOException,InterruptedException {
         if(control.cancelled()) throw new IOException("Cancelled");
+        if(!build.fingerprint().equals(fingerprint(build.spec(),build.jdk(),control)))
+            throw new IOException("Build inputs changed since compilation. Build again.");
         List<Path> cp=new ArrayList<>();cp.add(build.classes());cp.addAll(build.spec().classpath());
         ProcessBuilder pb=new ProcessBuilder(build.jdk().java().toString(),"-cp",classpath(cp),build.spec().main())
                 .directory(build.directory().toFile()).redirectErrorStream(true);

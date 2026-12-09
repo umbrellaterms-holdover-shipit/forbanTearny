@@ -8,6 +8,7 @@ import java.awt.event.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
+import javax.swing.table.DefaultTableModel;
 
 /** B01: compiler bench with actual per-port computation activity. */
 public final class BuilderWindow {
@@ -29,22 +30,53 @@ public final class BuilderWindow {
         volatile Process process;
         volatile boolean closed;
         JavaBuild.Build lastGood;
-        JButton run,stop,again;
+        JButton run,stop,again,buildOnly,jdkButton;
+        final JCheckBox traceEnabled=new JCheckBox("Trace enabled",true),freeze=new JCheckBox("Freeze display");
+        final DefaultListModel<CompilerDiagnostics.Entry> diagnosticModel=new DefaultListModel<>();
+        final JList<CompilerDiagnostics.Entry> diagnostics=new JList<>(diagnosticModel);
+        final DefaultTableModel portModel=new DefaultTableModel(new String[]{"Port / edge","Kind","Count","Approx. Hz","Last activity (ms)"},0){
+            @Override public boolean isCellEditable(int row,int col){return false;}
+        };
+        final JTable ports=new JTable(portModel);
+        JTabbedPane tabs;
+        String diagnosticSource="";
+        Path selectedJavac;
+        Map<String,TraceModel.PortDetail> displayed=Map.of();
+        long displayNanos;
+        String lastConsole="";
         void open(){
             frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             frame.setLayout(new BorderLayout(8,8));
             JPanel bar=Theme.row();
-            run=Theme.action("Build and run",()->start(false));
-            again=Theme.action("Run last build",()->start(true));
+            run=Theme.action("Build and run",()->start(false,true));
+            buildOnly=Theme.action("Build only",()->start(false,false));
+            again=Theme.action("Run last build",()->start(true,true));
+            jdkButton=Theme.action("Choose JDK",this::chooseJdk);
+            traceEnabled.addActionListener(e->UsageTelemetry.nativeOperation(frame,"builder-trace",false,true,0));
+            freeze.addActionListener(e->{
+                graph.frozen=freeze.isSelected();
+                UsageTelemetry.nativeOperation(frame,"builder-freeze",false,true,0);
+            });
             stop=Theme.action("Stop",this::stop);
             stop.setEnabled(false);again.setEnabled(false);
-            bar.add(run);bar.add(again);bar.add(stop);
+            bar.add(run);bar.add(buildOnly);bar.add(again);bar.add(stop);bar.add(jdkButton);bar.add(traceEnabled);bar.add(freeze);
             frame.add(bar,BorderLayout.NORTH);
             source.setFont(new Font(Font.MONOSPACED,Font.PLAIN,13));
             console.setFont(source.getFont());console.setEditable(false);
-            JTabbedPane tabs=new JTabbedPane();
+            tabs=new JTabbedPane();
             tabs.addTab("Generated Java",new JScrollPane(source));
             tabs.addTab("Compiler / process output",new JScrollPane(console));
+            tabs.addTab("Diagnostics",new JScrollPane(diagnostics));
+            tabs.addTab("Ports",new JScrollPane(ports));
+            ports.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+            diagnostics.addListSelectionListener(e->{if(!e.getValueIsAdjusting())jumpToDiagnostic();});
+            graph.onSelect=id->{
+                tabs.setSelectedIndex(3);
+                for(int i=0;i<portModel.getRowCount();i++)if(id.equals(portModel.getValueAt(i,0))){
+                    ports.setRowSelectionInterval(i,i);ports.scrollRectToVisible(ports.getCellRect(i,0,true));break;
+                }
+                UsageTelemetry.nativeOperation(frame,"builder-inspect",false,true,0);
+            };
             JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,graph,tabs);
             split.setResizeWeight(.58);split.setDividerLocation(620);
             frame.add(split,BorderLayout.CENTER);frame.add(status,BorderLayout.SOUTH);
@@ -55,16 +87,49 @@ public final class BuilderWindow {
             }});
             frame.setVisible(true);refresh.start();
         }
-        void start(boolean reuse){
+        void chooseJdk(){
+            Object[] options={"Choose javac","Automatic","Cancel"};
+            int answer=JOptionPane.showOptionDialog(frame,"Use an installed JDK. No download is needed.",
+                    "Compiler",JOptionPane.DEFAULT_OPTION,JOptionPane.PLAIN_MESSAGE,null,options,options[0]);
+            if(answer==1){selectedJavac=null;status.setText("Compiler: automatic");}
+            else if(answer==0){
+                JFileChooser chooser=new JFileChooser();chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+                if(chooser.showOpenDialog(frame)!=JFileChooser.APPROVE_OPTION)return;
+                try{selectedJavac=JavaBuild.selected(chooser.getSelectedFile().toPath()).javac();status.setText("Compiler: "+selectedJavac);}
+                catch(Exception e){status.setText(e.getMessage());return;}
+            }else return;
+            UsageTelemetry.nativeOperation(frame,"builder-jdk",false,true,0);
+        }
+        void jumpToDiagnostic(){
+            var d=diagnostics.getSelectedValue();
+            if(d==null||!d.file().endsWith("PulseGarden.java"))return;
+            if(!source.getText().equals(diagnosticSource)){
+                status.setText("Source changed after compilation; rebuild to navigate errors.");return;
+            }
+            try{
+                int line=Math.min(source.getLineCount()-1,Math.max(0,d.line()-1));
+                int start=source.getLineStartOffset(line),end=source.getLineEndOffset(line);
+                int position=Math.min(end, start+Math.max(0,d.column()-1));
+                tabs.setSelectedIndex(0);source.requestFocusInWindow();source.setCaretPosition(position);
+                source.moveCaretPosition(Math.min(end,position+1));
+                UsageTelemetry.nativeOperation(frame,"builder-diagnostic",false,true,0);
+            }catch(javax.swing.text.BadLocationException ignored){}
+        }
+        void start(boolean reuse,boolean launch){
             if(control!=null || reuse&&lastGood==null)return;
             String text=source.getText();
+            diagnosticSource=text;diagnosticModel.clear();
             JavaBuild.Build prior=lastGood;
+            Path compiler=selectedJavac;
+            boolean tracing=traceEnabled.isSelected();
+            freeze.setSelected(false);graph.frozen=false;
+            displayed=Map.of();portModel.setRowCount(0);
             var task=new JavaBuild.Control();control=task;
             String token=UUID.randomUUID().toString().replace("-","");
             model=new TraceModel(token);graph.model=model;
             synchronized(log){log.setLength(0);}
             status.setText(reuse?"Starting last successful build…":"Compiling Java…");
-            run.setEnabled(false);again.setEnabled(false);stop.setEnabled(true);
+            run.setEnabled(false);buildOnly.setEnabled(false);again.setEnabled(false);jdkButton.setEnabled(false);traceEnabled.setEnabled(false);stop.setEnabled(true);
             worker.submit(()->{
                 long began=System.nanoTime();boolean ok=false;
                 String operation=reuse?"builder-run":"builder-build";
@@ -72,18 +137,23 @@ public final class BuilderWindow {
                     JavaBuild.Build build=prior;
                     if(!reuse){
                         Path root=Path.of(System.getProperty("user.home"),".forbantearny","builder","builds");
-                        var result=JavaBuild.compile(BuilderExample.spec(root,text),JavaBuild.discover(),task);
+                        var result=JavaBuild.compile(BuilderExample.spec(root,text),compiler==null?JavaBuild.discover():JavaBuild.selected(compiler),task,prior);
+                        SwingUtilities.invokeLater(()->{
+                            if(closed||control!=task)return;
+                            for(var entry:result.entries())diagnosticModel.addElement(entry);
+                            if(!result.success())tabs.setSelectedIndex(diagnosticModel.isEmpty()?1:2);
+                        });
                         JavaBuild.append(log,result.diagnostics());
                         if(!result.success()){finish(task,"Compilation failed. Last successful build preserved.",null);return;}
                         build=result.build();
                         JavaBuild.Build completed=build;
                         SwingUtilities.invokeLater(()->{if(!closed)lastGood=completed;});
                     }
+                    if(!launch){ok=true;finish(task,"Build successful. Ready to run.",null);return;}
                     TraceModel session=model;
-                    process=JavaBuild.launch(build,token,line->{if(!session.accept(line))JavaBuild.append(log,line);},task);
-                    ok=true;
-                    SwingUtilities.invokeLater(()->{if(!closed && control==task)status.setText("Running independent JVM · live activity");});
-                    int exit=process.waitFor(); process=null;
+                    process=JavaBuild.launch(build,tracing?token:"",line->{if(!session.accept(line))JavaBuild.append(log,line);},task);
+                    SwingUtilities.invokeLater(()->{if(!closed && control==task)status.setText(tracing?"Running independent JVM · live activity":"Running independent JVM · tracing disabled");});
+                    int exit=process.waitFor(); process=null;ok=exit==0||task.cancelled();
                     finish(task,task.cancelled()?"Stopped.":"Process exited: "+exit,null);
                 }catch(Exception e){
                     if(!task.cancelled()){JavaBuild.append(log,e.toString());UsageTelemetry.reportFailure(frame,operation,e);}
@@ -96,7 +166,7 @@ public final class BuilderWindow {
         void finish(JavaBuild.Control task,String text,Void unused){
             SwingUtilities.invokeLater(()->{
                 if(closed || control!=task)return;
-                control=null;status.setText(text);run.setEnabled(true);again.setEnabled(lastGood!=null);stop.setEnabled(false);
+                control=null;status.setText(text);run.setEnabled(true);buildOnly.setEnabled(true);again.setEnabled(lastGood!=null);jdkButton.setEnabled(true);traceEnabled.setEnabled(true);stop.setEnabled(false);
             });
         }
         void stop(){
@@ -104,22 +174,47 @@ public final class BuilderWindow {
             if(c!=null){c.cancel();status.setText("Stopping…");stop.setEnabled(false);UsageTelemetry.nativeOperation(frame,"builder-stop",false,true,0);}
         }
         void refresh(){
+            if(!freeze.isSelected()){
+                var next=model==null?Map.<String,TraceModel.PortDetail>of():model.details();
+                if(!next.equals(displayed)){
+                    String selected=ports.getSelectedRow()<0?null:String.valueOf(portModel.getValueAt(ports.getSelectedRow(),0));
+                    displayed=next;portModel.setRowCount(0);
+                    next.forEach((id,d)->{
+                        var r=d.reading();
+                        portModel.addRow(new Object[]{id,r.kind(),r.count(),Double.isNaN(d.approximateRate())?"—":String.format(Locale.ROOT,"%.1f",d.approximateRate()),r.count()==0?"—":r.nanos()/1_000_000});
+                    });
+                    if(selected!=null)for(int i=0;i<portModel.getRowCount();i++)if(selected.equals(portModel.getValueAt(i,0))){ports.setRowSelectionInterval(i,i);break;}
+                }
+                displayNanos=System.nanoTime();
+                graph.snapshot=model==null?Map.of():model.readings();graph.snapshotNanos=displayNanos;
+            }
             graph.repaint();
             String text=JavaBuild.read(log);
-            if(!console.getText().equals(text)){console.setText(text);console.setCaretPosition(console.getDocument().getLength());}
+            if(!lastConsole.equals(text)){lastConsole=text;console.setText(text);console.setCaretPosition(console.getDocument().getLength());}
         }
     }
     private record Point(String id,int x,int y,String label){}
     private record Wire(String id,int x1,int y1,int x2,int y2){}
     private static final class Graph extends JPanel {
         volatile TraceModel model;
+        Map<String,TraceModel.Reading> snapshot=Map.of();
+        long snapshotNanos;
+        boolean frozen;
+        java.util.function.Consumer<String> onSelect=id->{};
         final Point[] ports={
             new Point("source.value",170,107,"value"),new Point("source.idle",170,159,"idle"),
             new Point("transform.in",300,107,"in"),new Point("transform.out",430,107,"out"),
             new Point("sink.in",520,107,"in"),new Point("reject.in",300,260,"reject")
         };
         final Wire[] wires={new Wire("edge.a",170,107,300,107),new Wire("edge.b",170,107,300,260),new Wire("edge.c",430,107,520,107)};
-        Graph(){setBackground(Theme.FIELD);setPreferredSize(new Dimension(620,440));}
+        Graph(){
+            setBackground(Theme.FIELD);setPreferredSize(new Dimension(620,440));
+            addMouseListener(new MouseAdapter(){@Override public void mousePressed(MouseEvent e){
+                double s=Math.min(getWidth()/660.0,getHeight()/400.0);if(s<=0)return;
+                double x=(e.getX()-(getWidth()-660*s)/2)/s,y=(e.getY()-(getHeight()-400*s)/2)/s;
+                for(Point p:ports)if(Math.hypot(x-p.x,y-p.y)<18){onSelect.accept(p.id);return;}
+            }});
+        }
         double glow(TraceModel.Reading r,long now){
             return r==null||r.count()==0?0:Math.exp(-Math.max(0,now-r.receivedNanos())/290_000_000.0);
         }
@@ -129,7 +224,7 @@ public final class BuilderWindow {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             double scale=Math.min(getWidth()/660.0,getHeight()/400.0);
             g.translate((getWidth()-660*scale)/2,(getHeight()-400*scale)/2);g.scale(scale,scale);
-            Map<String,TraceModel.Reading> values=model==null?Map.of():model.readings();long now=System.nanoTime();
+            Map<String,TraceModel.Reading> values=snapshot;long now=snapshotNanos;
             g.setColor(Theme.BORDER);for(int x=10;x<660;x+=20)for(int y=10;y<400;y+=20)g.fillOval(x,y,1,1);
             g.setFont(new Font(Font.SANS_SERIF,Font.BOLD,16));g.setColor(Theme.TEXT);g.drawString("Live computation",25,35);
             for(Wire w:wires){
@@ -150,7 +245,7 @@ public final class BuilderWindow {
             }
             g.setColor(Theme.MUTED);g.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,12));
             g.drawString("Green: observed activity   Red: actual failure   Gray: idle / not yet observed",25,350);
-            g.drawString(model==null?"Awaiting a compiled run.":"Trace sequence gaps: "+model.gaps()+"  ·  Rejected records: "+model.discarded(),25,372);
+            g.drawString(model==null?"Awaiting a compiled run.":(frozen?"FROZEN · ":"")+"Gaps: "+model.gaps()+"  ·  Rejected: "+model.discarded()+"  ·  Evicted: "+model.evicted(),25,372);
             g.dispose();
         }
         void box(Graphics2D g,int x,int y,int w,int h,String name){

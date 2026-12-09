@@ -67,3 +67,5 @@ For every increment: supervisor-authored deterministic standalone Java regressio
 ## Implementation progress
 
 B01 initial slice: see [Playground progress](PLAYGROUND-PROGRESS.md#builder-b01--compiler-and-live-trace-initial-slice-2026-12-08). Direct supervisor implementation only; user explicitly excludes ants. Full B01 acceptance remains open.
+
+B01 second increment: build-only/run controls, JDK selection, exact-content last-build cache, diagnostics/navigation, trace toggle, dynamic port inspector and display freeze. Retention, dependency snapshots, runtime transport/overhead, GUI verification and B02 remain open.

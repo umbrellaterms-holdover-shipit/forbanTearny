@@ -26,8 +26,11 @@ public final class BuilderSmoke {
         var jdk=JavaBuild.discover();
         var build=JavaBuild.compile(BuilderExample.spec(root,BuilderExample.SOURCE),jdk,new JavaBuild.Control());
         check(build.success(),build.diagnostics());
+        var cached=JavaBuild.compile(BuilderExample.spec(root,BuilderExample.SOURCE),jdk,new JavaBuild.Control(),build.build());
+        check(cached.success()&&cached.build().directory().equals(build.build().directory()),"same inputs reuse output");
         var bad=JavaBuild.compile(BuilderExample.spec(root,"public class PulseGarden { nope }"),jdk,new JavaBuild.Control());
         check(!bad.success()&&Files.exists(build.build().classes().resolve("PulseGarden.class")),"failed build preserves good");
+        check(!bad.entries().isEmpty()&&bad.entries().get(0).line()==1,"structured diagnostics");
         var live=new TraceModel(token);var control=new JavaBuild.Control();
         Process p=JavaBuild.launch(build.build(),token,live::accept,control);
         try{
