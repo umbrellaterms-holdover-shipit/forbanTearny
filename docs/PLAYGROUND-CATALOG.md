@@ -329,3 +329,5 @@ Builder additional palette: button emits configured number, constant emits at la
 Builder registry: CapabilityRegistry describes all supported kinds (symbol, timing, units/configuration and behavior). NativeKeflex per-node state uses built-in sample; PCM RMS and bounded NativeSignal.pitch. No arbitrary method introspection yet.
 
 Nested groups are persisted and crossing edges have independent boundary traces; no encapsulated module registry or public port naming yet.
+
+Builder function laboratory: explicit recipes for NativeKeflex, NativeTones, NativeSignal, NativeFft, NeuralKernels, TextTokens and AudioMath; separate compiled child preserves state until reset. Bounded text/arrays and output plots, no audio playback or external resources. See ExperimentCatalog for signatures and limits.

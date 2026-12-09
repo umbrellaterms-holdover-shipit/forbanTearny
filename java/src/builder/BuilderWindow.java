@@ -86,7 +86,7 @@ public final class BuilderWindow {
                     source.setText(ProjectGenerator.generate(p));source.setCaretPosition(0);
                     status.setText(p.missingInputs().isEmpty()?"Design ready to build.":"Connect required inputs before building.");}
                 updateRunLast();
-            },graph.onSelect,status::setText);
+            },graph.onSelect,status::setText,id->{UsageTelemetry.nativeOperation(frame,"builder-experiment-open",false,true,0);ExperimentPanel.show(frame,id,selectedJavac);});
             workspace=new JTabbedPane();
             workspace.addTab("Design application",design);
             workspace.addTab("Trace example",graph);

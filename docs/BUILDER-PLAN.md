@@ -75,3 +75,5 @@ B02/B03 initial design slice: saved immutable model, typed connections, direct J
 Next visual increment: project folders with guarded generated files and handwritten Java compilation; clock/button/constant/offset/custom function palette; multiselection and reusable expanded fragments. Nested module hierarchy, named external ports, resource packaging, responsive layout and runtime verification remain open.
 
 Module/registry slice: nested organizational groups with real crossing-edge boundary instrumentation, copied IDs and Modules inspection; searchable curated capability cards and three real data operations. Full nested module encapsulation, public port naming and function laboratory remain open.
+
+B04 initial experiment bench: curated native methods with bounded editable inputs, compiled child, retained class state, reset and observable results. Full capability inventory, arbitrary trusted method harnesses, saved experiments and module integration remain open.

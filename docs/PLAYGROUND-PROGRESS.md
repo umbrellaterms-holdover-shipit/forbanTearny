@@ -494,3 +494,8 @@ Previous f2647d1 CI run 48220999139 succeeded: actual Builder sources compiled, 
 Module slice: persisted nested organizational groups, group/ungroup with undo, copied group IDs and crossing-edge boundary trace registrations; Modules view exposes independent boundary counts/glow and navigation to constituent nodes. Groups are not yet standalone encapsulated reusable modules with user-named public ports; internal Java stays direct. ModuleTest added to CI including virtual display trace check. New revision unverified at authoring; Windows UI not tested. No ants.
 
 CI 48221795745 failed because the focused compile omitted NativeKeflex (referenced by generated Java rather than by the generator's own imports). Added explicit NativeKeflex source to the CI compile and conditional generated import. Await new run before claiming verification.
+
+
+### Builder B04 — function laboratory, initial slice
+
+Previous corrected revision 840648d, workflow 48222038779, completed successfully. Added ExperimentCatalog, ExperimentOperations, ExperimentSession and ExperimentPanel: nine curated real native function/class recipes, explicit field descriptions, isolated compiled harness, persistent state per child, reset/cancel, bounded input/output and response timeout, result text/plot and measured operation duration. No device, file ingestion, network or inference side effects. Palette Experiment opens the bench, selecting a matching recipe where available. Added ExperimentTest to CI for actual child invocation, state persistence, reset, all recipes and invalid input. No arbitrary reflection, saved fixtures, general object inspector or full class inventory yet. New revision not yet verified. No ants.

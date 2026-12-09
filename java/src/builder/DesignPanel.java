@@ -18,6 +18,7 @@ final class DesignPanel extends JPanel {
     private final Consumer<BuilderProject> changed;
     private final Consumer<String> inspect;
     private final Consumer<String> status;
+    private final Consumer<String> experiment;
     private ProjectHistory history=new ProjectHistory(BuilderProject.sample());
     private BuilderProject saved;
     private String selected,wireFrom;
@@ -40,8 +41,8 @@ final class DesignPanel extends JPanel {
     private JButton undo,redo;
     private Map<String,TraceModel.Reading> snapshot=Map.of();
     private long snapshotNanos;
-    DesignPanel(JFrame owner,Consumer<BuilderProject> changed,Consumer<String> inspect,Consumer<String> status){
-        super(new BorderLayout(5,5));this.owner=owner;this.changed=changed;this.inspect=inspect;this.status=status;
+    DesignPanel(JFrame owner,Consumer<BuilderProject> changed,Consumer<String> inspect,Consumer<String> status,Consumer<String> experiment){
+        super(new BorderLayout(5,5));this.owner=owner;this.changed=changed;this.inspect=inspect;this.status=status;this.experiment=experiment;
         JPanel toolbar=Theme.row();
         button(toolbar,"New design",this::newDesign);button(toolbar,"Open design",this::open);
         button(toolbar,"Rename project",()->{String name=JOptionPane.showInputDialog(owner,"Application title",project().title());if(name!=null)change(project().rename(name),"builder-rename");});
@@ -72,7 +73,8 @@ final class DesignPanel extends JPanel {
         card.setEditable(false);card.setLineWrap(true);card.setWrapStyleWord(true);card.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,12));palette.addListSelectionListener(e->showCard());showCard();
         left.add(new JScrollPane(palette),BorderLayout.CENTER);
         JPanel paletteBottom=new JPanel(new BorderLayout());paletteBottom.add(new JScrollPane(card),BorderLayout.CENTER);
-        button(paletteBottom,"Add component",()->addSelected(30+project().nodes().size()*18,40+project().nodes().size()*16),BorderLayout.SOUTH);left.add(paletteBottom,BorderLayout.SOUTH);
+        JPanel paletteActions=new JPanel(new GridLayout(0,1));button(paletteActions,"Add component",()->addSelected(30+project().nodes().size()*18,40+project().nodes().size()*16));
+        button(paletteActions,"Experiment",()->{var kind=palette.getSelectedValue();experiment.accept(kind==null?null:ExperimentCatalog.forKind(kind));});paletteBottom.add(paletteActions,BorderLayout.SOUTH);left.add(paletteBottom,BorderLayout.SOUTH);
         left.setPreferredSize(new Dimension(205,200));
         views.addTab("Layout",new JScrollPane(canvas));views.addTab("Wiring",new JScrollPane(wiring));views.addTab("Modules",modules);
         JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,left,views);split.setDividerLocation(205);add(split,BorderLayout.CENTER);
