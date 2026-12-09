@@ -62,3 +62,8 @@ Reverie as first user-driven integration experiment: offline corpus passage retr
 ## Cross-cutting definition of done
 
 For every increment: supervisor-authored deterministic standalone Java regression fixtures, actual compile/run results distinguished from test authored and Windows/device checks; no unverified success. Follow existing telemetry acceptance checklist and document catalogue/progress. Keep UI responsive, no blocking EDT, bounded storage/queues, explicit cancellation, readable source and minimal dependencies. Every palette item is either real and documented or marked unavailable; every executable generated connection observable in debug mode; no arbitrary source reverse engineering. Use existing main workflow, preserve concurrent changes, no force pushes, no new ant jobs or budget decisions. Do not block existing play work on whole-system migration. Next work is B01, then B02/B03; update progress after each actual delivery.
+
+
+## Implementation progress
+
+B01 initial slice: see [Playground progress](PLAYGROUND-PROGRESS.md#builder-b01--compiler-and-live-trace-initial-slice-2026-12-08). Direct supervisor implementation only; user explicitly excludes ants. Full B01 acceptance remains open.
