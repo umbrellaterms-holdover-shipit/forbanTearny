@@ -15,6 +15,7 @@ public final class ProjectIO {
         for(var n:p.nodes())nodes.add(Map.of("id",n.id(),"kind",n.kind().name(),"title",n.title(),"x",n.x(),"y",n.y(),"width",n.width(),"height",n.height(),"value",n.value()));
         for(var w:p.wires())wires.add(Map.of("id",w.id(),"from",w.from(),"to",w.to()));
         Map<String,Object> root=new LinkedHashMap<>();root.put("version",1);root.put("title",p.title());root.put("nodes",nodes);root.put("wires",wires);
+        root.put("groups",p.groups().stream().map(g->Map.of("id",g.id(),"title",g.title(),"members",g.members())).toList());
         return Json.write(root);
     }
     private static Map<?,?> map(Object o){if(o instanceof Map<?,?> m)return m;throw new IllegalArgumentException("Expected object");}
@@ -34,7 +35,13 @@ public final class ProjectIO {
         for(Object o:list(m.get("wires"),BuilderProject.MAX_WIRES)){
             Map<?,?> w=map(o);wires.add(new BuilderProject.Wire(text(w,"id"),text(w,"from"),text(w,"to")));
         }
-        return new BuilderProject(text(m,"title"),nodes,wires);
+        List<BuilderProject.Group> groups=new ArrayList<>();
+        if(m.containsKey("groups"))for(Object o:list(m.get("groups"),BuilderProject.MAX_NODES)){
+            Map<?,?> g=map(o);List<String> members=new ArrayList<>();
+            for(Object member:list(g.get("members"),BuilderProject.MAX_NODES))if(member instanceof String s)members.add(s);else throw new IllegalArgumentException("Invalid group member");
+            groups.add(new BuilderProject.Group(text(g,"id"),text(g,"title"),members));
+        }
+        return new BuilderProject(text(m,"title"),nodes,wires,groups);
     }
     public static BuilderProject load(Path path)throws IOException{
         try(InputStream in=Files.newInputStream(path)){

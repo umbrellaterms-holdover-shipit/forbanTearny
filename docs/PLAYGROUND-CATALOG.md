@@ -327,3 +327,5 @@ Builder B02/B03 initial design: `BuilderProject`, `ProjectHistory`, `ProjectIO`,
 Builder additional palette: button emits configured number, constant emits at launch, clock emits increasing tick count at configured 20–10000 ms period (Swing EDT), offset adds integer, custom Java calls UserFunctions.transform(double). ProjectFolder provides source ownership and actual Java compilation. Reusable fragments copy internal edges with new IDs; crossing edges must be reconnected. No nested module boundary yet.
 
 Builder registry: CapabilityRegistry describes all supported kinds (symbol, timing, units/configuration and behavior). NativeKeflex per-node state uses built-in sample; PCM RMS and bounded NativeSignal.pitch. No arbitrary method introspection yet.
+
+Nested groups are persisted and crossing edges have independent boundary traces; no encapsulated module registry or public port naming yet.

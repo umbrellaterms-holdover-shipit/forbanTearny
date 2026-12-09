@@ -489,3 +489,6 @@ Follow-up: multiselect group movement uses one clamped translation and one undo 
 ### Builder capability registry slice
 
 Previous f2647d1 CI run 48220999139 succeeded: actual Builder sources compiled, all five regression mains passed; ProjectDesignTest passed under Xvfb with generated Swing child and trace. New searchable curated capability cards, real NativeKeflex ingest/draw, PCM RMS and NativeSignal pitch nodes. Pitch/RMS run on EDT on bounded demo inputs; heavier work needs worker scheduling. CapabilityRegistryTest added. New revision not yet verified. No ants.
+
+
+Module slice: persisted nested organizational groups, group/ungroup with undo, copied group IDs and crossing-edge boundary trace registrations; Modules view exposes independent boundary counts/glow and navigation to constituent nodes. Groups are not yet standalone encapsulated reusable modules with user-named public ports; internal Java stays direct. ModuleTest added to CI including virtual display trace check. New revision unverified at authoring; Windows UI not tested. No ants.

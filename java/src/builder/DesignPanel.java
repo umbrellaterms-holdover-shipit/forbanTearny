@@ -35,6 +35,7 @@ final class DesignPanel extends JPanel {
     private final Canvas canvas=new Canvas();
     private final Wiring wiring=new Wiring();
     private final JTabbedPane views=new JTabbedPane();
+    private final ModulePanel modules=new ModulePanel();
     private final List<AbstractButton> actions=new ArrayList<>();
     private JButton undo,redo;
     private Map<String,TraceModel.Reading> snapshot=Map.of();
@@ -49,6 +50,7 @@ final class DesignPanel extends JPanel {
         button(toolbar,"Delete selection",()->{if(!selectionIds.isEmpty())change(project().removeAll(selectionIds),"builder-delete");});
         JPanel more=Theme.row();
         button(more,"Duplicate",()->insert(project().fragment(selectionIds,"Selection")));
+        button(more,"Group selection",()->{String name=JOptionPane.showInputDialog(owner,"Module name","Module");if(name!=null)change(project().group(selectionIds,name),"builder-group");});
         button(more,"Save fragment",this::saveFragment);button(more,"Insert fragment",this::insertFragment);
         button(more,"Save project folder",this::saveFolder);button(more,"Open project folder",this::openFolder);
         JPanel tools=new JPanel(new GridLayout(0,1));tools.add(toolbar);tools.add(more);
@@ -72,7 +74,7 @@ final class DesignPanel extends JPanel {
         JPanel paletteBottom=new JPanel(new BorderLayout());paletteBottom.add(new JScrollPane(card),BorderLayout.CENTER);
         button(paletteBottom,"Add component",()->addSelected(30+project().nodes().size()*18,40+project().nodes().size()*16),BorderLayout.SOUTH);left.add(paletteBottom,BorderLayout.SOUTH);
         left.setPreferredSize(new Dimension(205,200));
-        views.addTab("Layout",new JScrollPane(canvas));views.addTab("Wiring",new JScrollPane(wiring));
+        views.addTab("Layout",new JScrollPane(canvas));views.addTab("Wiring",new JScrollPane(wiring));views.addTab("Modules",modules);
         JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,left,views);split.setDividerLocation(205);add(split,BorderLayout.CENTER);
         JPanel props=Theme.row();props.add(detail);props.add(new JLabel("Name"));props.add(title);props.add(new JLabel("Value"));props.add(value);
         button(props,"Apply properties",this::applyProperties);add(props,BorderLayout.SOUTH);
@@ -80,7 +82,7 @@ final class DesignPanel extends JPanel {
         bind("control Z","undo",()->{history.undo();update("builder-undo");});
         bind("control Y","redo",()->{history.redo();update("builder-redo");});
         bind("control D","duplicate",()->{if(!selectionIds.isEmpty())insert(project().fragment(selectionIds,"Selection"));});
-        refreshSelection();
+        refreshSelection();modules.refreshGroups();
     }
     private void bind(String key,String name,Runnable task){
         getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(key),name);
@@ -106,8 +108,8 @@ final class DesignPanel extends JPanel {
     boolean confirmDiscard(){
         return !dirty()||JOptionPane.showConfirmDialog(owner,"Discard unsaved design changes?","Unsaved design",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION;
     }
-    void setLocked(boolean locked){this.locked=locked;palette.setEnabled(!locked);palette.setDragEnabled(!locked);refreshSelection();}
-    void setSnapshot(Map<String,TraceModel.Reading> values,long now){snapshot=values;snapshotNanos=now;wiring.repaint();}
+    void setLocked(boolean locked){this.locked=locked;palette.setEnabled(!locked);palette.setDragEnabled(!locked);refreshSelection();modules.refreshGroups();}
+    void setSnapshot(Map<String,TraceModel.Reading> values,long now){snapshot=values;snapshotNanos=now;wiring.repaint();if(views.getSelectedIndex()==2)modules.refreshPorts();}
     private JButton button(JPanel p,String label,Runnable r){return button(p,label,r,null);}
     private JButton button(JPanel p,String label,Runnable r,String constraint){
         JButton b=Theme.action(label,()->{if(!locked)try{r.run();}catch(Exception e){status.accept(e.getMessage());}});
@@ -193,7 +195,7 @@ final class DesignPanel extends JPanel {
     private void change(BuilderProject next,String op){history.change(next);update(op);}
     private void update(String op){
         wireFrom=null;snapshot=Map.of();selectionIds.removeIf(id->project().nodes().stream().noneMatch(n->n.id().equals(id)));selected=selectionIds.size()==1?selectionIds.iterator().next():null;
-        refreshSelection();canvas.repaint();wiring.revalidate();wiring.repaint();changed.accept(project());
+        refreshSelection();canvas.repaint();wiring.revalidate();wiring.repaint();modules.refreshGroups();changed.accept(project());
         UsageTelemetry.nativeOperation(owner,op,false,true,0);
     }
     private void newDesign(){
@@ -294,6 +296,62 @@ final class DesignPanel extends JPanel {
             }
             if(region!=null){g.setColor(new Color(100,220,196,35));g.fill(region);g.setColor(Theme.ACCENT);g.draw(region);}
             g.dispose();
+        }
+    }
+    private final class ModulePanel extends JPanel {
+        final DefaultListModel<BuilderProject.Group> listModel=new DefaultListModel<>();
+        final JList<BuilderProject.Group> list=new JList<>(listModel);
+        final BoundaryView boundaryView=new BoundaryView();
+        final JButton ungroup=Theme.action("Ungroup",()->{
+            var g=list.getSelectedValue();if(!locked&&g!=null)change(project().ungroup(g.id()),"builder-ungroup");
+        });
+        ModulePanel(){
+            super(new BorderLayout(5,5));
+            list.setCellRenderer(new DefaultListCellRenderer(){
+                public Component getListCellRendererComponent(JList<?> l,Object value,int index,boolean selected,boolean focused){
+                    super.getListCellRendererComponent(l,value,index,selected,focused);
+                    if(value instanceof BuilderProject.Group g)setText(g.title()+" · "+g.members().size()+" members");
+                    return this;
+                }
+            });
+            list.addListSelectionListener(e->refreshPorts());
+            add(new JScrollPane(list),BorderLayout.WEST);add(new JScrollPane(boundaryView),BorderLayout.CENTER);
+            JPanel bar=Theme.row();bar.add(Theme.action("Inspect members",()->{
+                var g=list.getSelectedValue();if(g==null)return;
+                if(!locked){selectionIds.clear();selectionIds.addAll(project().descendants(g.id()));selected=selectionIds.size()==1?selectionIds.iterator().next():null;refreshSelection();}
+                views.setSelectedIndex(1);wiring.repaint();UsageTelemetry.nativeOperation(owner,"builder-module-inspect",false,true,0);
+            }));bar.add(ungroup);add(bar,BorderLayout.SOUTH);
+        }
+        void refreshGroups(){
+            var selected=list.getSelectedValue();listModel.clear();for(var g:project().groups())listModel.addElement(g);
+            if(selected!=null)for(int i=0;i<listModel.size();i++)if(listModel.get(i).id().equals(selected.id())){list.setSelectedIndex(i);break;}
+            if(list.getSelectedIndex()<0&&!listModel.isEmpty())list.setSelectedIndex(listModel.size()-1);
+            ungroup.setEnabled(!locked&&!listModel.isEmpty());refreshPorts();
+        }
+        void refreshPorts(){boundaryView.revalidate();boundaryView.repaint();}
+        final class BoundaryView extends JPanel{
+            BoundaryView(){setBackground(Theme.FIELD);addMouseListener(new MouseAdapter(){public void mousePressed(MouseEvent e){
+                var rows=boundaries();int i=(e.getY()-64)/32;if(e.getY()>=64&&i>=0&&i<rows.size())inspect.accept(rows.get(i).port());
+            }});}
+            List<BuilderProject.Boundary> boundaries(){
+                var g=list.getSelectedValue();if(g==null)return List.of();
+                return project().boundaries().stream().filter(b->b.groupId().equals(g.id())).toList();
+            }
+            public Dimension getPreferredSize(){return new Dimension(340,Math.max(180,80+32*boundaries().size()));}
+            protected void paintComponent(Graphics graphics){
+                super.paintComponent(graphics);Graphics2D g=(Graphics2D)graphics.create();g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+                var group=list.getSelectedValue();g.setColor(Theme.TEXT);g.setFont(new Font(Font.SANS_SERIF,Font.BOLD,15));
+                g.drawString(group==null?"Group components to create a module":group.title(),15,28);
+                g.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,12));g.setColor(Theme.MUTED);g.drawString("Observed boundary nodepoints · click to inspect",15,48);
+                int y=80;for(var b:boundaries()){
+                    var reading=snapshot.get(b.port());double glow=reading==null||reading.count()==0?0:Math.exp(-Math.max(0,snapshotNanos-reading.receivedNanos())/300_000_000.0);
+                    Color c=Theme.ACCENT;if(glow>.02){int radius=(int)(7+12*glow);g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),(int)(100*glow)));g.fillOval(22-radius,y-radius,radius*2,radius*2);}
+                    g.setColor(glow>.1?c:Theme.MUTED);g.fillOval(17,y-5,10,10);
+                    var wire=project().wires().stream().filter(w->w.id().equals(b.wireId())).findFirst().orElseThrow();
+                    String label=(b.input()?"IN  ":"OUT  ")+b.type()+" · "+project().node(b.input()?wire.to():wire.from()).title()+" · "+(reading==null?"—":reading.count());
+                    g.drawString(label,40,y+4);y+=32;
+                }g.dispose();
+            }
         }
     }
     private final class Wiring extends JPanel {

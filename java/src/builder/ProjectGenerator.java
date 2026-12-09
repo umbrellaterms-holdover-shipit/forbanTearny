@@ -55,6 +55,7 @@ public final class ProjectGenerator {
             register(b,"fail_"+n.id(),n.fail(),"FAILED");
         }
         for(var w:p.wires())register(b,"wire_"+w.id(),w.port(),"SENT");
+        for(var boundary:p.boundaries())register(b,boundaryVariable(boundary),boundary.port(),boundary.input()?"ACCEPTED":"PRODUCED");
         line(b,"    public static void main(String[] args) { SwingUtilities.invokeLater(() -> new DesignedApp().open()); }");
         line(b,"    private void open() {");
         line(b,"        JFrame frame = new JFrame("+literal(p.title())+");");
@@ -123,6 +124,8 @@ public final class ProjectGenerator {
                 line(b,"        out_"+id+".activity();");
                 for(var w:p.wires())if(w.from().equals(id)){
                     line(b,"        wire_"+w.id()+".activity();");
+                    for(var boundary:p.boundaries())if(boundary.wireId().equals(w.id())&&!boundary.input())line(b,"        "+boundaryVariable(boundary)+".activity();");
+                    for(var boundary:p.boundaries())if(boundary.wireId().equals(w.id())&&boundary.input())line(b,"        "+boundaryVariable(boundary)+".activity();");
                     line(b,"        accept_"+w.to()+"(value);");
                 }
                 line(b,"    }");
@@ -147,6 +150,7 @@ public final class ProjectGenerator {
         line(b,"}");
         return b.toString();
     }
+    private static String boundaryVariable(BuilderProject.Boundary b){return "boundary_"+b.groupId()+"_"+b.wireId()+(b.input()?"_in":"_out");}
     private static String type(BuilderProject.Type type){return type==BuilderProject.Type.NUMBER?"double":"NativeAudio.Clip";}
     private static void register(StringBuilder b,String name,String id,String kind){
         line(b,"    private final PortTrace.Port "+name+" = trace.port("+literal(id)+", PortTrace.Kind."+kind+");");

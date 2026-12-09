@@ -73,3 +73,5 @@ B01 second increment: build-only/run controls, JDK selection, exact-content last
 B02/B03 initial design slice: saved immutable model, typed connections, direct Java generation, editor palette/layout/wiring and live traces. Not full milestone acceptance. Next: verify generated app and UI, extend project storage/source ownership, multi-select/grouping/layout containers, descriptor coverage and lifecycle.
 
 Next visual increment: project folders with guarded generated files and handwritten Java compilation; clock/button/constant/offset/custom function palette; multiselection and reusable expanded fragments. Nested module hierarchy, named external ports, resource packaging, responsive layout and runtime verification remain open.
+
+Module/registry slice: nested organizational groups with real crossing-edge boundary instrumentation, copied IDs and Modules inspection; searchable curated capability cards and three real data operations. Full nested module encapsulation, public port naming and function laboratory remain open.
