@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/builder"
-          "$JAVA_HOME_21_X64/bin/javac" --release 17 -encoding UTF-8 -sourcepath java/src -d "$RUNNER_TEMP/builder" java/src/builder/*.java java/tests/builder/*.java java/src/capabilities/NativeTones.java
+          "$JAVA_HOME_21_X64/bin/javac" --release 17 -encoding UTF-8 -sourcepath java/src -d "$RUNNER_TEMP/builder" java/src/builder/*.java java/tests/builder/*.java java/src/capabilities/NativeTones.java java/src/capabilities/NativeKeflex.java
       - name: Run headless compiler and design regressions
         shell: bash
         run: |

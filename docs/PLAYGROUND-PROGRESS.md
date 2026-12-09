@@ -492,3 +492,5 @@ Previous f2647d1 CI run 48220999139 succeeded: actual Builder sources compiled, 
 
 
 Module slice: persisted nested organizational groups, group/ungroup with undo, copied group IDs and crossing-edge boundary trace registrations; Modules view exposes independent boundary counts/glow and navigation to constituent nodes. Groups are not yet standalone encapsulated reusable modules with user-named public ports; internal Java stays direct. ModuleTest added to CI including virtual display trace check. New revision unverified at authoring; Windows UI not tested. No ants.
+
+CI 48221795745 failed because the focused compile omitted NativeKeflex (referenced by generated Java rather than by the generator's own imports). Added explicit NativeKeflex source to the CI compile and conditional generated import. Await new run before claiming verification.

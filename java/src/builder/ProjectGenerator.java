@@ -34,7 +34,7 @@ public final class ProjectGenerator {
         StringBuilder b=new StringBuilder();
         line(b,"import javax.swing.*;");line(b,"import java.awt.*;");
         line(b,"import java.util.Map;");line(b,"import builder.PortTrace;");
-        line(b,"import capabilities.NativeAudio;");line(b,"import capabilities.NativeTones;");line(b,"import builder.CapabilityRegistry;");line(b,"import capabilities.NativeKeflex;");
+        line(b,"import capabilities.NativeAudio;");line(b,"import capabilities.NativeTones;");line(b,"import builder.CapabilityRegistry;");if(p.nodes().stream().anyMatch(n->n.kind()==KEFLEX))line(b,"import capabilities.NativeKeflex;");
         line(b,"");
         line(b,"public final class DesignedApp {");
         line(b,"    private final PortTrace trace = PortTrace.fromEnvironment();");
