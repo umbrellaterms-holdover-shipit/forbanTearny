@@ -331,3 +331,5 @@ Builder registry: CapabilityRegistry describes all supported kinds (symbol, timi
 Nested groups are persisted and crossing edges have independent boundary traces; no encapsulated module registry or public port naming yet.
 
 Builder function laboratory: explicit recipes for NativeKeflex, NativeTones, NativeSignal, NativeFft, NeuralKernels, TextTokens and AudioMath; separate compiled child preserves state until reset. Bounded text/arrays and output plots, no audio playback or external resources. See ExperimentCatalog for signatures and limits.
+
+ExperimentFixture saves bounded explicit call sequences and observed expected results, replays in fresh child, reports first mismatch. User-entered data remains local and is saved only by deliberate action.

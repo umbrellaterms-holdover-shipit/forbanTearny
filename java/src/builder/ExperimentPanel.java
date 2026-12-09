@@ -28,7 +28,9 @@ final class ExperimentPanel {
     private final ExecutorService worker=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"builder-experiment");t.setDaemon(true);return t;});
     private volatile ExperimentSession session;
     private volatile boolean closed;
-    private JButton invoke,reset;
+    private JButton invoke,reset,saveFixture,replayFixture;
+    private final ArrayList<ExperimentFixture.Step> observations=new ArrayList<>();
+    private boolean historyComplete=true;
     ExperimentPanel(JFrame owner,String initial,Path javac){
         this.owner=owner;this.javac=javac;dialog=new JDialog(owner,"Builder · Function laboratory",false);
         if(initial!=null)recipes.setSelectedItem(ExperimentCatalog.get(initial));
@@ -41,7 +43,8 @@ final class ExperimentPanel {
         root.add(top,BorderLayout.NORTH);
         output.setEditable(false);output.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));
         JSplitPane split=new JSplitPane(JSplitPane.VERTICAL_SPLIT,plot,new JScrollPane(output));split.setResizeWeight(.42);root.add(split,BorderLayout.CENTER);
-        JPanel bar=Theme.row();invoke=Theme.action("Invoke",this::invoke);reset=Theme.action("Reset experiment",this::reset);bar.add(invoke);bar.add(reset);bar.add(status);root.add(bar,BorderLayout.SOUTH);
+        JPanel bar=Theme.row();invoke=Theme.action("Invoke",this::invoke);reset=Theme.action("Reset experiment",this::reset);saveFixture=Theme.action("Save fixture",this::saveFixture);replayFixture=Theme.action("Replay fixture",this::replayFixture);saveFixture.setEnabled(false);
+        bar.add(invoke);bar.add(reset);bar.add(saveFixture);bar.add(replayFixture);bar.add(status);root.add(bar,BorderLayout.SOUTH);
         recipes.addActionListener(e->{reset();configure();});
         configure();dialog.setContentPane(root);dialog.setSize(760,700);dialog.setLocationRelativeTo(owner);
         dialog.addWindowListener(new WindowAdapter(){public void windowClosed(WindowEvent e){closed=true;stopSession();worker.shutdownNow();}});
@@ -61,7 +64,7 @@ final class ExperimentPanel {
     void invoke(){
         var recipe=(ExperimentCatalog.Recipe)recipes.getSelectedItem();if(recipe==null)return;
         List<String> values=inputs.stream().map(JTextField::getText).toList();
-        invoke.setEnabled(false);recipes.setEnabled(false);status.setText("Compiling or invoking isolated experiment…");
+        invoke.setEnabled(false);recipes.setEnabled(false);saveFixture.setEnabled(false);replayFixture.setEnabled(false);status.setText("Compiling or invoking isolated experiment…");
         ExperimentSession existing=session;
         ExperimentSession target=existing==null?new ExperimentSession():existing;
         session=target;
@@ -75,22 +78,65 @@ final class ExperimentPanel {
                 var result=target.invoke(recipe.id(),values);ok=result.ok();
                 SwingUtilities.invokeLater(()->{
                     if(closed||session!=target)return;
+                    if(observations.size()<ExperimentFixture.MAX_STEPS)observations.add(ExperimentFixture.Step.observed(values,result));else historyComplete=false;
                     output.setText(result.ok()?format(result.value(),0):result.error());output.setCaretPosition(0);
                     plot.values=series(result.value());plot.repaint();
                     status.setText((result.ok()?"Completed":"Operation rejected")+" · "+String.format(Locale.ROOT,"%.3f ms",result.nanos()/1e6));
-                    invoke.setEnabled(true);recipes.setEnabled(true);
+                    invoke.setEnabled(true);recipes.setEnabled(true);saveFixture.setEnabled(historyComplete&&!observations.isEmpty());replayFixture.setEnabled(true);
                 });
             }catch(Exception ex){
                 target.close();
-                SwingUtilities.invokeLater(()->{if(closed||session!=target)return;session=null;output.setText(ex.toString());status.setText("Session failed; invoke to restart.");invoke.setEnabled(true);recipes.setEnabled(true);});
+                SwingUtilities.invokeLater(()->{if(closed||session!=target)return;session=null;observations.clear();historyComplete=true;output.setText(ex.toString());status.setText("Session failed; invoke to restart.");invoke.setEnabled(true);recipes.setEnabled(true);saveFixture.setEnabled(false);replayFixture.setEnabled(true);});
             }finally{UsageTelemetry.nativeOperation(owner,"builder-experiment-invoke",false,ok,(System.nanoTime()-started)/1_000_000);}
         });
     }
     void stopSession(){var old=session;session=null;if(old!=null)old.close();}
     void reset(){
-        stopSession();output.setText("");plot.values=List.of();plot.repaint();invoke.setEnabled(true);recipes.setEnabled(true);
+        stopSession();observations.clear();historyComplete=true;output.setText("");plot.values=List.of();plot.repaint();invoke.setEnabled(true);recipes.setEnabled(true);saveFixture.setEnabled(false);replayFixture.setEnabled(true);
         status.setText("Reset · next invocation starts a fresh instance");
         UsageTelemetry.nativeOperation(owner,"builder-experiment-reset",false,true,0);
+    }
+    void saveFixture(){
+        if(!historyComplete||observations.isEmpty())return;
+        var recipe=(ExperimentCatalog.Recipe)recipes.getSelectedItem();if(recipe==null)return;
+        JFileChooser chooser=new JFileChooser();chooser.setSelectedFile(new java.io.File(recipe.id()+".experiment.json"));
+        if(chooser.showSaveDialog(dialog)!=JFileChooser.APPROVE_OPTION)return;
+        try{
+            new ExperimentFixture(recipe.id(),observations).save(chooser.getSelectedFile().toPath());
+            status.setText("Saved "+observations.size()+" observed calls (includes entered values).");
+            UsageTelemetry.nativeOperation(owner,"builder-fixture-save",false,true,0);
+        }catch(Exception e){status.setText("Save failed: "+e.getMessage());}
+    }
+    void replayFixture(){
+        JFileChooser chooser=new JFileChooser();if(chooser.showOpenDialog(dialog)!=JFileChooser.APPROVE_OPTION)return;
+        final ExperimentFixture fixture;
+        try{fixture=ExperimentFixture.load(chooser.getSelectedFile().toPath());}
+        catch(Exception e){status.setText("Invalid fixture: "+e.getMessage());return;}
+        reset();recipes.setSelectedItem(ExperimentCatalog.get(fixture.recipe()));
+        invoke.setEnabled(false);recipes.setEnabled(false);replayFixture.setEnabled(false);saveFixture.setEnabled(false);
+        status.setText("Replaying in a fresh isolated child…");
+        ExperimentSession target=new ExperimentSession();session=target;
+        worker.submit(()->{
+            long began=System.nanoTime();boolean ok=false;
+            try{
+                Path root=Path.of(System.getProperty("user.home"),".forbantearny","builder","experiments");
+                target.start(root,javac==null?JavaBuild.discover():JavaBuild.selected(javac));
+                int mismatch=fixture.replay(target);ok=mismatch==0;
+                SwingUtilities.invokeLater(()->{
+                    if(closed||session!=target)return;
+                    stopSession();
+                    output.setText(mismatch==0?"All "+fixture.steps().size()+" observed results matched.":"Different result at call "+mismatch+".");
+                    status.setText(mismatch==0?"Fixture passed":"Fixture mismatch");
+                    invoke.setEnabled(true);recipes.setEnabled(true);replayFixture.setEnabled(true);
+                });
+            }catch(Exception e){
+                SwingUtilities.invokeLater(()->{
+                    if(closed||session!=target)return;
+                    stopSession();output.setText(e.toString());status.setText("Replay failed");
+                    invoke.setEnabled(true);recipes.setEnabled(true);replayFixture.setEnabled(true);
+                });
+            }finally{target.close();UsageTelemetry.nativeOperation(owner,"builder-fixture-replay",false,ok,(System.nanoTime()-began)/1_000_000);}
+        });
     }
     static String format(Object value,int depth){
         if(value instanceof Map<?,?> m){

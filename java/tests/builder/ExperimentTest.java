@@ -21,9 +21,18 @@ public final class ExperimentTest{
                     check(result.ok(),recipe.id()+": "+result.error());
                 }
             }
+            ExperimentFixture fixture;
             try(var s=new ExperimentSession()){
                 s.start(root,jdk);
-                check(first(s.invoke("causal",List.of("0","1, .5, .25, 0")))==0,"fresh process resets state");
+                var args1=List.of("0","1, .5, .25, 0");
+                var result=s.invoke("causal",args1);check(first(result)==0,"fresh process resets state");
+                var args2=List.of("2","1, .5, .25, 0");
+                fixture=new ExperimentFixture("causal",List.of(ExperimentFixture.Step.observed(args1,result),ExperimentFixture.Step.observed(args2,s.invoke("causal",args2))));
+                fixture.save(root.resolve("fixture.json"));
+                check(ExperimentFixture.load(root.resolve("fixture.json")).equals(fixture),"fixture roundtrip");
+            }
+            try(var s=new ExperimentSession()){
+                s.start(root,jdk);check(fixture.replay(s)==0,"fresh fixture replay");
             }
         }finally{try(var walk=Files.walk(root)){for(Path p:walk.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
         System.out.println("ExperimentTest passed");
