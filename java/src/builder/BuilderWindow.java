@@ -38,14 +38,18 @@ public final class BuilderWindow {
             @Override public boolean isCellEditable(int row,int col){return false;}
         };
         final JTable ports=new JTable(portModel);
-        JTabbedPane tabs;
+        JTabbedPane tabs,workspace;
+        DesignPanel design;
+        boolean visual=true;
+        String lastGoodSource="",lastGoodFile="";
+        BuilderProject lastGoodDesign;
         String diagnosticSource="";
         Path selectedJavac;
         Map<String,TraceModel.PortDetail> displayed=Map.of();
         long displayNanos;
         String lastConsole="";
         void open(){
-            frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+            frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
             frame.setLayout(new BorderLayout(8,8));
             JPanel bar=Theme.row();
             run=Theme.action("Build and run",()->start(false,true));
@@ -77,15 +81,40 @@ public final class BuilderWindow {
                 }
                 UsageTelemetry.nativeOperation(frame,"builder-inspect",false,true,0);
             };
-            JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,graph,tabs);
+            design=new DesignPanel(frame,p->{
+                if(visual){source.setText(ProjectGenerator.generate(p));source.setCaretPosition(0);
+                    status.setText(p.missingInputs().isEmpty()?"Design ready to build.":"Connect required inputs before building.");}
+                updateRunLast();
+            },graph.onSelect,status::setText);
+            workspace=new JTabbedPane();
+            workspace.addTab("Design application",design);
+            workspace.addTab("Trace example",graph);
+            source.setEditable(false);source.setText(ProjectGenerator.generate(design.project()));source.setCaretPosition(0);
+            workspace.addChangeListener(e->{
+                if(control!=null)return;
+                visual=workspace.getSelectedIndex()==0;
+                source.setEditable(!visual);
+                source.setText(visual?ProjectGenerator.generate(design.project()):BuilderExample.SOURCE);
+                source.setCaretPosition(0);updateRunLast();
+                model=null;displayed=Map.of();portModel.setRowCount(0);graph.snapshot=Map.of();design.setSnapshot(Map.of(),0);
+                status.setText(visual?"Design an application, then build and run.":"Editable compiler / trace example.");
+            });
+            JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,workspace,tabs);
             split.setResizeWeight(.58);split.setDividerLocation(620);
             frame.add(split,BorderLayout.CENTER);frame.add(status,BorderLayout.SOUTH);
-            Theme.frame(frame,"Builder · Computational microscope","B01 / real Java compilation and live port activity");
+            Theme.frame(frame,"Playground Builder","B02 / visual design, compiled Java and live nodepoints");
             frame.setSize(1180,720);frame.setLocationByPlatform(true);
-            frame.addWindowListener(new WindowAdapter(){@Override public void windowClosed(WindowEvent e){
+            frame.addWindowListener(new WindowAdapter(){
+                @Override public void windowClosing(WindowEvent e){if(design.confirmDiscard())frame.dispose();}
+                @Override public void windowClosed(WindowEvent e){
                 closed=true;refresh.stop();JavaBuild.Control c=control;if(c!=null)c.cancel();worker.shutdownNow();
             }});
             frame.setVisible(true);refresh.start();
+        }
+        void updateRunLast(){
+            if(again==null||control!=null)return;
+            again.setEnabled(lastGood!=null&&lastGoodFile.equals(visual?ProjectGenerator.FILE:"PulseGarden.java")&&
+                    (!visual||lastGoodDesign!=null&&lastGoodDesign.equals(design.project())));
         }
         void chooseJdk(){
             Object[] options={"Choose javac","Automatic","Cancel"};
@@ -102,7 +131,7 @@ public final class BuilderWindow {
         }
         void jumpToDiagnostic(){
             var d=diagnostics.getSelectedValue();
-            if(d==null||!d.file().endsWith("PulseGarden.java"))return;
+            if(d==null||!(d.file().endsWith("PulseGarden.java")||d.file().endsWith(ProjectGenerator.FILE)))return;
             if(!source.getText().equals(diagnosticSource)){
                 status.setText("Source changed after compilation; rebuild to navigate errors.");return;
             }
@@ -117,7 +146,12 @@ public final class BuilderWindow {
         }
         void start(boolean reuse,boolean launch){
             if(control!=null || reuse&&lastGood==null)return;
-            String text=source.getText();
+            boolean visualRun=visual;
+            BuilderProject project=visualRun?design.project():null;
+            if(visualRun&&!project.missingInputs().isEmpty()){status.setText("Connect all required input ports before building.");return;}
+            String file=visualRun?ProjectGenerator.FILE:"PulseGarden.java";
+            String text=reuse?lastGoodSource:source.getText();
+            workspace.setEnabledAt(0,visualRun);workspace.setEnabledAt(1,!visualRun);design.setLocked(true);source.setEditable(false);
             diagnosticSource=text;diagnosticModel.clear();
             JavaBuild.Build prior=lastGood;
             Path compiler=selectedJavac;
@@ -127,6 +161,7 @@ public final class BuilderWindow {
             var task=new JavaBuild.Control();control=task;
             String token=UUID.randomUUID().toString().replace("-","");
             model=new TraceModel(token);graph.model=model;
+            if(visualRun&&launch)design.showWiring();
             synchronized(log){log.setLength(0);}
             status.setText(reuse?"Starting last successful build…":"Compiling Java…");
             run.setEnabled(false);buildOnly.setEnabled(false);again.setEnabled(false);jdkButton.setEnabled(false);traceEnabled.setEnabled(false);stop.setEnabled(true);
@@ -137,7 +172,8 @@ public final class BuilderWindow {
                     JavaBuild.Build build=prior;
                     if(!reuse){
                         Path root=Path.of(System.getProperty("user.home"),".forbantearny","builder","builds");
-                        var result=JavaBuild.compile(BuilderExample.spec(root,text),compiler==null?JavaBuild.discover():JavaBuild.selected(compiler),task,prior);
+                        var spec=visualRun?ProjectGenerator.spec(root,project):BuilderExample.spec(root,text);
+                        var result=JavaBuild.compile(spec,compiler==null?JavaBuild.discover():JavaBuild.selected(compiler),task,prior);
                         SwingUtilities.invokeLater(()->{
                             if(closed||control!=task)return;
                             for(var entry:result.entries())diagnosticModel.addElement(entry);
@@ -147,7 +183,7 @@ public final class BuilderWindow {
                         if(!result.success()){finish(task,"Compilation failed. Last successful build preserved.",null);return;}
                         build=result.build();
                         JavaBuild.Build completed=build;
-                        SwingUtilities.invokeLater(()->{if(!closed)lastGood=completed;});
+                        SwingUtilities.invokeLater(()->{if(!closed){lastGood=completed;lastGoodSource=text;lastGoodFile=file;lastGoodDesign=project;}});
                     }
                     if(!launch){ok=true;finish(task,"Build successful. Ready to run.",null);return;}
                     TraceModel session=model;
@@ -166,7 +202,8 @@ public final class BuilderWindow {
         void finish(JavaBuild.Control task,String text,Void unused){
             SwingUtilities.invokeLater(()->{
                 if(closed || control!=task)return;
-                control=null;status.setText(text);run.setEnabled(true);buildOnly.setEnabled(true);again.setEnabled(lastGood!=null);jdkButton.setEnabled(true);traceEnabled.setEnabled(true);stop.setEnabled(false);
+                control=null;status.setText(text);run.setEnabled(true);buildOnly.setEnabled(true);jdkButton.setEnabled(true);traceEnabled.setEnabled(true);stop.setEnabled(false);
+                workspace.setEnabledAt(0,true);workspace.setEnabledAt(1,true);design.setLocked(false);source.setEditable(!visual);updateRunLast();
             });
         }
         void stop(){
@@ -187,6 +224,7 @@ public final class BuilderWindow {
                 }
                 displayNanos=System.nanoTime();
                 graph.snapshot=model==null?Map.of():model.readings();graph.snapshotNanos=displayNanos;
+                design.setSnapshot(graph.snapshot,displayNanos);
             }
             graph.repaint();
             String text=JavaBuild.read(log);
