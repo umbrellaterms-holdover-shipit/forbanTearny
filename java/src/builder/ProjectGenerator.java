@@ -63,6 +63,7 @@ public final class ProjectGenerator {
             line(b,"        "+v+".setBorder(BorderFactory.createTitledBorder("+literal(n.title())+"));");
             line(b,"        "+v+".setBounds("+n.x()+", "+n.y()+", "+n.width()+", "+n.height()+");");
             line(b,"        canvas.add("+v+");");
+            line(b,"        canvas.setComponentZOrder("+v+", 0);");
             if(n.kind()==SLIDER)line(b,"        "+v+".addChangeListener(event -> emit_"+n.id()+"());");
         }
         line(b,"        frame.setContentPane(new JScrollPane(canvas));");

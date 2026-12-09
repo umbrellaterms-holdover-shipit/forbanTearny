@@ -82,7 +82,8 @@ public final class BuilderWindow {
                 UsageTelemetry.nativeOperation(frame,"builder-inspect",false,true,0);
             };
             design=new DesignPanel(frame,p->{
-                if(visual){source.setText(ProjectGenerator.generate(p));source.setCaretPosition(0);
+                if(visual){model=null;graph.model=null;displayed=Map.of();portModel.setRowCount(0);graph.snapshot=Map.of();design.setSnapshot(Map.of(),0);
+                    source.setText(ProjectGenerator.generate(p));source.setCaretPosition(0);
                     status.setText(p.missingInputs().isEmpty()?"Design ready to build.":"Connect required inputs before building.");}
                 updateRunLast();
             },graph.onSelect,status::setText);
@@ -100,10 +101,11 @@ public final class BuilderWindow {
                 status.setText(visual?"Design an application, then build and run.":"Editable compiler / trace example.");
             });
             JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,workspace,tabs);
-            split.setResizeWeight(.58);split.setDividerLocation(620);
+            split.setResizeWeight(.76);split.setOneTouchExpandable(true);split.setDividerLocation(900);
             frame.add(split,BorderLayout.CENTER);frame.add(status,BorderLayout.SOUTH);
             Theme.frame(frame,"Playground Builder","B02 / visual design, compiled Java and live nodepoints");
-            frame.setSize(1180,720);frame.setLocationByPlatform(true);
+            Rectangle screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            frame.setSize(Math.min(1450,screen.width),Math.min(850,screen.height));frame.setLocationByPlatform(true);
             frame.addWindowListener(new WindowAdapter(){
                 @Override public void windowClosing(WindowEvent e){if(design.confirmDiscard())frame.dispose();}
                 @Override public void windowClosed(WindowEvent e){

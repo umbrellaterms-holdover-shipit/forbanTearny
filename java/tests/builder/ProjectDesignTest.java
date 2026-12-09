@@ -14,6 +14,7 @@ public final class ProjectDesignTest {
         String code=ProjectGenerator.generate(p);
         check(code.equals(ProjectGenerator.generate(p))&&code.contains("NativeTones.mix(1024")&&code.contains("wire_wire_a.activity()")&&code.contains("in_oscillator.activity()"),"deterministic real source/trace");
         check(p.missingInputs().isEmpty(),"sample complete");
+        check(p.rename("New name").nodes().equals(p.nodes()),"rename preserves identities");
         var renamed=p.replace(p.node("frequency").properties("A \"quote\" \\u000a\n next",440));
         check(renamed.node("frequency").id().equals("frequency"),"stable id");
         check(ProjectIO.decode(ProjectIO.encode(renamed)).equals(renamed),"literal round trip");

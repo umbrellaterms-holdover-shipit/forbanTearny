@@ -82,6 +82,7 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires) {
         copy.add(new Node(id(),kind,kind.description,Math.max(0,Math.min(WIDTH-w,x)),Math.max(0,Math.min(HEIGHT-h,y)),w,h,kind.defaultValue));
         return new BuilderProject(title,copy,wires);
     }
+    public BuilderProject rename(String title){return new BuilderProject(title,nodes,wires);}
     public BuilderProject replace(Node n){
         node(n.id());return new BuilderProject(title,nodes.stream().map(old->old.id().equals(n.id())?n:old).toList(),wires);
     }

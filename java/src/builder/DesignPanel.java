@@ -38,6 +38,7 @@ final class DesignPanel extends JPanel {
         super(new BorderLayout(5,5));this.owner=owner;this.changed=changed;this.inspect=inspect;this.status=status;
         JPanel toolbar=Theme.row();
         button(toolbar,"New design",this::newDesign);button(toolbar,"Open design",this::open);
+        button(toolbar,"Rename project",()->{String name=JOptionPane.showInputDialog(owner,"Application title",project().title());if(name!=null)change(project().rename(name),"builder-rename");});
         button(toolbar,"Save design",this::save);undo=button(toolbar,"Undo design",()->{history.undo();update("builder-undo");});
         redo=button(toolbar,"Redo design",()->{history.redo();update("builder-redo");});
         button(toolbar,"Delete selection",()->{if(selected!=null)change(project().remove(selected),"builder-delete");});
@@ -83,7 +84,7 @@ final class DesignPanel extends JPanel {
         BuilderProject next=project().add(kind,x,y);selected=next.nodes().get(next.nodes().size()-1).id();
         change(next,"builder-add");views.setSelectedIndex(kind.visible?0:1);
     }
-    private void select(String id){selected=id;refreshSelection();canvas.repaint();wiring.repaint();}
+    private void select(String id){if(!Objects.equals(selected,id))UsageTelemetry.nativeOperation(owner,"builder-select",false,true,0);selected=id;refreshSelection();canvas.repaint();wiring.repaint();}
     private BuilderProject.Node selection(){return project().nodes().stream().filter(n->n.id().equals(selected)).findFirst().orElse(null);}
     private void refreshSelection(){
         var n=selection();updating=true;
