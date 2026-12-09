@@ -71,7 +71,18 @@ final class DesignPanel extends JPanel {
         JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,left,views);split.setDividerLocation(205);add(split,BorderLayout.CENTER);
         JPanel props=Theme.row();props.add(detail);props.add(new JLabel("Name"));props.add(title);props.add(new JLabel("Value"));props.add(value);
         button(props,"Apply properties",this::applyProperties);add(props,BorderLayout.SOUTH);
+        bind("DELETE","delete",()->{if(!selectionIds.isEmpty())change(project().removeAll(selectionIds),"builder-delete");});
+        bind("control Z","undo",()->{history.undo();update("builder-undo");});
+        bind("control Y","redo",()->{history.redo();update("builder-redo");});
+        bind("control D","duplicate",()->{if(!selectionIds.isEmpty())insert(project().fragment(selectionIds,"Selection"));});
         refreshSelection();
+    }
+    private void bind(String key,String name,Runnable task){
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(key),name);
+        getActionMap().put(name,new AbstractAction(){public void actionPerformed(ActionEvent e){
+            if(locked||KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof javax.swing.text.JTextComponent)return;
+            try{task.run();}catch(Exception ex){status.accept(ex.getMessage());}
+        }});
     }
     void showWiring(){views.setSelectedIndex(1);}
     BuilderProject project(){return history.current();}
@@ -131,7 +142,7 @@ final class DesignPanel extends JPanel {
         try{
             Path root=ProjectFolder.initialize(chosen);
             if(folder==null&&java.nio.file.Files.exists(root.resolve(ProjectFolder.DESIGN)))throw new java.io.IOException("Open existing Builder project instead of overwriting it.");
-            ProjectFolder.save(root,project());folder=root;path=null;saved=project();
+            ProjectFolder.save(root,project());folder=root;path=null;saved=project();changed.accept(project());
             status.accept("Project saved. Java is generated on Build; handwritten code belongs in src.");
             UsageTelemetry.nativeOperation(owner,"builder-folder-save",false,true,0);
         }catch(Exception ex){status.accept(ex.getMessage());UsageTelemetry.reportFailure(owner,"builder-folder-save",ex);}
@@ -196,6 +207,7 @@ final class DesignPanel extends JPanel {
     private final class Canvas extends JPanel {
         final CellRendererPane renderer=new CellRendererPane();
         BuilderProject.Node dragging,preview;
+        BuilderProject groupPreview;
         int ox,oy;boolean resizing;
         Point regionStart;Rectangle region;boolean appendRegion;
         Canvas(){
@@ -212,14 +224,15 @@ final class DesignPanel extends JPanel {
             });
             MouseAdapter mouse=new MouseAdapter(){
                 public void mousePressed(MouseEvent e){
-                    if(locked)return;dragging=null;preview=null;regionStart=null;region=null;
+                    if(locked)return;dragging=null;preview=null;groupPreview=null;regionStart=null;region=null;
                     List<BuilderProject.Node> nodes=project().nodes();
                     for(int i=nodes.size()-1;i>=0;i--){
                         var n=nodes.get(i);if(!n.kind().visible)continue;
                         if(new Rectangle(n.x(),n.y(),n.width(),n.height()).contains(e.getPoint())){
                             if(e.isShiftDown()){select(n.id(),true);return;}
-                            select(n.id());dragging=n;ox=e.getX()-n.x();oy=e.getY()-n.y();
-                            resizing=e.getX()>=n.x()+n.width()-13&&e.getY()>=n.y()+n.height()-13;return;
+                            if(!selectionIds.contains(n.id()))select(n.id());
+                            dragging=n;ox=e.getX()-n.x();oy=e.getY()-n.y();
+                            resizing=selectionIds.size()==1&&e.getX()>=n.x()+n.width()-13&&e.getY()>=n.y()+n.height()-13;return;
                         }
                     }regionStart=e.getPoint();appendRegion=e.isShiftDown();if(!appendRegion)select(null);
                 }
@@ -227,12 +240,15 @@ final class DesignPanel extends JPanel {
                     if(locked)return;
                     if(regionStart!=null){region=new Rectangle(Math.min(regionStart.x,e.getX()),Math.min(regionStart.y,e.getY()),Math.abs(e.getX()-regionStart.x),Math.abs(e.getY()-regionStart.y));repaint();return;}
                     if(dragging==null)return;
-                    preview=resizing?dragging.resize(e.getX()-dragging.x()+1,e.getY()-dragging.y()+1):dragging.move(e.getX()-ox,e.getY()-oy);repaint();
+                    if(selectionIds.size()>1)groupPreview=project().moveAll(selectionIds,e.getX()-ox-dragging.x(),e.getY()-oy-dragging.y());
+                    else preview=resizing?dragging.resize(e.getX()-dragging.x()+1,e.getY()-dragging.y()+1):dragging.move(e.getX()-ox,e.getY()-oy);repaint();
                 }
                 public void mouseReleased(MouseEvent e){
                     if(region!=null&&!locked)selectRegion(region,appendRegion);
                     region=null;regionStart=null;var next=preview;dragging=null;preview=null;
-                    if(!locked&&next!=null)change(project().replace(next),resizing?"builder-resize":"builder-move");
+                    BuilderProject moved=groupPreview;groupPreview=null;
+                    if(!locked&&moved!=null)change(moved,"builder-move");
+                    else if(!locked&&next!=null)change(project().replace(next),resizing?"builder-resize":"builder-move");
                     repaint();
                 }
             };addMouseListener(mouse);addMouseMotionListener(mouse);
@@ -240,7 +256,7 @@ final class DesignPanel extends JPanel {
         protected void paintComponent(Graphics graphics){
             super.paintComponent(graphics);Graphics2D g=(Graphics2D)graphics.create();
             g.setColor(Theme.BORDER);for(int x=0;x<BuilderProject.WIDTH;x+=20)for(int y=0;y<BuilderProject.HEIGHT;y+=20)g.fillOval(x,y,1,1);
-            for(var original:project().nodes()){
+            for(var original:(groupPreview==null?project():groupPreview).nodes()){
                 var n=preview!=null&&preview.id().equals(original.id())?preview:original;
                 if(!n.kind().visible)continue;
                 JComponent component=switch(n.kind()){
@@ -257,7 +273,7 @@ final class DesignPanel extends JPanel {
                 }
                 if(selectionIds.contains(n.id())){
                     g.setColor(Theme.ACCENT);g.drawRect(n.x(),n.y(),n.width()-1,n.height()-1);
-                    g.fillRect(n.x()+n.width()-10,n.y()+n.height()-10,9,9);
+                    if(selectionIds.size()==1)g.fillRect(n.x()+n.width()-10,n.y()+n.height()-10,9,9);
                 }
             }
             if(region!=null){g.setColor(new Color(100,220,196,35));g.fill(region);g.setColor(Theme.ACCENT);g.draw(region);}

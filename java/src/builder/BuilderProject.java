@@ -95,6 +95,14 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires) {
         return new BuilderProject(title,nodes.stream().filter(n->!n.id().equals(id)).toList(),
             wires.stream().filter(w->!w.from().equals(id)&&!w.to().equals(id)&&!w.id().equals(id)).toList());
     }
+    public BuilderProject moveAll(Set<String> ids,int dx,int dy){
+        List<Node> moving=nodes.stream().filter(n->ids.contains(n.id())&&n.kind().visible).toList();
+        if(moving.isEmpty())return this;
+        int minX=moving.stream().mapToInt(Node::x).min().orElse(0),minY=moving.stream().mapToInt(Node::y).min().orElse(0);
+        int maxX=moving.stream().mapToInt(n->n.x()+n.width()).max().orElse(0),maxY=moving.stream().mapToInt(n->n.y()+n.height()).max().orElse(0);
+        final int x=Math.max(-minX,Math.min(WIDTH-maxX,dx)),y=Math.max(-minY,Math.min(HEIGHT-maxY,dy));
+        return new BuilderProject(title,nodes.stream().map(n->ids.contains(n.id())&&n.kind().visible?n.move(n.x()+x,n.y()+y):n).toList(),wires);
+    }
     public BuilderProject removeAll(Set<String> ids){
         return new BuilderProject(title,nodes.stream().filter(n->!ids.contains(n.id())).toList(),
             wires.stream().filter(w->!ids.contains(w.from())&&!ids.contains(w.to())&&!ids.contains(w.id())).toList());

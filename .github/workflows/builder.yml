@@ -1,0 +1,43 @@
+name: Builder regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'java/src/builder/**'
+      - 'java/tests/builder/**'
+      - 'java/src/shared/**'
+      - 'java/src/capabilities/**'
+      - '.github/workflows/builder.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  builder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Compile actual Builder and native capability sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/builder"
+          "$JAVA_HOME_21_X64/bin/javac" --release 17 -encoding UTF-8 -sourcepath java/src -d "$RUNNER_TEMP/builder" java/src/builder/*.java java/tests/builder/*.java java/src/capabilities/NativeTones.java
+      - name: Run headless compiler and design regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C.UTF-8
+          for test in BuilderSmoke B01Checks LocalBuildCheck ProjectDesignTest ProjectFolderTest; do
+            "$JAVA_HOME_21_X64/bin/java" -Djava.awt.headless=true -cp "$RUNNER_TEMP/builder" "builder.$test"
+          done
+      - name: Run real generated Swing child with virtual display when available
+        shell: bash
+        run: |
+          if command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
+            xvfb-run -a "$JAVA_HOME_21_X64/bin/java" -cp "$RUNNER_TEMP/builder" builder.ProjectDesignTest
+          else
+            echo "Virtual display unavailable; generated GUI run unverified"
+          fi
