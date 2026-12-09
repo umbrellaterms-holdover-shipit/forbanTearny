@@ -1,0 +1,134 @@
+package builder;
+
+import java.nio.file.Path;
+import java.util.*;
+import static builder.BuilderProject.Kind.*;
+
+/** Generate ordinary Java: direct typed calls and Swing listeners, not a graph interpreter. */
+public final class ProjectGenerator {
+    private ProjectGenerator(){}
+    public static final String FILE="DesignedApp.java";
+    public static JavaBuild.Spec spec(Path workspace,BuilderProject p)throws Exception{
+        if(!p.missingInputs().isEmpty())throw new IllegalArgumentException("Connect required inputs: "+String.join(", ",p.missingInputs()));
+        return new JavaBuild.Spec(workspace,Map.of(FILE,generate(p)),List.of(BuilderExample.runtimeClasspath()),"DesignedApp");
+    }
+    /** Escape Java literals, including backslash before u, controls, and Unicode line separators. */
+    static String literal(String s){
+        StringBuilder b=new StringBuilder("\"");
+        for(int i=0;i<s.length();i++){
+            char c=s.charAt(i);
+            switch(c){
+                case '"' -> b.append("\\\"");
+                case '\\' -> b.append("\\\\");
+                case '\n' -> b.append("\\n");
+                case '\r' -> b.append("\\r");
+                case '\t' -> b.append("\\t");
+                default -> {if(c<32||c==127)b.append(String.format(Locale.ROOT,"\\%03o",(int)c));else b.append(c);}
+            }
+        }
+        return b.append('"').toString();
+    }
+    private static void line(StringBuilder b,String s){b.append(s).append('\n');}
+    public static String generate(BuilderProject p){
+        StringBuilder b=new StringBuilder();
+        line(b,"import javax.swing.*;");line(b,"import java.awt.*;");
+        line(b,"import java.util.Map;");line(b,"import builder.PortTrace;");
+        line(b,"import capabilities.NativeAudio;");line(b,"import capabilities.NativeTones;");
+        line(b,"");
+        line(b,"public final class DesignedApp {");
+        line(b,"    private final PortTrace trace = PortTrace.fromEnvironment();");
+        for(var n:p.nodes()){
+            String v="n_"+n.id();
+            switch(n.kind()){
+                case SLIDER -> line(b,"    private final JSlider "+v+" = new JSlider(20, 12000, "+n.value()+");");
+                case WAVEFORM -> line(b,"    private final Waveform "+v+" = new Waveform();");
+                case NUMBER -> line(b,"    private final JLabel "+v+" = new JLabel(\"—\");");
+                case OSCILLATOR -> line(b,"    private Map<String, NativeTones.Voice> state_"+n.id()+" = Map.of();");
+                default -> {}
+            }
+            if(n.kind().input!=null)register(b,"in_"+n.id(),n.in(),"ACCEPTED");
+            if(n.kind().output!=null)register(b,"out_"+n.id(),n.out(),"PRODUCED");
+            register(b,"fail_"+n.id(),n.fail(),"FAILED");
+        }
+        for(var w:p.wires())register(b,"wire_"+w.id(),w.port(),"SENT");
+        line(b,"    public static void main(String[] args) { SwingUtilities.invokeLater(() -> new DesignedApp().open()); }");
+        line(b,"    private void open() {");
+        line(b,"        JFrame frame = new JFrame("+literal(p.title())+");");
+        line(b,"        JPanel canvas = new JPanel(null);");
+        line(b,"        canvas.setPreferredSize(new Dimension("+BuilderProject.WIDTH+", "+BuilderProject.HEIGHT+"));");
+        line(b,"        canvas.setBackground(new Color(19, 25, 34));");
+        for(var n:p.nodes())if(n.kind().visible){
+            String v="n_"+n.id();
+            line(b,"        // Design component "+n.id());
+            line(b,"        "+v+".setBorder(BorderFactory.createTitledBorder("+literal(n.title())+"));");
+            line(b,"        "+v+".setBounds("+n.x()+", "+n.y()+", "+n.width()+", "+n.height()+");");
+            line(b,"        canvas.add("+v+");");
+            if(n.kind()==SLIDER)line(b,"        "+v+".addChangeListener(event -> emit_"+n.id()+"());");
+        }
+        line(b,"        frame.setContentPane(new JScrollPane(canvas));");
+        line(b,"        frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);");
+        line(b,"        frame.addWindowListener(new java.awt.event.WindowAdapter() {");
+        line(b,"            public void windowClosed(java.awt.event.WindowEvent e) { trace.close(); }");
+        line(b,"        });");
+        line(b,"        trace.start(); frame.pack(); frame.setLocationByPlatform(true); frame.setVisible(true);");
+        for(var n:p.nodes())if(n.kind()==SLIDER)line(b,"        emit_"+n.id()+"();");
+        line(b,"    }");
+        for(var n:p.nodes()){
+            String id=n.id(),v="n_"+id;
+            if(n.kind()==SLIDER){
+                line(b,"    private void emit_"+id+"() {");
+                line(b,"        try { publish_"+id+"("+v+".getValue()); } catch (RuntimeException ex) { fail_"+id+".activity(); ex.printStackTrace(); }");
+                line(b,"    }");
+            }else{
+                line(b,"    private void accept_"+id+"("+type(n.kind().input)+" value) {");
+                line(b,"        in_"+id+".activity();");
+                line(b,"        try {");
+                switch(n.kind()){
+                    case GAIN -> line(b,"            publish_"+id+"(value * "+n.value()+" / 100.0);");
+                    case OSCILLATOR -> {
+                        line(b,"            // Real shared oscillator: one bounded 1024-frame block, 44.1 kHz.");
+                        line(b,"            var block = NativeTones.mix(1024, Map.of(\"voice\", new NativeTones.Target(value, 0.5, 0.7)), state_"+id+");");
+                        line(b,"            state_"+id+" = block.next();");
+                        line(b,"            publish_"+id+"(block.audio());");
+                    }
+                    case WAVEFORM -> line(b,"            "+v+".setClip(value);");
+                    case NUMBER -> line(b,"            "+v+".setText(String.format(java.util.Locale.ROOT, \"%.2f\", value));");
+                    default -> throw new IllegalStateException();
+                }
+                line(b,"        } catch (RuntimeException ex) { fail_"+id+".activity(); ex.printStackTrace(); }");
+                line(b,"    }");
+            }
+            if(n.kind().output!=null){
+                line(b,"    private void publish_"+id+"("+type(n.kind().output)+" value) {");
+                line(b,"        out_"+id+".activity();");
+                for(var w:p.wires())if(w.from().equals(id)){
+                    line(b,"        wire_"+w.id()+".activity();");
+                    line(b,"        accept_"+w.to()+"(value);");
+                }
+                line(b,"    }");
+            }
+        }
+        line(b,"    private static final class Waveform extends JPanel {");
+        line(b,"        private NativeAudio.Clip clip;");
+        line(b,"        void setClip(NativeAudio.Clip value) { clip = value; repaint(); }");
+        line(b,"        protected void paintComponent(Graphics graphics) {");
+        line(b,"            super.paintComponent(graphics);");
+        line(b,"            if (clip == null || clip.frames() < 2) return;");
+        line(b,"            Graphics2D g = (Graphics2D)graphics.create();");
+        line(b,"            g.setColor(new Color(38, 150, 138));");
+        line(b,"            int w=getWidth(), h=getHeight(), previous=h/2;");
+        line(b,"            for(int x=0;x<w;x++){");
+        line(b,"                int i=(int)((long)x*(clip.frames()-1)/Math.max(1,w-1));");
+        line(b,"                int y=h/2-Math.round(clip.samples()[i*clip.channels()]*h/2);");
+        line(b,"                if(x>0)g.drawLine(x-1,previous,x,y);previous=y;");
+        line(b,"            } g.dispose();");
+        line(b,"        }");
+        line(b,"    }");
+        line(b,"}");
+        return b.toString();
+    }
+    private static String type(BuilderProject.Type type){return type==BuilderProject.Type.NUMBER?"double":"NativeAudio.Clip";}
+    private static void register(StringBuilder b,String name,String id,String kind){
+        line(b,"    private final PortTrace.Port "+name+" = trace.port("+literal(id)+", PortTrace.Kind."+kind+");");
+    }
+}
