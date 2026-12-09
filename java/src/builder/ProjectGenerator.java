@@ -34,13 +34,14 @@ public final class ProjectGenerator {
         StringBuilder b=new StringBuilder();
         line(b,"import javax.swing.*;");line(b,"import java.awt.*;");
         line(b,"import java.util.Map;");line(b,"import builder.PortTrace;");
-        line(b,"import capabilities.NativeAudio;");line(b,"import capabilities.NativeTones;");
+        line(b,"import capabilities.NativeAudio;");line(b,"import capabilities.NativeTones;");line(b,"import builder.CapabilityRegistry;");line(b,"import capabilities.NativeKeflex;");
         line(b,"");
         line(b,"public final class DesignedApp {");
         line(b,"    private final PortTrace trace = PortTrace.fromEnvironment();");
         for(var n:p.nodes()){
             String v="n_"+n.id();
             switch(n.kind()){
+                case KEFLEX -> line(b,"    private final NativeKeflex "+v+" = new NativeKeflex();");
                 case BUTTON -> line(b,"    private final JButton "+v+" = new JButton("+literal(n.title())+");");
                 case CLOCK -> {line(b,"    private long tick_"+n.id()+";");line(b,"    private final Timer timer_"+n.id()+" = new Timer("+n.value()+", event -> emit_"+n.id()+"());");}
                 case SLIDER -> line(b,"    private final JSlider "+v+" = new JSlider(20, 12000, "+n.value()+");");
@@ -98,6 +99,9 @@ public final class ProjectGenerator {
                 line(b,"        in_"+id+".activity();");
                 line(b,"        try {");
                 switch(n.kind()){
+                    case KEFLEX -> line(b,"            "+v+".ingest(Double.toString(value)); publish_"+id+"("+v+".random());");
+                    case PCM_RMS -> line(b,"            publish_"+id+"(CapabilityRegistry.rms(value));");
+                    case PCM_PITCH -> line(b,"            publish_"+id+"(CapabilityRegistry.pitch(value));");
                     case OFFSET -> line(b,"            publish_"+id+"(value + "+n.value()+");");
                     case CUSTOM -> line(b,"            publish_"+id+"(UserFunctions.transform(value));");
                     case GAIN -> line(b,"            publish_"+id+"(value * "+n.value()+" / 100.0);");

@@ -27,6 +27,8 @@ final class DesignPanel extends JPanel {
     private Path path;
     private boolean locked,updating;
     private final JList<BuilderProject.Kind> palette=new JList<>(BuilderProject.Kind.values());
+    private final JTextField search=new JTextField();
+    private final JTextArea card=new JTextArea(7,18);
     private final JTextField title=new JTextField(18);
     private final JSpinner value=new JSpinner(new SpinnerNumberModel(0,0,12000,1));
     private final JLabel detail=new JLabel("Select a component");
@@ -63,9 +65,12 @@ final class DesignPanel extends JPanel {
             if(!locked&&e.getClickCount()==2)addSelected(30+project().nodes().size()*18,40+project().nodes().size()*16);
         }});
         JPanel left=new JPanel(new BorderLayout(4,4));
-        left.add(Theme.caption("Palette · drag to layout"),BorderLayout.NORTH);
+        JPanel searchBox=new JPanel(new BorderLayout(2,2));searchBox.add(Theme.caption("Palette · drag to layout"),BorderLayout.NORTH);searchBox.add(search,BorderLayout.SOUTH);left.add(searchBox,BorderLayout.NORTH);
+        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){public void insertUpdate(javax.swing.event.DocumentEvent e){filterPalette();}public void removeUpdate(javax.swing.event.DocumentEvent e){filterPalette();}public void changedUpdate(javax.swing.event.DocumentEvent e){filterPalette();}});
+        card.setEditable(false);card.setLineWrap(true);card.setWrapStyleWord(true);card.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,12));palette.addListSelectionListener(e->showCard());showCard();
         left.add(new JScrollPane(palette),BorderLayout.CENTER);
-        button(left,"Add component",()->addSelected(30+project().nodes().size()*18,40+project().nodes().size()*16),BorderLayout.SOUTH);
+        JPanel paletteBottom=new JPanel(new BorderLayout());paletteBottom.add(new JScrollPane(card),BorderLayout.CENTER);
+        button(paletteBottom,"Add component",()->addSelected(30+project().nodes().size()*18,40+project().nodes().size()*16),BorderLayout.SOUTH);left.add(paletteBottom,BorderLayout.SOUTH);
         left.setPreferredSize(new Dimension(205,200));
         views.addTab("Layout",new JScrollPane(canvas));views.addTab("Wiring",new JScrollPane(wiring));
         JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,left,views);split.setDividerLocation(205);add(split,BorderLayout.CENTER);
@@ -83,6 +88,17 @@ final class DesignPanel extends JPanel {
             if(locked||KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof javax.swing.text.JTextComponent)return;
             try{task.run();}catch(Exception ex){status.accept(ex.getMessage());}
         }});
+    }
+    private void filterPalette(){
+        String query=search.getText().toLowerCase(Locale.ROOT);
+        palette.setListData(Arrays.stream(BuilderProject.Kind.values()).filter(k->(k.description+" "+CapabilityRegistry.card(k)).toLowerCase(Locale.ROOT).contains(query)).toArray(BuilderProject.Kind[]::new));
+        if(palette.getModel().getSize()>0)palette.setSelectedIndex(0);else showCard();
+    }
+    private void showCard(){
+        var kind=palette.getSelectedValue();
+        if(kind==null){card.setText("");return;}
+        var c=CapabilityRegistry.card(kind);
+        card.setText(c.category()+" · "+c.symbol()+"\n"+c.summary()+"\n"+c.timing()+"\n"+c.configuration()+"\nOutput: "+c.output());card.setCaretPosition(0);
     }
     void showWiring(){views.setSelectedIndex(1);}
     BuilderProject project(){return history.current();}
