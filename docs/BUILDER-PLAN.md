@@ -79,3 +79,5 @@ Module/registry slice: nested organizational groups with real crossing-edge boun
 B04 initial experiment bench: curated native methods with bounded editable inputs, compiled child, retained class state, reset and observable results. Full capability inventory, arbitrary trusted method harnesses, saved experiments and module integration remain open.
 
 B05 initial timing/lens slice: completion metrics, actual observation replay, configurable afterglow and filtered wiring perspectives. Explicit worker scheduling, delays, named intent links and complete timeline metrics remain open.
+
+B05 bounded scheduling: per-node serial mailboxes, worker and delay boundaries, EDT presentation and real overflow/wait traces. Feedback topology, configurable queue policies, full runtime verification and B07 remain open.

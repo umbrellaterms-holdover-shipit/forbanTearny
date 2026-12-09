@@ -18,6 +18,8 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires,List
         BUTTON(null,Type.NUMBER,"Button · emit value",true,1),
         CONSTANT(null,Type.NUMBER,"Constant",false,220),
         CLOCK(null,Type.NUMBER,"Clock · tick count",false,250),
+        WORKER(Type.NUMBER,Type.NUMBER,"Worker boundary",false,0),
+        DELAY(Type.NUMBER,Type.NUMBER,"Delay · milliseconds",false,250),
         OFFSET(Type.NUMBER,Type.NUMBER,"Add offset",false,20),
         KEFLEX(Type.NUMBER,Type.NUMBER,"Keflex · ingest and draw",false,0),
         PCM_RMS(Type.PCM,Type.NUMBER,"PCM · RMS amplitude",false,0),
@@ -41,7 +43,7 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires,List
             checkId(id);Objects.requireNonNull(kind);checkTitle(title);
             if(x<0||y<0||width<60||height<38||width>WIDTH||height>HEIGHT||x>WIDTH-width||y>HEIGHT-height)
                 throw new IllegalArgumentException("Component outside design canvas");
-            if(kind==Kind.SLIDER&&(value<20||value>12000)||kind==Kind.GAIN&&(value<0||value>1000)||kind==Kind.CLOCK&&(value<20||value>10000)||value<0||value>12000)
+            if(kind==Kind.SLIDER&&(value<20||value>12000)||kind==Kind.GAIN&&(value<0||value>1000)||(kind==Kind.CLOCK||kind==Kind.DELAY)&&(value<20||value>10000)||value<0||value>12000)
                 throw new IllegalArgumentException("Value outside allowed range");
         }
         public Node move(int x,int y){return new Node(id,kind,title,Math.max(0,Math.min(WIDTH-width,x)),Math.max(0,Math.min(HEIGHT-height,y)),width,height,value);}

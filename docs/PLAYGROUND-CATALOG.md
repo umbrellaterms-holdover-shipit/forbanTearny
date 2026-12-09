@@ -335,3 +335,5 @@ Builder function laboratory: explicit recipes for NativeKeflex, NativeTones, Nat
 ExperimentFixture saves bounded explicit call sequences and observed expected results, replays in fresh child, reports first mismatch. User-entered data remains local and is saved only by deliberate action.
 
 Builder timing: TracePlayback immutable bounded aggregate observations, TimelinePanel local history replay and step; PortTrace completion timings are inclusive wall durations. WiringLayers filters the same typed graph by data/audio/time/event/state/presentation. Not new execution modes.
+
+Builder execution: ExecutionPolicy and DispatchQueue define bounded serial worker/EDT/delayed lanes. Worker and Delay are numeric pass-through nodes; computational operations execute serially per instance away from EDT; visible sinks update on EDT. Queue signals expose admitted, dropped, processed and wait durations. No real-time audio guarantee or feedback loops yet.

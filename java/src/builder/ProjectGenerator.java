@@ -33,11 +33,13 @@ public final class ProjectGenerator {
     public static String generate(BuilderProject p){
         StringBuilder b=new StringBuilder();
         line(b,"import javax.swing.*;");line(b,"import java.awt.*;");
-        line(b,"import java.util.Map;");line(b,"import builder.PortTrace;");
+        line(b,"import java.util.Map;");line(b,"import builder.PortTrace;");line(b,"import builder.DispatchQueue;");line(b,"import java.util.concurrent.*;");
         line(b,"import capabilities.NativeAudio;");line(b,"import capabilities.NativeTones;");line(b,"import builder.CapabilityRegistry;");if(p.nodes().stream().anyMatch(n->n.kind()==KEFLEX))line(b,"import capabilities.NativeKeflex;");
         line(b,"");
         line(b,"public final class DesignedApp {");
         line(b,"    private final PortTrace trace = PortTrace.fromEnvironment();");
+        line(b,"    private volatile boolean closing;");
+        line(b,"    private final ScheduledThreadPoolExecutor workers = new ScheduledThreadPoolExecutor(2, task -> { Thread t = new Thread(task, \"builder-worker\"); t.setDaemon(true); return t; });");
         for(var n:p.nodes()){
             String v="n_"+n.id();
             switch(n.kind()){
@@ -54,9 +56,24 @@ public final class ProjectGenerator {
             if(n.kind().output!=null)register(b,"out_"+n.id(),n.out(),"PRODUCED");
             register(b,"fail_"+n.id(),n.fail(),"FAILED");
             register(b,"completed_"+n.id(),n.id()+".completed","COMPLETED");
+            if(ExecutionPolicy.queued(n.kind())){
+                register(b,"queued_"+n.id(),n.id()+".queued","QUEUED");
+                register(b,"dropped_"+n.id(),n.id()+".dropped","DROPPED");
+                register(b,"wait_"+n.id(),n.id()+".queueWait","COMPLETED");
+            }
         }
         for(var w:p.wires())register(b,"wire_"+w.id(),w.port(),"SENT");
         for(var boundary:p.boundaries())register(b,boundaryVariable(boundary),boundary.port(),boundary.input()?"ACCEPTED":"PRODUCED");
+        for(var n:p.nodes())if(ExecutionPolicy.queued(n.kind())){
+            String id=n.id(),generic=n.kind().input==BuilderProject.Type.NUMBER?"Double":"NativeAudio.Clip";
+            String executor=switch(ExecutionPolicy.lane(n.kind())){
+                case WORKER -> "workers";
+                case DELAY -> "task -> workers.schedule(task, "+n.value()+", TimeUnit.MILLISECONDS)";
+                case EDT -> "SwingUtilities::invokeLater";
+                default -> throw new IllegalStateException();
+            };
+            line(b,"    private final DispatchQueue<"+generic+"> queue_"+id+" = new DispatchQueue<>("+ExecutionPolicy.capacity(n.kind())+", "+executor+", this::process_"+id+", queued_"+id+", dropped_"+id+", wait_"+id+");");
+        }
         line(b,"    public static void main(String[] args) { SwingUtilities.invokeLater(() -> new DesignedApp().open()); }");
         line(b,"    private void open() {");
         line(b,"        JFrame frame = new JFrame("+literal(p.title())+");");
@@ -78,6 +95,9 @@ public final class ProjectGenerator {
         line(b,"        frame.addWindowListener(new java.awt.event.WindowAdapter() {");
         line(b,"            public void windowClosed(java.awt.event.WindowEvent e) {");
         for(var n:p.nodes())if(n.kind()==CLOCK)line(b,"                timer_"+n.id()+".stop();");
+        line(b,"                closing = true;");
+        for(var n:p.nodes())if(ExecutionPolicy.queued(n.kind()))line(b,"                queue_"+n.id()+".close();");
+        line(b,"                workers.shutdownNow();");
         line(b,"                trace.close();");line(b,"            }");
         line(b,"        });");
         line(b,"        trace.start(); frame.pack(); frame.setLocationByPlatform(true); frame.setVisible(true);");
@@ -99,13 +119,21 @@ public final class ProjectGenerator {
                 line(b,"    }");
             }else{
                 line(b,"    private void accept_"+id+"("+type(n.kind().input)+" value) {");
+                if(ExecutionPolicy.queued(n.kind())){
+                    line(b,"        if (!closing) queue_"+id+".offer(value);");
+                    line(b,"    }");
+                    line(b,"    private void process_"+id+"("+type(n.kind().input)+" value) {");
+                }
+                line(b,"        if (closing) return;");
                 line(b,"        in_"+id+".activity();");
+                for(var w:p.wires())if(w.to().equals(id))for(var boundary:p.boundaries())if(boundary.wireId().equals(w.id())&&boundary.input())line(b,"        "+boundaryVariable(boundary)+".activity();");
                 line(b,"        long began = System.nanoTime();");
                 line(b,"        try {");
                 switch(n.kind()){
                     case KEFLEX -> line(b,"            "+v+".ingest(Double.toString(value)); publish_"+id+"("+v+".random());");
                     case PCM_RMS -> line(b,"            publish_"+id+"(CapabilityRegistry.rms(value));");
                     case PCM_PITCH -> line(b,"            publish_"+id+"(CapabilityRegistry.pitch(value));");
+                    case WORKER,DELAY -> line(b,"            publish_"+id+"(value);");
                     case OFFSET -> line(b,"            publish_"+id+"(value + "+n.value()+");");
                     case CUSTOM -> line(b,"            publish_"+id+"(UserFunctions.transform(value));");
                     case GAIN -> line(b,"            publish_"+id+"(value * "+n.value()+" / 100.0);");
@@ -124,11 +152,11 @@ public final class ProjectGenerator {
             }
             if(n.kind().output!=null){
                 line(b,"    private void publish_"+id+"("+type(n.kind().output)+" value) {");
+                line(b,"        if (closing) return;");
                 line(b,"        out_"+id+".activity();");
                 for(var w:p.wires())if(w.from().equals(id)){
                     line(b,"        wire_"+w.id()+".activity();");
                     for(var boundary:p.boundaries())if(boundary.wireId().equals(w.id())&&!boundary.input())line(b,"        "+boundaryVariable(boundary)+".activity();");
-                    for(var boundary:p.boundaries())if(boundary.wireId().equals(w.id())&&boundary.input())line(b,"        "+boundaryVariable(boundary)+".activity();");
                     line(b,"        accept_"+w.to()+"(value);");
                 }
                 line(b,"    }");

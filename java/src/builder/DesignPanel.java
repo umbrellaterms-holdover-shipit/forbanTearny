@@ -186,7 +186,7 @@ final class DesignPanel extends JPanel {
         title.setText(n==null?"":n.title());
         value.setValue(n==null?0:n.value());
         title.setEnabled(!locked&&n!=null);
-        value.setEnabled(!locked&&n!=null&&switch(n.kind()){case SLIDER,GAIN,BUTTON,CONSTANT,CLOCK,OFFSET->true;default->false;});
+        value.setEnabled(!locked&&n!=null&&switch(n.kind()){case SLIDER,GAIN,BUTTON,CONSTANT,CLOCK,OFFSET,DELAY->true;default->false;});
         detail.setText(n==null?(selectionIds.isEmpty()?"Select a component":selectionIds.size()+" selected"):n.kind().description);
         for(var b:actions)b.setEnabled(!locked);
         if(undo!=null)undo.setEnabled(!locked&&history.canUndo());
@@ -361,13 +361,13 @@ final class DesignPanel extends JPanel {
         }
     }
     private final class Wiring extends JPanel {
-        private static final int W=180,H=100,GAP=75;
+        private static final int W=180,H=158,GAP=75;
         Wiring(){
             setBackground(Theme.FIELD);
             addMouseListener(new MouseAdapter(){public void mousePressed(MouseEvent e){handle(e);}});
         }
-        @Override public Dimension getPreferredSize(){return new Dimension(3*(W+GAP)+25,Math.max(340,((project().nodes().size()+2)/3)*155+65));}
-        Rectangle bounds(int i){return new Rectangle(25+(i%3)*(W+GAP),50+(i/3)*155,W,H);}
+        @Override public Dimension getPreferredSize(){return new Dimension(3*(W+GAP)+25,Math.max(340,((project().nodes().size()+2)/3)*210+65));}
+        Rectangle bounds(int i){return new Rectangle(25+(i%3)*(W+GAP),50+(i/3)*210,W,H);}
         Point in(int i){Rectangle r=bounds(i);return new Point(r.x,r.y+48);}
         Point out(int i){Rectangle r=bounds(i);return new Point(r.x+r.width,r.y+48);}
         Point failure(int i){Rectangle r=bounds(i);return new Point(r.x+r.width,r.y+78);}
@@ -387,6 +387,11 @@ final class DesignPanel extends JPanel {
                 }
                 if(failure(i).distance(e.getPoint())<13){inspect.accept(n.fail());return;}
                 Rectangle r=bounds(i);if(new Point(r.x,r.y+78).distance(e.getPoint())<13){inspect.accept(n.id()+".completed");return;}
+                if(ExecutionPolicy.queued(n.kind())){
+                    if(new Point(r.x,r.y+108).distance(e.getPoint())<13){inspect.accept(n.id()+".queued");return;}
+                    if(new Point(r.x+r.width,r.y+108).distance(e.getPoint())<13){inspect.accept(n.id()+".dropped");return;}
+                    if(new Point(r.x,r.y+137).distance(e.getPoint())<13){inspect.accept(n.id()+".queueWait");return;}
+                }
                 if(bounds(i).contains(e.getPoint())){if(!locked)select(n.id(),e.isShiftDown());return;}
             }
             Set<String> shown=WiringLayers.edges(project(),(WiringLayers.Layer)layer.getSelectedItem());
@@ -434,6 +439,11 @@ final class DesignPanel extends JPanel {
                 if(n.kind().output!=null){String t=n.kind().output.name();g.drawString(t,r.x+r.width-10-g.getFontMetrics().stringWidth(t),r.y+62);port(g,out(i),n.out(),n.id().equals(wireFrom),false);}
                 g.setColor(Theme.MUTED);g.drawString("failure",r.x+r.width-49,r.y+82);port(g,failure(i),n.fail(),false,true);
                 port(g,new Point(r.x,r.y+78),n.id()+".completed",false,false);g.setColor(Theme.MUTED);g.drawString("done",r.x+10,r.y+82);
+                if(ExecutionPolicy.queued(n.kind())){
+                    port(g,new Point(r.x,r.y+108),n.id()+".queued",false,false);g.setColor(Theme.MUTED);g.drawString("queued",r.x+10,r.y+112);
+                    port(g,new Point(r.x+r.width,r.y+108),n.id()+".dropped",false,true);g.setColor(Theme.MUTED);g.drawString("drop",r.x+r.width-35,r.y+112);
+                    port(g,new Point(r.x,r.y+137),n.id()+".queueWait",false,false);g.setColor(Theme.MUTED);g.drawString("wait · "+ExecutionPolicy.description(n.kind()),r.x+10,r.y+141);
+                }else{g.setColor(Theme.MUTED);g.drawString(ExecutionPolicy.description(n.kind()),r.x+10,r.y+141);}
             }g.dispose();
         }
     }

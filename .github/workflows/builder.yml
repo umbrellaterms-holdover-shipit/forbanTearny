@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           export LC_ALL=C.UTF-8
-          for test in BuilderSmoke B01Checks LocalBuildCheck ProjectDesignTest ProjectFolderTest CapabilityRegistryTest ModuleTest ExperimentTest TracePlaybackTest; do
+          for test in BuilderSmoke B01Checks LocalBuildCheck ProjectDesignTest ProjectFolderTest CapabilityRegistryTest ModuleTest ExperimentTest TracePlaybackTest SchedulingTest; do
             "$JAVA_HOME_21_X64/bin/java" -Djava.awt.headless=true -cp "$RUNNER_TEMP/builder" "builder.$test"
           done
       - name: Run real generated Swing child with virtual display when available
@@ -39,6 +39,7 @@ jobs:
           if command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
             xvfb-run -a "$JAVA_HOME_21_X64/bin/java" -cp "$RUNNER_TEMP/builder" builder.ProjectDesignTest
             xvfb-run -a "$JAVA_HOME_21_X64/bin/java" -cp "$RUNNER_TEMP/builder" builder.ModuleTest
+            xvfb-run -a "$JAVA_HOME_21_X64/bin/java" -cp "$RUNNER_TEMP/builder" builder.SchedulingTest
           else
             echo "Virtual display unavailable; generated GUI run unverified"
           fi

@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Runtime-only port counters. No payloads, network, or Swing dependencies. */
 public final class PortTrace implements AutoCloseable {
     public static final String PREFIX = "BUILDER_TRACE";
-    public enum Kind { PRODUCED, SENT, ACCEPTED, FAILED, DROPPED, COMPLETED }
+    public enum Kind { PRODUCED, SENT, ACCEPTED, FAILED, DROPPED, COMPLETED, QUEUED }
     public record Snapshot(String id, Kind kind, long count, long lastNanos,long durationNanos,long maxDurationNanos) {}
     public static final class Port {
         private final String id;
