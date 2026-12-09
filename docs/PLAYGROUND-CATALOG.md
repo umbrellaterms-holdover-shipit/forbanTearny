@@ -333,3 +333,5 @@ Nested groups are persisted and crossing edges have independent boundary traces;
 Builder function laboratory: explicit recipes for NativeKeflex, NativeTones, NativeSignal, NativeFft, NeuralKernels, TextTokens and AudioMath; separate compiled child preserves state until reset. Bounded text/arrays and output plots, no audio playback or external resources. See ExperimentCatalog for signatures and limits.
 
 ExperimentFixture saves bounded explicit call sequences and observed expected results, replays in fresh child, reports first mismatch. User-entered data remains local and is saved only by deliberate action.
+
+Builder timing: TracePlayback immutable bounded aggregate observations, TimelinePanel local history replay and step; PortTrace completion timings are inclusive wall durations. WiringLayers filters the same typed graph by data/audio/time/event/state/presentation. Not new execution modes.

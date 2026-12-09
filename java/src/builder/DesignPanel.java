@@ -35,6 +35,8 @@ final class DesignPanel extends JPanel {
     private final JLabel detail=new JLabel("Select a component");
     private final Canvas canvas=new Canvas();
     private final Wiring wiring=new Wiring();
+    private final JComboBox<WiringLayers.Layer> layer=new JComboBox<>(WiringLayers.Layer.values());
+    private final JSlider persistence=new JSlider(100,3000,300);
     private final JTabbedPane views=new JTabbedPane();
     private final ModulePanel modules=new ModulePanel();
     private final List<AbstractButton> actions=new ArrayList<>();
@@ -76,7 +78,9 @@ final class DesignPanel extends JPanel {
         JPanel paletteActions=new JPanel(new GridLayout(0,1));button(paletteActions,"Add component",()->addSelected(30+project().nodes().size()*18,40+project().nodes().size()*16));
         button(paletteActions,"Experiment",()->{var kind=palette.getSelectedValue();experiment.accept(kind==null?null:ExperimentCatalog.forKind(kind));});paletteBottom.add(paletteActions,BorderLayout.SOUTH);left.add(paletteBottom,BorderLayout.SOUTH);
         left.setPreferredSize(new Dimension(205,200));
-        views.addTab("Layout",new JScrollPane(canvas));views.addTab("Wiring",new JScrollPane(wiring));views.addTab("Modules",modules);
+        views.addTab("Layout",new JScrollPane(canvas));JPanel wiringView=new JPanel(new BorderLayout());JPanel lenses=Theme.row();lenses.add(new JLabel("Layer"));lenses.add(layer);lenses.add(new JLabel("Afterglow (ms)"));persistence.setPreferredSize(new Dimension(110,25));lenses.add(persistence);wiringView.add(lenses,BorderLayout.NORTH);wiringView.add(new JScrollPane(wiring),BorderLayout.CENTER);
+        layer.addActionListener(e->{wiring.repaint();UsageTelemetry.nativeOperation(owner,"builder-layer",false,true,0);});persistence.addChangeListener(e->{wiring.repaint();if(!persistence.getValueIsAdjusting())UsageTelemetry.nativeOperation(owner,"builder-afterglow",false,true,0);});
+        views.addTab("Wiring",wiringView);views.addTab("Modules",modules);
         JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,left,views);split.setDividerLocation(205);add(split,BorderLayout.CENTER);
         JPanel props=Theme.row();props.add(detail);props.add(new JLabel("Name"));props.add(title);props.add(new JLabel("Value"));props.add(value);
         button(props,"Apply properties",this::applyProperties);add(props,BorderLayout.SOUTH);
@@ -346,7 +350,7 @@ final class DesignPanel extends JPanel {
                 g.drawString(group==null?"Group components to create a module":group.title(),15,28);
                 g.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,12));g.setColor(Theme.MUTED);g.drawString("Observed boundary nodepoints · click to inspect",15,48);
                 int y=80;for(var b:boundaries()){
-                    var reading=snapshot.get(b.port());double glow=reading==null||reading.count()==0?0:Math.exp(-Math.max(0,snapshotNanos-reading.receivedNanos())/300_000_000.0);
+                    var reading=snapshot.get(b.port());double glow=reading==null||reading.count()==0?0:Math.exp(-Math.max(0,snapshotNanos-reading.receivedNanos())/(persistence.getValue()*1_000_000.0));
                     Color c=Theme.ACCENT;if(glow>.02){int radius=(int)(7+12*glow);g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),(int)(100*glow)));g.fillOval(22-radius,y-radius,radius*2,radius*2);}
                     g.setColor(glow>.1?c:Theme.MUTED);g.fillOval(17,y-5,10,10);
                     var wire=project().wires().stream().filter(w->w.id().equals(b.wireId())).findFirst().orElseThrow();
@@ -382,9 +386,12 @@ final class DesignPanel extends JPanel {
                     return;
                 }
                 if(failure(i).distance(e.getPoint())<13){inspect.accept(n.fail());return;}
+                Rectangle r=bounds(i);if(new Point(r.x,r.y+78).distance(e.getPoint())<13){inspect.accept(n.id()+".completed");return;}
                 if(bounds(i).contains(e.getPoint())){if(!locked)select(n.id(),e.isShiftDown());return;}
             }
+            Set<String> shown=WiringLayers.edges(project(),(WiringLayers.Layer)layer.getSelectedItem());
             for(var w:project().wires()){
+                if(!shown.contains(w.id()))continue;
                 int a=index(w.from()),b=index(w.to());
                 if(a<0||b<0)continue;
                 Point p=out(a),q=in(b);
@@ -397,7 +404,7 @@ final class DesignPanel extends JPanel {
             wireFrom=null;if(!locked)select(null);repaint();
         }
         double glow(String id){
-            var r=snapshot.get(id);return r==null||r.count()==0?0:Math.exp(-Math.max(0,snapshotNanos-r.receivedNanos())/300_000_000.0);
+            var r=snapshot.get(id);return r==null||r.count()==0?0:Math.exp(-Math.max(0,snapshotNanos-r.receivedNanos())/(persistence.getValue()*1_000_000.0));
         }
         void port(Graphics2D g,Point p,String id,boolean pending,boolean error){
             double a=glow(id);Color c=error?new Color(255,126,115):Theme.ACCENT;
@@ -407,7 +414,9 @@ final class DesignPanel extends JPanel {
         protected void paintComponent(Graphics graphics){
             super.paintComponent(graphics);Graphics2D g=(Graphics2D)graphics.create();g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.setColor(Theme.MUTED);g.drawString(locked?"Live graph · click ports to inspect":"Click output → input to connect · right-click wire midpoint to remove",15,23);
+            Set<String> shown=WiringLayers.edges(project(),(WiringLayers.Layer)layer.getSelectedItem());
             for(var w:project().wires()){
+                if(!shown.contains(w.id()))continue;
                 Point a=out(index(w.from())),b=in(index(w.to()));double light=glow(w.port());
                 g.setColor(light>.1?Theme.ACCENT:Theme.BORDER);g.setStroke(new BasicStroke((float)(1.5+2*light)));
                 g.draw(new CubicCurve2D.Double(a.x,a.y,(a.x+b.x)/2.0,a.y,(a.x+b.x)/2.0,b.y,b.x,b.y));
@@ -424,6 +433,7 @@ final class DesignPanel extends JPanel {
                 if(n.kind().input!=null){g.drawString(n.kind().input.name(),r.x+10,r.y+43);port(g,in(i),n.in(),false,false);}
                 if(n.kind().output!=null){String t=n.kind().output.name();g.drawString(t,r.x+r.width-10-g.getFontMetrics().stringWidth(t),r.y+62);port(g,out(i),n.out(),n.id().equals(wireFrom),false);}
                 g.setColor(Theme.MUTED);g.drawString("failure",r.x+r.width-49,r.y+82);port(g,failure(i),n.fail(),false,true);
+                port(g,new Point(r.x,r.y+78),n.id()+".completed",false,false);g.setColor(Theme.MUTED);g.drawString("done",r.x+10,r.y+82);
             }g.dispose();
         }
     }

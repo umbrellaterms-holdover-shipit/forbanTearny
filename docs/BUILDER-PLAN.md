@@ -77,3 +77,5 @@ Next visual increment: project folders with guarded generated files and handwrit
 Module/registry slice: nested organizational groups with real crossing-edge boundary instrumentation, copied IDs and Modules inspection; searchable curated capability cards and three real data operations. Full nested module encapsulation, public port naming and function laboratory remain open.
 
 B04 initial experiment bench: curated native methods with bounded editable inputs, compiled child, retained class state, reset and observable results. Full capability inventory, arbitrary trusted method harnesses, saved experiments and module integration remain open.
+
+B05 initial timing/lens slice: completion metrics, actual observation replay, configurable afterglow and filtered wiring perspectives. Explicit worker scheduling, delays, named intent links and complete timeline metrics remain open.

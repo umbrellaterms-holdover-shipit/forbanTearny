@@ -34,11 +34,13 @@ public final class BuilderWindow {
         final JCheckBox traceEnabled=new JCheckBox("Trace enabled",true),freeze=new JCheckBox("Freeze display");
         final DefaultListModel<CompilerDiagnostics.Entry> diagnosticModel=new DefaultListModel<>();
         final JList<CompilerDiagnostics.Entry> diagnostics=new JList<>(diagnosticModel);
-        final DefaultTableModel portModel=new DefaultTableModel(new String[]{"Port / edge","Kind","Count","Approx. Hz","Last activity (ms)"},0){
+        final DefaultTableModel portModel=new DefaultTableModel(new String[]{"Port / edge","Kind","Count","Approx. Hz","Last activity (ms)","Last duration (ms)","Max duration (ms)"},0){
             @Override public boolean isCellEditable(int row,int col){return false;}
         };
         final JTable ports=new JTable(portModel);
         JTabbedPane tabs,workspace;
+        TimelinePanel timeline;
+        boolean replaying;
         DesignPanel design;
         boolean visual=true;
         String lastGoodSource="",lastGoodFile="";
@@ -59,6 +61,7 @@ public final class BuilderWindow {
             traceEnabled.addActionListener(e->UsageTelemetry.nativeOperation(frame,"builder-trace",false,true,0));
             freeze.addActionListener(e->{
                 graph.frozen=freeze.isSelected();
+                if(!freeze.isSelected()&&replaying){replaying=false;timeline.live();}
                 UsageTelemetry.nativeOperation(frame,"builder-freeze",false,true,0);
             });
             stop=Theme.action("Stop",this::stop);
@@ -72,6 +75,8 @@ public final class BuilderWindow {
             tabs.addTab("Compiler / process output",new JScrollPane(console));
             tabs.addTab("Diagnostics",new JScrollPane(diagnostics));
             tabs.addTab("Ports",new JScrollPane(ports));
+            timeline=new TimelinePanel(frame,()->model,this::replayFrame,()->{replaying=false;freeze.setSelected(false);graph.frozen=false;displayed=Map.of();refresh();});
+            tabs.addTab("Timing / replay",timeline);
             ports.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             diagnostics.addListSelectionListener(e->{if(!e.getValueIsAdjusting())jumpToDiagnostic();});
             graph.onSelect=id->{
@@ -82,7 +87,7 @@ public final class BuilderWindow {
                 UsageTelemetry.nativeOperation(frame,"builder-inspect",false,true,0);
             };
             design=new DesignPanel(frame,p->{
-                if(visual){model=null;graph.model=null;displayed=Map.of();portModel.setRowCount(0);graph.snapshot=Map.of();design.setSnapshot(Map.of(),0);
+                if(visual){replaying=false;freeze.setSelected(false);graph.frozen=false;timeline.clear();model=null;graph.model=null;displayed=Map.of();portModel.setRowCount(0);graph.snapshot=Map.of();design.setSnapshot(Map.of(),0);
                     source.setText(ProjectGenerator.generate(p));source.setCaretPosition(0);
                     status.setText(p.missingInputs().isEmpty()?"Design ready to build.":"Connect required inputs before building.");}
                 updateRunLast();
@@ -97,7 +102,7 @@ public final class BuilderWindow {
                 source.setEditable(!visual);
                 source.setText(visual?ProjectGenerator.generate(design.project()):BuilderExample.SOURCE);
                 source.setCaretPosition(0);updateRunLast();
-                model=null;displayed=Map.of();portModel.setRowCount(0);graph.snapshot=Map.of();design.setSnapshot(Map.of(),0);
+                replaying=false;freeze.setSelected(false);graph.frozen=false;timeline.clear();model=null;displayed=Map.of();portModel.setRowCount(0);graph.snapshot=Map.of();design.setSnapshot(Map.of(),0);
                 status.setText(visual?"Design an application, then build and run.":"Editable compiler / trace example.");
             });
             JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,workspace,tabs);
@@ -109,7 +114,7 @@ public final class BuilderWindow {
             frame.addWindowListener(new WindowAdapter(){
                 @Override public void windowClosing(WindowEvent e){if(design.confirmDiscard())frame.dispose();}
                 @Override public void windowClosed(WindowEvent e){
-                closed=true;refresh.stop();JavaBuild.Control c=control;if(c!=null)c.cancel();worker.shutdownNow();
+                closed=true;refresh.stop();timeline.clear();JavaBuild.Control c=control;if(c!=null)c.cancel();worker.shutdownNow();
             }});
             frame.setVisible(true);refresh.start();
         }
@@ -160,7 +165,7 @@ public final class BuilderWindow {
             JavaBuild.Build prior=lastGood;
             Path compiler=selectedJavac;
             boolean tracing=traceEnabled.isSelected();
-            freeze.setSelected(false);graph.frozen=false;
+            freeze.setSelected(false);graph.frozen=false;replaying=false;timeline.clear();
             displayed=Map.of();portModel.setRowCount(0);
             var task=new JavaBuild.Control();control=task;
             String token=UUID.randomUUID().toString().replace("-","");
@@ -214,15 +219,28 @@ public final class BuilderWindow {
             JavaBuild.Control c=control;
             if(c!=null){c.cancel();status.setText("Stopping…");stop.setEnabled(false);UsageTelemetry.nativeOperation(frame,"builder-stop",false,true,0);}
         }
+        static String durationText(long n){return n<0?"—":String.format(Locale.ROOT,"%.3f",n/1e6);}
+        void replayFrame(TracePlayback.Frame frame){
+            replaying=true;freeze.setSelected(true);graph.frozen=true;
+            graph.snapshot=frame.readings();graph.snapshotNanos=frame.now();design.setSnapshot(graph.snapshot,frame.now());graph.repaint();
+            displayed=Map.of();portModel.setRowCount(0);
+            frame.readings().forEach((id,r)->{
+                var timing=frame.timing().get(id);
+                portModel.addRow(new Object[]{id,r.kind(),r.count(),"—",r.count()==0?"—":r.nanos()/1_000_000,timing==null?"—":durationText(timing.lastNanos()),timing==null?"—":durationText(timing.maxNanos())});
+            });
+        }
         void refresh(){
+            timeline.checkSource();
+            if(replaying&&!freeze.isSelected())replaying=false;
             if(!freeze.isSelected()){
                 var next=model==null?Map.<String,TraceModel.PortDetail>of():model.details();
                 if(!next.equals(displayed)){
                     String selected=ports.getSelectedRow()<0?null:String.valueOf(portModel.getValueAt(ports.getSelectedRow(),0));
                     displayed=next;portModel.setRowCount(0);
+                    var timings=model==null?Map.<String,TraceModel.Timing>of():model.timing();
                     next.forEach((id,d)->{
                         var r=d.reading();
-                        portModel.addRow(new Object[]{id,r.kind(),r.count(),Double.isNaN(d.approximateRate())?"—":String.format(Locale.ROOT,"%.1f",d.approximateRate()),r.count()==0?"—":r.nanos()/1_000_000});
+                        portModel.addRow(new Object[]{id,r.kind(),r.count(),Double.isNaN(d.approximateRate())?"—":String.format(Locale.ROOT,"%.1f",d.approximateRate()),r.count()==0?"—":r.nanos()/1_000_000,timings.containsKey(id)?durationText(timings.get(id).lastNanos()):"—",timings.containsKey(id)?durationText(timings.get(id).maxNanos()):"—"});
                     });
                     if(selected!=null)for(int i=0;i<portModel.getRowCount();i++)if(selected.equals(portModel.getValueAt(i,0))){ports.setRowSelectionInterval(i,i);break;}
                 }

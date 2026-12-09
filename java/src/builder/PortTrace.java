@@ -7,14 +7,15 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Runtime-only port counters. No payloads, network, or Swing dependencies. */
 public final class PortTrace implements AutoCloseable {
     public static final String PREFIX = "BUILDER_TRACE";
-    public enum Kind { PRODUCED, SENT, ACCEPTED, FAILED, DROPPED }
-    public record Snapshot(String id, Kind kind, long count, long lastNanos) {}
+    public enum Kind { PRODUCED, SENT, ACCEPTED, FAILED, DROPPED, COMPLETED }
+    public record Snapshot(String id, Kind kind, long count, long lastNanos,long durationNanos,long maxDurationNanos) {}
     public static final class Port {
         private final String id;
         private final Kind kind;
         private final AtomicLong count = new AtomicLong(), last = new AtomicLong();
         private final long origin;
         private final boolean enabled;
+        private final AtomicLong duration=new AtomicLong(-1),maxDuration=new AtomicLong(-1);
         private Port(String id, Kind kind, long origin, boolean enabled) {
             this.id=id; this.kind=kind; this.origin=origin; this.enabled=enabled;
         }
@@ -23,7 +24,13 @@ public final class PortTrace implements AutoCloseable {
             last.accumulateAndGet(System.nanoTime()-origin, Math::max);
             count.incrementAndGet();
         }
-        public Snapshot snapshot() { return new Snapshot(id,kind,count.get(),last.get()); }
+        /** Timed completion of an operation; last and max duration are aggregate observations. */
+        public void completed(long elapsedNanos){
+            if(!enabled)return;
+            long elapsed=Math.max(0,elapsedNanos);
+            duration.set(elapsed);maxDuration.accumulateAndGet(elapsed,Math::max);activity();
+        }
+        public Snapshot snapshot() { return new Snapshot(id,kind,count.get(),last.get(),duration.get(),maxDuration.get()); }
     }
     private final Map<String,Port> ports = new LinkedHashMap<>();
     private final String token;
@@ -73,7 +80,7 @@ public final class PortTrace implements AutoCloseable {
             Snapshot s=list[i].snapshot();
             if(s.count()==previous[i]) continue;
             previous[i]=s.count();
-            stream.println(PREFIX+" "+token+" "+(++sequence)+" "+s.id()+" "+s.kind()+" "+s.count()+" "+s.lastNanos());
+            stream.println(PREFIX+" "+token+" "+(++sequence)+" "+s.id()+" "+s.kind()+" "+s.count()+" "+s.lastNanos()+" "+s.durationNanos()+" "+s.maxDurationNanos());
         }
         stream.flush();
     }

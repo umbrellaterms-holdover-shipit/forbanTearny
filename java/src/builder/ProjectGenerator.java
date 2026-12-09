@@ -53,6 +53,7 @@ public final class ProjectGenerator {
             if(n.kind().input!=null)register(b,"in_"+n.id(),n.in(),"ACCEPTED");
             if(n.kind().output!=null)register(b,"out_"+n.id(),n.out(),"PRODUCED");
             register(b,"fail_"+n.id(),n.fail(),"FAILED");
+            register(b,"completed_"+n.id(),n.id()+".completed","COMPLETED");
         }
         for(var w:p.wires())register(b,"wire_"+w.id(),w.port(),"SENT");
         for(var boundary:p.boundaries())register(b,boundaryVariable(boundary),boundary.port(),boundary.input()?"ACCEPTED":"PRODUCED");
@@ -93,11 +94,13 @@ public final class ProjectGenerator {
                     default -> throw new IllegalStateException();
                 };
                 line(b,"    private void emit_"+id+"() {");
-                line(b,"        try { publish_"+id+"("+expression+"); } catch (RuntimeException ex) { fail_"+id+".activity(); ex.printStackTrace(); }");
+                line(b,"        long began = System.nanoTime();");
+                line(b,"        try { publish_"+id+"("+expression+"); } catch (RuntimeException ex) { fail_"+id+".activity(); ex.printStackTrace(); } finally { completed_"+id+".completed(System.nanoTime() - began); }");
                 line(b,"    }");
             }else{
                 line(b,"    private void accept_"+id+"("+type(n.kind().input)+" value) {");
                 line(b,"        in_"+id+".activity();");
+                line(b,"        long began = System.nanoTime();");
                 line(b,"        try {");
                 switch(n.kind()){
                     case KEFLEX -> line(b,"            "+v+".ingest(Double.toString(value)); publish_"+id+"("+v+".random());");
@@ -116,7 +119,7 @@ public final class ProjectGenerator {
                     case NUMBER -> line(b,"            "+v+".setText(String.format(java.util.Locale.ROOT, \"%.2f\", value));");
                     default -> throw new IllegalStateException();
                 }
-                line(b,"        } catch (RuntimeException ex) { fail_"+id+".activity(); ex.printStackTrace(); }");
+                line(b,"        } catch (RuntimeException ex) { fail_"+id+".activity(); ex.printStackTrace(); } finally { completed_"+id+".completed(System.nanoTime() - began); }");
                 line(b,"    }");
             }
             if(n.kind().output!=null){
