@@ -22,6 +22,7 @@ Start here for current technical orientation. The repository contains historical
 | Document | Use it for |
 |---|---|
 | [Macro improvement roadmap](IMPROVEMENT-ROADMAP.md) | Prioritized cross-cutting work packages M01–M14 |
+| [Playground Builder plan](BUILDER-PLAN.md) | WYSIWYG intent editor, generated Java, compilation and live port tracing |
 | [Playground plan](PLAYGROUND-PLAN.md) | Numbered builds and Play roadmap |
 | [Integration plan](INTEGRATION-PLAN.md) | Consolidation and canonical shared implementations |
 | [Playground catalogue](PLAYGROUND-CATALOG.md) | Capability/source inventory and instrument ledger |
