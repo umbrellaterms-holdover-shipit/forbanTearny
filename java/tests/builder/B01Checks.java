@@ -4,7 +4,8 @@ import java.util.*;
 public class B01Checks {
     static void require(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args)throws Exception{
-        Path root=Files.createTempDirectory("builder-check"),java=Path.of(System.getProperty("java.home"),"bin","java"),javac=java.resolveSibling("javac"),dep=Files.createDirectory(root.resolve("dep"));
+        String suffix=System.getProperty("os.name","").toLowerCase(Locale.ROOT).startsWith("windows")?".exe":"";
+        Path root=Files.createTempDirectory("builder-check"),java=Path.of(System.getProperty("java.home"),"bin","java"+suffix),javac=java.resolveSibling("javac"+suffix),dep=Files.createDirectory(root.resolve("dep"));
         Path f=dep.resolve("x.class");Files.writeString(f,"first");var sources=Map.of("App.java","class App {}");
         String a=BuildFingerprint.compute(sources,List.of(dep),"App",javac,java,()->false);
         require(a.equals(BuildFingerprint.compute(sources,List.of(dep),"App",javac,java,()->false)));
