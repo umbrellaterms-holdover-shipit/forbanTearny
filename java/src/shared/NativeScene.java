@@ -83,8 +83,11 @@ public final class NativeScene {
             }
         }finally{
             try{
-                if(context){if(vbo!=0)glDeleteBuffers(vbo);if(vao!=0)glDeleteVertexArrays(vao);if(program!=0)glDeleteProgram(program);if(vs!=0)glDeleteShader(vs);if(fs!=0)glDeleteShader(fs);GL.setCapabilities(null);}
-                if(window!=NULL)glfwDestroyWindow(window);if(initialized)glfwTerminate();
+                try{
+                    if(context){if(vbo!=0)glDeleteBuffers(vbo);if(vao!=0)glDeleteVertexArrays(vao);if(program!=0)glDeleteProgram(program);if(vs!=0)glDeleteShader(vs);if(fs!=0)glDeleteShader(fs);GL.setCapabilities(null);}
+                }finally{
+                    try{if(window!=NULL)glfwDestroyWindow(window);}finally{if(initialized)glfwTerminate();}
+                }
             }finally{
                 try{if(callback!=null){glfwSetErrorCallback(null);callback.free();}}finally{NativeGraphics.release(owner);}
             }

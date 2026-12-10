@@ -90,7 +90,10 @@ public final class ProjectGenerator {
             line(b,"            NativeScene.run("+literal(nativeScene.title())+", () -> !app.closing, () -> app.speed_"+id+",");
             line(b,"                new NativeScene.Observers(app.update_"+id+"::completed, app.draw_"+id+"::completed, app.swap_"+id+"::completed, frame -> app.publish_"+id+"(frame)));");
             line(b,"        } catch (RuntimeException | LinkageError ex) { app.fail_"+id+".activity(); throw ex; }");
-            line(b,"        finally { SwingUtilities.invokeAndWait(() -> app.controlFrame.dispose()); app.trace.close(); app.trace.await(1000); }");
+            line(b,"        finally {");
+            line(b,"            try { SwingUtilities.invokeAndWait(() -> { app.shutdown(); app.controlFrame.dispose(); }); }");
+            line(b,"            finally { app.trace.close(); app.trace.await(1000); }");
+            line(b,"        }");
             line(b,"    }");
         }
         line(b,"    private void open() {");
@@ -112,16 +115,19 @@ public final class ProjectGenerator {
         line(b,"        frame.setContentPane(new JScrollPane(canvas));");
         line(b,"        frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);");
         line(b,"        frame.addWindowListener(new java.awt.event.WindowAdapter() {");
-        line(b,"            public void windowClosed(java.awt.event.WindowEvent e) {");
-        for(var n:p.nodes())if(n.kind()==CLOCK)line(b,"                timer_"+n.id()+".stop();");
-        line(b,"                closing = true;");
-        for(var n:p.nodes())if(ExecutionPolicy.queued(n.kind()))line(b,"                queue_"+n.id()+".close();");
-        line(b,"                workers.shutdownNow();");
-        if(nativeScene==null)line(b,"                trace.close();");line(b,"            }");
+        line(b,"            public void windowClosed(java.awt.event.WindowEvent e) { shutdown(); }");
         line(b,"        });");
         line(b,"        trace.start(); frame.pack(); frame.setLocationByPlatform(true); frame.setVisible(true);");
         for(var n:p.nodes())if(n.kind()==SLIDER||n.kind()==CONSTANT)line(b,"        emit_"+n.id()+"();");
         for(var n:p.nodes())if(n.kind()==CLOCK)line(b,"        timer_"+n.id()+".start();");
+        line(b,"    }");
+        line(b,"    private void shutdown() {");
+        line(b,"        if (closing) return;");
+        line(b,"        closing = true;");
+        for(var n:p.nodes())if(n.kind()==CLOCK)line(b,"        timer_"+n.id()+".stop();");
+        for(var n:p.nodes())if(ExecutionPolicy.queued(n.kind()))line(b,"        queue_"+n.id()+".close();");
+        line(b,"        workers.shutdownNow();");
+        if(nativeScene==null)line(b,"        trace.close();");
         line(b,"    }");
         for(var n:p.nodes()){
             String id=n.id(),v="n_"+id;
