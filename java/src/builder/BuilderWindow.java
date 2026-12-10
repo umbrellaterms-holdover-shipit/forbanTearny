@@ -39,6 +39,9 @@ public final class BuilderWindow {
         };
         final JTable ports=new JTable(portModel);
         JTabbedPane tabs,workspace;
+        JSplitPane split;
+        JButton toolsButton;
+        boolean toolsVisible;
         TimelinePanel timeline;
         boolean replaying;
         DesignPanel design;
@@ -53,20 +56,23 @@ public final class BuilderWindow {
         void open(){
             frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
             frame.setLayout(new BorderLayout(8,8));
-            JPanel bar=Theme.row();
-            run=Theme.action("Build and run",()->start(false,true));
-            buildOnly=Theme.action("Build only",()->start(false,false));
-            again=Theme.action("Run last build",()->start(true,true));
-            jdkButton=Theme.action("Choose JDK",this::chooseJdk);
+            JPanel bar=new JPanel(new FlowLayout(FlowLayout.LEFT,5,4));bar.setOpaque(false);
+            run=BuilderChrome.button("Build and run",()->start(false,true));
+            buildOnly=BuilderChrome.button("Build only",()->start(false,false));
+            again=BuilderChrome.button("Run last build",()->start(true,true));
+            jdkButton=BuilderChrome.button("Choose JDK",this::chooseJdk);
             traceEnabled.addActionListener(e->UsageTelemetry.nativeOperation(frame,"builder-trace",false,true,0));
             freeze.addActionListener(e->{
                 graph.frozen=freeze.isSelected();
                 if(!freeze.isSelected()&&replaying){replaying=false;timeline.live();}
                 UsageTelemetry.nativeOperation(frame,"builder-freeze",false,true,0);
             });
-            stop=Theme.action("Stop",this::stop);
+            stop=BuilderChrome.button("Stop",this::stop);
             stop.setEnabled(false);again.setEnabled(false);
-            bar.add(run);bar.add(buildOnly);bar.add(again);bar.add(stop);bar.add(jdkButton);bar.add(traceEnabled);bar.add(freeze);
+            bar.add(run);bar.add(stop);
+            JButton buildMenu=BuilderChrome.button("Build ▾",()->{});JPopupMenu menu=new JPopupMenu();menu.add(buildOnly);menu.add(again);menu.add(jdkButton);menu.add(traceEnabled);menu.add(freeze);buildMenu.addActionListener(e->menu.show(buildMenu,0,buildMenu.getHeight()));bar.add(buildMenu);
+            toolsButton=BuilderChrome.button("Tools ▾",()->setToolsVisible(!toolsVisible));bar.add(toolsButton);
+            bar.add(Theme.caption("Design · compile · observe"));
             frame.add(bar,BorderLayout.NORTH);
             source.setFont(new Font(Font.MONOSPACED,Font.PLAIN,13));
             console.setFont(source.getFont());console.setEditable(false);
@@ -76,11 +82,11 @@ public final class BuilderWindow {
             tabs.addTab("Diagnostics",new JScrollPane(diagnostics));
             tabs.addTab("Ports",new JScrollPane(ports));
             timeline=new TimelinePanel(frame,()->model,this::replayFrame,()->{replaying=false;freeze.setSelected(false);graph.frozen=false;displayed=Map.of();refresh();});
-            tabs.addTab("Timing / replay",timeline);
+            tabs.addTab("Timing / replay",timeline);BuilderChrome.tabs(tabs);
             ports.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             diagnostics.addListSelectionListener(e->{if(!e.getValueIsAdjusting())jumpToDiagnostic();});
             graph.onSelect=id->{
-                tabs.setSelectedIndex(3);
+                setToolsVisible(true);tabs.setSelectedIndex(3);
                 for(int i=0;i<portModel.getRowCount();i++)if(id.equals(portModel.getValueAt(i,0))){
                     ports.setRowSelectionInterval(i,i);ports.scrollRectToVisible(ports.getCellRect(i,0,true));break;
                 }
@@ -94,7 +100,7 @@ public final class BuilderWindow {
             },graph.onSelect,status::setText,id->{UsageTelemetry.nativeOperation(frame,"builder-experiment-open",false,true,0);ExperimentPanel.show(frame,id,selectedJavac);});
             workspace=new JTabbedPane();
             workspace.addTab("Design application",design);
-            workspace.addTab("Trace example",graph);
+            workspace.addTab("Trace example",graph);BuilderChrome.tabs(workspace);
             source.setEditable(false);source.setText(ProjectGenerator.generate(design.project()));source.setCaretPosition(0);
             workspace.addChangeListener(e->{
                 if(control!=null)return;
@@ -105,10 +111,11 @@ public final class BuilderWindow {
                 replaying=false;freeze.setSelected(false);graph.frozen=false;timeline.clear();model=null;displayed=Map.of();portModel.setRowCount(0);graph.snapshot=Map.of();design.setSnapshot(Map.of(),0);
                 status.setText(visual?"Design an application, then build and run.":"Editable compiler / trace example.");
             });
-            JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,workspace,tabs);
-            split.setResizeWeight(.76);split.setOneTouchExpandable(true);split.setDividerLocation(900);
+            split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,workspace,tabs);BuilderChrome.split(split);
+            split.setResizeWeight(1);split.setOneTouchExpandable(false);tabs.setVisible(false);split.setDividerSize(0);
             frame.add(split,BorderLayout.CENTER);frame.add(status,BorderLayout.SOUTH);
-            Theme.frame(frame,"Playground Builder","B02 / visual design, compiled Java and live nodepoints");
+            frame.getRootPane().setBorder(Theme.inset(6));frame.getContentPane().setBackground(Theme.BG);bar.add(BuilderChrome.button("Settings",()->shared.PlaygroundSettings.show(frame)));
+            UsageTelemetry.register(frame);
             Rectangle screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
             frame.setSize(Math.min(1450,screen.width),Math.min(850,screen.height));frame.setLocationByPlatform(true);
             frame.addWindowListener(new WindowAdapter(){
@@ -116,7 +123,13 @@ public final class BuilderWindow {
                 @Override public void windowClosed(WindowEvent e){
                 closed=true;refresh.stop();timeline.clear();JavaBuild.Control c=control;if(c!=null)c.cancel();worker.shutdownNow();
             }});
-            frame.setVisible(true);refresh.start();
+            frame.setVisible(true);setToolsVisible(false);refresh.start();
+        }
+        void setToolsVisible(boolean visible){
+            if(split==null)return;toolsVisible=visible;tabs.setVisible(visible);split.setDividerSize(visible?5:0);
+            split.setDividerLocation(visible?Math.max(200,split.getWidth()-390):split.getWidth());
+            toolsButton.setText(visible?"Hide tools":"Tools ▾");
+            split.revalidate();split.repaint();
         }
         void updateRunLast(){
             if(again==null||control!=null)return;
@@ -186,7 +199,7 @@ public final class BuilderWindow {
                         SwingUtilities.invokeLater(()->{
                             if(closed||control!=task)return;
                             for(var entry:result.entries())diagnosticModel.addElement(entry);
-                            if(!result.success())tabs.setSelectedIndex(diagnosticModel.isEmpty()?1:2);
+                            if(!result.success()){setToolsVisible(true);tabs.setSelectedIndex(diagnosticModel.isEmpty()?1:2);}
                         });
                         JavaBuild.append(log,result.diagnostics());
                         if(!result.success()){finish(task,"Compilation failed. Last successful build preserved.",null);return;}
@@ -211,7 +224,7 @@ public final class BuilderWindow {
         void finish(JavaBuild.Control task,String text,Void unused){
             SwingUtilities.invokeLater(()->{
                 if(closed || control!=task)return;
-                control=null;status.setText(text);run.setEnabled(true);buildOnly.setEnabled(true);jdkButton.setEnabled(true);traceEnabled.setEnabled(true);stop.setEnabled(false);
+                control=null;status.setText(text);if(text.startsWith("Build/run failed")||text.startsWith("Process exited: ")&&!text.endsWith(": 0")){setToolsVisible(true);tabs.setSelectedIndex(1);}run.setEnabled(true);buildOnly.setEnabled(true);jdkButton.setEnabled(true);traceEnabled.setEnabled(true);stop.setEnabled(false);
                 workspace.setEnabledAt(0,true);workspace.setEnabledAt(1,true);design.setLocked(false);source.setEditable(!visual);updateRunLast();
             });
         }
