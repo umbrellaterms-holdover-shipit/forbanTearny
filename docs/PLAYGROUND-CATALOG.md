@@ -337,3 +337,5 @@ ExperimentFixture saves bounded explicit call sequences and observed expected re
 Builder timing: TracePlayback immutable bounded aggregate observations, TimelinePanel local history replay and step; PortTrace completion timings are inclusive wall durations. WiringLayers filters the same typed graph by data/audio/time/event/state/presentation. Not new execution modes.
 
 Builder execution: ExecutionPolicy and DispatchQueue define bounded serial worker/EDT/delayed lanes. Worker and Delay are numeric pass-through nodes; computational operations execute serially per instance away from EDT; visible sinks update on EDT. Queue signals expose admitted, dropped, processed and wait durations. No real-time audio guarantee or feedback loops yet.
+
+Builder GL_VIEWPORT: shared.NativeScene, shared.SceneMesh, NativeClasspath. Real GLFW window in generated hybrid child, one scene; control speed mrad/s, output swapped frame count, measured CPU update/draw/swap. Local existing LWJGL/JOML and native JARs only. 3D example included. Native compilation/runtime not yet verified; no physics/terrain yet.

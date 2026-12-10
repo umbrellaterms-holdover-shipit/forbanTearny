@@ -13,7 +13,7 @@ public final class WiringLayers {
         Set<String> result=new LinkedHashSet<>();
         Set<String> reachable=new HashSet<>();
         if(layer==Layer.TIME||layer==Layer.EVENT){
-            for(var n:p.nodes())if(layer==Layer.TIME?(n.kind()==BuilderProject.Kind.CLOCK||n.kind()==BuilderProject.Kind.DELAY||n.kind()==BuilderProject.Kind.WORKER):n.kind()==BuilderProject.Kind.BUTTON||n.kind()==BuilderProject.Kind.SLIDER)reachable.add(n.id());
+            for(var n:p.nodes())if(layer==Layer.TIME?(n.kind()==BuilderProject.Kind.CLOCK||n.kind()==BuilderProject.Kind.DELAY||n.kind()==BuilderProject.Kind.WORKER||n.kind()==BuilderProject.Kind.GL_VIEWPORT):n.kind()==BuilderProject.Kind.BUTTON||n.kind()==BuilderProject.Kind.SLIDER)reachable.add(n.id());
             boolean changed=true;while(changed){changed=false;for(var w:p.wires())if(reachable.contains(w.from())&&reachable.add(w.to()))changed=true;}
         }
         for(var w:p.wires()){
@@ -30,5 +30,5 @@ public final class WiringLayers {
         }
         return Set.copyOf(result);
     }
-    static boolean stateful(BuilderProject.Kind kind){return switch(kind){case KEFLEX,OSCILLATOR,CLOCK,CUSTOM,DELAY,WORKER->true;default->false;};}
+    static boolean stateful(BuilderProject.Kind kind){return switch(kind){case KEFLEX,OSCILLATOR,CLOCK,CUSTOM,DELAY,WORKER,GL_VIEWPORT->true;default->false;};}
 }

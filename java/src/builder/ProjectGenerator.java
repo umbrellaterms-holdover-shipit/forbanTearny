@@ -11,7 +11,7 @@ public final class ProjectGenerator {
     public static JavaBuild.Spec spec(Path workspace,BuilderProject p)throws Exception{
         if(!p.missingInputs().isEmpty())throw new IllegalArgumentException("Connect required inputs: "+String.join(", ",p.missingInputs()));
         if(p.nodes().stream().anyMatch(n->n.kind()==CUSTOM))throw new IllegalArgumentException("Save as a project folder and implement src/UserFunctions.java first.");
-        return new JavaBuild.Spec(workspace,Map.of(FILE,generate(p)),List.of(BuilderExample.runtimeClasspath()),"DesignedApp");
+        return new JavaBuild.Spec(workspace,Map.of(FILE,generate(p)),NativeClasspath.forProject(p),"DesignedApp");
     }
     /** Escape Java literals, including backslash before u, controls, and Unicode line separators. */
     static String literal(String s){
@@ -32,17 +32,21 @@ public final class ProjectGenerator {
     private static void line(StringBuilder b,String s){b.append(s).append('\n');}
     public static String generate(BuilderProject p){
         StringBuilder b=new StringBuilder();
+        var nativeScene=p.nodes().stream().filter(n->n.kind()==GL_VIEWPORT).findFirst().orElse(null);
         line(b,"import javax.swing.*;");line(b,"import java.awt.*;");
         line(b,"import java.util.Map;");line(b,"import builder.PortTrace;");line(b,"import builder.DispatchQueue;");line(b,"import java.util.concurrent.*;");
         line(b,"import capabilities.NativeAudio;");line(b,"import capabilities.NativeTones;");line(b,"import builder.CapabilityRegistry;");if(p.nodes().stream().anyMatch(n->n.kind()==KEFLEX))line(b,"import capabilities.NativeKeflex;");
         line(b,"");
+        if(nativeScene!=null)line(b,"import shared.NativeScene;");
         line(b,"public final class DesignedApp {");
+        if(nativeScene!=null)line(b,"    private JFrame controlFrame;");
         line(b,"    private final PortTrace trace = PortTrace.fromEnvironment();");
         line(b,"    private volatile boolean closing;");
         line(b,"    private final ScheduledThreadPoolExecutor workers = new ScheduledThreadPoolExecutor(2, task -> { Thread t = new Thread(task, \"builder-worker\"); t.setDaemon(true); return t; });");
         for(var n:p.nodes()){
             String v="n_"+n.id();
             switch(n.kind()){
+                case GL_VIEWPORT -> line(b,"    private volatile double speed_"+n.id()+" = .6;");
                 case KEFLEX -> line(b,"    private final NativeKeflex "+v+" = new NativeKeflex();");
                 case BUTTON -> line(b,"    private final JButton "+v+" = new JButton("+literal(n.title())+");");
                 case CLOCK -> {line(b,"    private long tick_"+n.id()+";");line(b,"    private final Timer timer_"+n.id()+" = new Timer("+n.value()+", event -> emit_"+n.id()+"());");}
@@ -56,6 +60,7 @@ public final class ProjectGenerator {
             if(n.kind().output!=null)register(b,"out_"+n.id(),n.out(),"PRODUCED");
             register(b,"fail_"+n.id(),n.fail(),"FAILED");
             register(b,"completed_"+n.id(),n.id()+".completed","COMPLETED");
+            if(n.kind()==GL_VIEWPORT){register(b,"update_"+n.id(),n.id()+".update","COMPLETED");register(b,"draw_"+n.id(),n.id()+".draw","COMPLETED");register(b,"swap_"+n.id(),n.id()+".swap","COMPLETED");}
             if(ExecutionPolicy.queued(n.kind())){
                 register(b,"queued_"+n.id(),n.id()+".queued","QUEUED");
                 register(b,"dropped_"+n.id(),n.id()+".dropped","DROPPED");
@@ -74,9 +79,23 @@ public final class ProjectGenerator {
             };
             line(b,"    private final DispatchQueue<"+generic+"> queue_"+id+" = new DispatchQueue<>("+ExecutionPolicy.capacity(n.kind())+", "+executor+", this::process_"+id+", queued_"+id+", dropped_"+id+", wait_"+id+");");
         }
-        line(b,"    public static void main(String[] args) { SwingUtilities.invokeLater(() -> new DesignedApp().open()); }");
+        if(nativeScene==null)line(b,"    public static void main(String[] args) { SwingUtilities.invokeLater(() -> new DesignedApp().open()); }");
+        else{
+            String id=nativeScene.id();
+            line(b,"    public static void main(String[] args) throws Exception {");
+            line(b,"        final DesignedApp[] instance = new DesignedApp[1];");
+            line(b,"        SwingUtilities.invokeAndWait(() -> { instance[0] = new DesignedApp(); instance[0].open(); });");
+            line(b,"        DesignedApp app = instance[0];");
+            line(b,"        try {");
+            line(b,"            NativeScene.run("+literal(nativeScene.title())+", () -> !app.closing, () -> app.speed_"+id+",");
+            line(b,"                new NativeScene.Observers(app.update_"+id+"::completed, app.draw_"+id+"::completed, app.swap_"+id+"::completed, frame -> app.publish_"+id+"(frame)));");
+            line(b,"        } catch (RuntimeException | LinkageError ex) { app.fail_"+id+".activity(); throw ex; }");
+            line(b,"        finally { SwingUtilities.invokeAndWait(() -> app.controlFrame.dispose()); app.trace.close(); app.trace.await(1000); }");
+            line(b,"    }");
+        }
         line(b,"    private void open() {");
         line(b,"        JFrame frame = new JFrame("+literal(p.title())+");");
+        if(nativeScene!=null)line(b,"        controlFrame = frame;");
         line(b,"        JPanel canvas = new JPanel(null);");
         line(b,"        canvas.setPreferredSize(new Dimension("+BuilderProject.WIDTH+", "+BuilderProject.HEIGHT+"));");
         line(b,"        canvas.setBackground(new Color(19, 25, 34));");
@@ -98,7 +117,7 @@ public final class ProjectGenerator {
         line(b,"                closing = true;");
         for(var n:p.nodes())if(ExecutionPolicy.queued(n.kind()))line(b,"                queue_"+n.id()+".close();");
         line(b,"                workers.shutdownNow();");
-        line(b,"                trace.close();");line(b,"            }");
+        if(nativeScene==null)line(b,"                trace.close();");line(b,"            }");
         line(b,"        });");
         line(b,"        trace.start(); frame.pack(); frame.setLocationByPlatform(true); frame.setVisible(true);");
         for(var n:p.nodes())if(n.kind()==SLIDER||n.kind()==CONSTANT)line(b,"        emit_"+n.id()+"();");
@@ -133,6 +152,7 @@ public final class ProjectGenerator {
                     case KEFLEX -> line(b,"            "+v+".ingest(Double.toString(value)); publish_"+id+"("+v+".random());");
                     case PCM_RMS -> line(b,"            publish_"+id+"(CapabilityRegistry.rms(value));");
                     case PCM_PITCH -> line(b,"            publish_"+id+"(CapabilityRegistry.pitch(value));");
+                    case GL_VIEWPORT -> line(b,"            if (!Double.isFinite(value)) throw new IllegalArgumentException(\"Nonfinite scene speed\"); speed_"+id+" = Math.max(-12, Math.min(12, value / 1000.0));");
                     case WORKER,DELAY -> line(b,"            publish_"+id+"(value);");
                     case OFFSET -> line(b,"            publish_"+id+"(value + "+n.value()+");");
                     case CUSTOM -> line(b,"            publish_"+id+"(UserFunctions.transform(value));");

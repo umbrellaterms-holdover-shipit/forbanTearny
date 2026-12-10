@@ -46,7 +46,8 @@ final class DesignPanel extends JPanel {
     DesignPanel(JFrame owner,Consumer<BuilderProject> changed,Consumer<String> inspect,Consumer<String> status,Consumer<String> experiment){
         super(new BorderLayout(5,5));this.owner=owner;this.changed=changed;this.inspect=inspect;this.status=status;this.experiment=experiment;
         JPanel toolbar=Theme.row();
-        button(toolbar,"New design",this::newDesign);button(toolbar,"Open design",this::open);
+        button(toolbar,"New design",this::newDesign);
+        button(toolbar,"3D example",this::graphicsExample);button(toolbar,"Open design",this::open);
         button(toolbar,"Rename project",()->{String name=JOptionPane.showInputDialog(owner,"Application title",project().title());if(name!=null)change(project().rename(name),"builder-rename");});
         button(toolbar,"Save design",this::save);undo=button(toolbar,"Undo design",()->{history.undo();update("builder-undo");});
         redo=button(toolbar,"Redo design",()->{history.redo();update("builder-redo");});
@@ -203,6 +204,12 @@ final class DesignPanel extends JPanel {
         wireFrom=null;snapshot=Map.of();selectionIds.removeIf(id->project().nodes().stream().noneMatch(n->n.id().equals(id)));selected=selectionIds.size()==1?selectionIds.iterator().next():null;
         refreshSelection();canvas.repaint();wiring.revalidate();wiring.repaint();modules.refreshGroups();changed.accept(project());
         UsageTelemetry.nativeOperation(owner,op,false,true,0);
+    }
+    private void graphicsExample(){
+        if(!confirmDiscard())return;
+        history=new ProjectHistory(BuilderProject.graphicsSample());saved=null;path=null;folder=null;selected=null;selectionIds.clear();
+        update("builder-graphics-example");views.setSelectedIndex(1);
+        status.accept("Native cube example. Build and run opens a separate GLFW window with Swing controls.");
     }
     private void newDesign(){
         if(!confirmDiscard())return;
@@ -361,13 +368,13 @@ final class DesignPanel extends JPanel {
         }
     }
     private final class Wiring extends JPanel {
-        private static final int W=180,H=158,GAP=75;
+        private static final int W=180,H=192,GAP=75;
         Wiring(){
             setBackground(Theme.FIELD);
             addMouseListener(new MouseAdapter(){public void mousePressed(MouseEvent e){handle(e);}});
         }
-        @Override public Dimension getPreferredSize(){return new Dimension(3*(W+GAP)+25,Math.max(340,((project().nodes().size()+2)/3)*210+65));}
-        Rectangle bounds(int i){return new Rectangle(25+(i%3)*(W+GAP),50+(i/3)*210,W,H);}
+        @Override public Dimension getPreferredSize(){return new Dimension(3*(W+GAP)+25,Math.max(340,((project().nodes().size()+2)/3)*244+65));}
+        Rectangle bounds(int i){return new Rectangle(25+(i%3)*(W+GAP),50+(i/3)*244,W,H);}
         Point in(int i){Rectangle r=bounds(i);return new Point(r.x,r.y+48);}
         Point out(int i){Rectangle r=bounds(i);return new Point(r.x+r.width,r.y+48);}
         Point failure(int i){Rectangle r=bounds(i);return new Point(r.x+r.width,r.y+78);}
@@ -387,6 +394,11 @@ final class DesignPanel extends JPanel {
                 }
                 if(failure(i).distance(e.getPoint())<13){inspect.accept(n.fail());return;}
                 Rectangle r=bounds(i);if(new Point(r.x,r.y+78).distance(e.getPoint())<13){inspect.accept(n.id()+".completed");return;}
+                if(n.kind()==BuilderProject.Kind.GL_VIEWPORT){
+                    if(new Point(r.x,r.y+108).distance(e.getPoint())<13){inspect.accept(n.id()+".update");return;}
+                    if(new Point(r.x+r.width,r.y+108).distance(e.getPoint())<13){inspect.accept(n.id()+".draw");return;}
+                    if(new Point(r.x,r.y+137).distance(e.getPoint())<13){inspect.accept(n.id()+".swap");return;}
+                }
                 if(ExecutionPolicy.queued(n.kind())){
                     if(new Point(r.x,r.y+108).distance(e.getPoint())<13){inspect.accept(n.id()+".queued");return;}
                     if(new Point(r.x+r.width,r.y+108).distance(e.getPoint())<13){inspect.accept(n.id()+".dropped");return;}
@@ -443,6 +455,10 @@ final class DesignPanel extends JPanel {
                     port(g,new Point(r.x,r.y+108),n.id()+".queued",false,false);g.setColor(Theme.MUTED);g.drawString("queued",r.x+10,r.y+112);
                     port(g,new Point(r.x+r.width,r.y+108),n.id()+".dropped",false,true);g.setColor(Theme.MUTED);g.drawString("drop",r.x+r.width-35,r.y+112);
                     port(g,new Point(r.x,r.y+137),n.id()+".queueWait",false,false);g.setColor(Theme.MUTED);g.drawString("wait · "+ExecutionPolicy.description(n.kind()),r.x+10,r.y+141);
+                }else if(n.kind()==BuilderProject.Kind.GL_VIEWPORT){
+                    port(g,new Point(r.x,r.y+108),n.id()+".update",false,false);g.setColor(Theme.MUTED);g.drawString("update",r.x+10,r.y+112);
+                    port(g,new Point(r.x+r.width,r.y+108),n.id()+".draw",false,false);g.setColor(Theme.MUTED);g.drawString("draw",r.x+r.width-36,r.y+112);
+                    port(g,new Point(r.x,r.y+137),n.id()+".swap",false,false);g.setColor(Theme.MUTED);g.drawString("swap · GLFW main thread",r.x+10,r.y+141);
                 }else{g.setColor(Theme.MUTED);g.drawString(ExecutionPolicy.description(n.kind()),r.x+10,r.y+141);}
             }g.dispose();
         }

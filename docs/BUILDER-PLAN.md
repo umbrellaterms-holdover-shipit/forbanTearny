@@ -81,3 +81,5 @@ B04 initial experiment bench: curated native methods with bounded editable input
 B05 initial timing/lens slice: completion metrics, actual observation replay, configurable afterglow and filtered wiring perspectives. Explicit worker scheduling, delays, named intent links and complete timeline metrics remain open.
 
 B05 bounded scheduling: per-node serial mailboxes, worker and delay boundaries, EDT presentation and real overflow/wait traces. Feedback topology, configurable queue policies, full runtime verification and B07 remain open.
+
+B07 first graphics slice: real generated hybrid GLFW main-thread / Swing EDT scene, shared mesh/lifecycle, installed-library resolution, actual update/draw/swap trace ports. No embedding or Jolt integration yet; headless contract tests and optional native child test added, native execution remains unverified.

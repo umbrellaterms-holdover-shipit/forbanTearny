@@ -27,6 +27,7 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires,List
         CUSTOM(Type.NUMBER,Type.NUMBER,"Java function · UserFunctions",false,0),
         GAIN(Type.NUMBER,Type.NUMBER,"Numeric multiplier",false,100),
         OSCILLATOR(Type.NUMBER,Type.PCM,"Oscillator (NativeTones.mix)",false,0),
+        GL_VIEWPORT(Type.NUMBER,Type.NUMBER,"Native 3D scene · separate window",false,0),
         WAVEFORM(Type.PCM,null,"Waveform",true,0),
         NUMBER(Type.NUMBER,null,"Number display",true,0);
         public final Type input,output;
@@ -59,6 +60,7 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires,List
     }
     public BuilderProject {
         checkTitle(title);nodes=List.copyOf(nodes);wires=List.copyOf(wires);groups=List.copyOf(groups);
+        if(nodes.stream().filter(n->n.kind()==Kind.GL_VIEWPORT).count()>1)throw new IllegalArgumentException("One native scene per application in this build");
         if(nodes.size()>MAX_NODES||wires.size()>MAX_WIRES)throw new IllegalArgumentException("Design exceeds limits");
         Map<String,Node> byId=new LinkedHashMap<>();
         Set<String> ids=new HashSet<>(),targets=new HashSet<>();
@@ -100,6 +102,13 @@ public record BuilderProject(String title,List<Node> nodes,List<Wire> wires,List
             new Node("waveform",Kind.WAVEFORM,"Waveform",20,115,680,275,0),
             new Node("number",Kind.NUMBER,"Frequency",20,410,680,50,0)),
             List.of(new Wire("wire_a","frequency","oscillator"),new Wire("wire_b","oscillator","waveform"),new Wire("wire_c","frequency","number")));
+    }
+    public static BuilderProject graphicsSample(){
+        return new BuilderProject("Native cube garden",List.of(
+            new Node("speed",Kind.SLIDER,"Rotation speed (mrad/s)",20,20,680,75,600),
+            new Node("scene",Kind.GL_VIEWPORT,"Native 3D scene",20,120,180,70,0),
+            new Node("frames",Kind.NUMBER,"Rendered frames",20,115,680,65,0)),
+            List.of(new Wire("speed_wire","speed","scene"),new Wire("frame_wire","scene","frames")));
     }
     public Set<String> descendants(String groupId){
         Group group=groups.stream().filter(g->g.id().equals(groupId)).findFirst().orElseThrow();

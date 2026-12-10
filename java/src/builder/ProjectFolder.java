@@ -74,7 +74,7 @@ public final class ProjectFolder {
         }
         if(project.nodes().stream().anyMatch(n->n.kind()==BuilderProject.Kind.CUSTOM)&&!source.containsKey("UserFunctions.java"))
             throw new IOException("Implement src/UserFunctions.java: static double transform(double value).");
-        return new JavaBuild.Spec(check(root,"build"),source,List.of(BuilderExample.runtimeClasspath()),"DesignedApp");
+        return new JavaBuild.Spec(check(root,"build"),source,NativeClasspath.forProject(project),"DesignedApp");
     }
     private static byte[] read(Path p,int limit)throws IOException{
         try(InputStream in=Files.newInputStream(p)){byte[] bytes=in.readNBytes(limit+1);if(bytes.length>limit)throw new IOException("File exceeds size limit");return bytes;}

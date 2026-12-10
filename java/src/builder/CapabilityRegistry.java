@@ -22,6 +22,7 @@ public final class CapabilityRegistry {
             case PCM_RMS -> new Card("Audio","CapabilityRegistry.rms","Root mean square over PCM samples.","Serial worker; on input","No configuration","Linear amplitude");
             case PCM_PITCH -> new Card("Audio","NativeSignal.pitch","Estimates pitch using at most 4096 mono frames. Fails on undetected pitch.","Serial worker; on input","65–1500 Hz detected range","Hz");
             case KEFLEX -> new Card("Genetics","NativeKeflex.ingest / random","Ingests numeric text into built-in genome and draws one value. Independent evolving state.","Serial worker; on input","Built-in sample; reset on restart","Number in [0,1)");
+            case GL_VIEWPORT -> new Card("Graphics","shared.NativeScene.run","Real OpenGL 3.3 cube in a separate GLFW window. Input sets angular velocity; output counts swaps.","GLFW on child main thread; Swing controls on EDT","Input milliradians/sec; clamped ±12000; local LWJGL/JOML required","Rendered frame count");
             case WAVEFORM -> new Card("Visualization","Generated Swing Waveform","Draws first channel of incoming PCM.","EDT paint after input","Bounds","Visual output");
             case NUMBER -> new Card("Visualization","javax.swing.JLabel","Shows number to two decimals.","EDT; on input","Bounds","Visual output");
         };
