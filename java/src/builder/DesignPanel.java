@@ -37,7 +37,8 @@ final class DesignPanel extends JPanel {
     private String inspectedPort;
     private JButton connectButton;
     private final Canvas canvas=new Canvas();
-    private final Wiring wiring=new Wiring();
+    final Wiring wiring=new Wiring();
+    String selectedPortText(){return portDetail.getText();}
     private final JComboBox<WiringLayers.Layer> layer=new JComboBox<>(WiringLayers.Layer.values());
     private final JSlider persistence=new JSlider(100,3000,300);
     private final JTabbedPane views=new JTabbedPane();
@@ -80,7 +81,7 @@ final class DesignPanel extends JPanel {
             if(!locked&&e.getClickCount()==2)addSelected(30+project().nodes().size()*18,40+project().nodes().size()*16);
         }});
         JPanel left=new JPanel(new BorderLayout(4,4));left.setBorder(Theme.inset(6));left.setBackground(Theme.PANEL);
-        JPanel searchBox=new JPanel(new BorderLayout(2,2));searchBox.add(Theme.caption("Palette · drag to layout"),BorderLayout.NORTH);searchBox.add(search,BorderLayout.SOUTH);left.add(searchBox,BorderLayout.NORTH);
+        JPanel searchBox=new JPanel(new BorderLayout(2,2));searchBox.add(Theme.caption("CAPABILITIES · drag to canvas"),BorderLayout.NORTH);searchBox.add(search,BorderLayout.SOUTH);left.add(searchBox,BorderLayout.NORTH);
         search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){public void insertUpdate(javax.swing.event.DocumentEvent e){filterPalette();}public void removeUpdate(javax.swing.event.DocumentEvent e){filterPalette();}public void changedUpdate(javax.swing.event.DocumentEvent e){filterPalette();}});
         card.setRows(4);card.setEditable(false);card.setLineWrap(true);card.setWrapStyleWord(true);card.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,12));palette.addListSelectionListener(e->showCard());showCard();
         left.add(new JScrollPane(palette),BorderLayout.CENTER);
@@ -118,6 +119,7 @@ final class DesignPanel extends JPanel {
         JMenuItem item=new JMenuItem(label);item.addActionListener(e->{if(!locked)try{task.run();}catch(Exception ex){status.accept(ex.getMessage());}else status.accept("Stop the running application before editing.");});popup.add(item);
     }
     private void inspectPort(String id,String label){
+        for(var n:project().nodes())if(id.startsWith(n.id()+".")){if(!selectionIds.contains(n.id())||selectionIds.size()!=1)select(n.id());break;}
         inspectedPort=id;wiring.repaint();refreshPort();
         status.accept(label+" · "+(snapshot.containsKey(id)?"runtime observation available":"not observed yet")+(wireFrom!=null?" · choose input or Esc to cancel":""));
         UsageTelemetry.nativeOperation(owner,"builder-inspect",false,true,0);
@@ -177,7 +179,7 @@ final class DesignPanel extends JPanel {
         JButton b=BuilderChrome.button(label,()->{if(!locked)try{r.run();}catch(Exception e){status.accept(e.getMessage());}});
         actions.add(b);if(constraint==null)p.add(b);else p.add(b,constraint);return b;
     }
-    private void addSelected(int x,int y){var kind=palette.getSelectedValue();if(kind!=null)add(kind,x,y);}
+    private void addSelected(int x,int y){var kind=palette.getSelectedValue();if(kind!=null){if(views.getSelectedIndex()==1){wiring.ensurePositions();wiring.addAt(kind,wiring.world(new Point(wiring.getWidth()/2,wiring.getHeight()/2)));}else add(kind,x,y);}}
     private void add(BuilderProject.Kind kind,int x,int y){
         if(locked)return;
         BuilderProject next=project().add(kind,x,y);selected=next.nodes().get(next.nodes().size()-1).id();selectionIds.clear();selectionIds.add(selected);
@@ -427,7 +429,7 @@ final class DesignPanel extends JPanel {
         static final int W=190, H=112, GAP=96;
         final Map<String,Point2D.Double> positions=new LinkedHashMap<>();
         double zoom=1,ox=0,oy=0;
-        boolean fitted,panning,marquee,moving,dragged;
+        boolean fitted,panning,marquee,moving,dragged,autoFit=true;
         Point press,last,pointer;
         Map<String,Point2D.Double> origins=Map.of();
         Set<String> regionBase=Set.of();
@@ -435,6 +437,7 @@ final class DesignPanel extends JPanel {
         Wiring(){
             setBackground(Theme.FIELD);setMinimumSize(new Dimension(100,100));setFocusable(true);
             ToolTipManager.sharedInstance().registerComponent(this);
+            addComponentListener(new ComponentAdapter(){public void componentResized(ComponentEvent e){if(autoFit)fit();}});
             getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke("ESCAPE"),"cancelWire");
             getActionMap().put("cancelWire",new AbstractAction(){public void actionPerformed(ActionEvent e){wireFrom=null;pointer=null;status.accept("Connection cancelled.");repaint();}});
             getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke("F2"),"fit");
@@ -446,7 +449,7 @@ final class DesignPanel extends JPanel {
                 public void mouseMoved(MouseEvent e){pointer=e.getPoint();setCursor(Cursor.getPredefinedCursor(hitJack(world(pointer))!=null||hitWire(world(pointer))!=null?Cursor.HAND_CURSOR:Cursor.DEFAULT_CURSOR));if(wireFrom!=null)repaint();}
                 public void mouseWheelMoved(MouseWheelEvent e){
                     Point2D p=world(e.getPoint());zoom=Math.max(.08,Math.min(2.5,zoom*Math.pow(1.12,-e.getPreciseWheelRotation())));
-                    ox=e.getX()-p.getX()*zoom;oy=e.getY()-p.getY()*zoom;fitted=true;repaint();UsageTelemetry.nativeOperation(owner,"builder-graph-zoom",false,true,0);
+                    ox=e.getX()-p.getX()*zoom;oy=e.getY()-p.getY()*zoom;fitted=true;autoFit=false;repaint();UsageTelemetry.nativeOperation(owner,"builder-graph-zoom",false,true,0);
                 }
             };addMouseListener(m);addMouseMotionListener(m);addMouseWheelListener(m);
             setTransferHandler(new TransferHandler(){
@@ -459,7 +462,7 @@ final class DesignPanel extends JPanel {
         }
         void addAt(BuilderProject.Kind kind,Point2D p){
             var next=project().add(kind,30,30);var n=next.nodes().get(next.nodes().size()-1);
-            positions.put(n.id(),new Point2D.Double(p.getX()-W/2.0,p.getY()-H/2.0));
+            positions.put(n.id(),new Point2D.Double(p.getX()-W/2.0,p.getY()-H/2.0));autoFit=false;
             selectionIds.clear();selectionIds.add(n.id());selected=n.id();change(next,"builder-add");views.setSelectedIndex(1);
         }
         void ensurePositions(){
@@ -520,7 +523,7 @@ final class DesignPanel extends JPanel {
             var w=hitWire(world(e.getPoint()));return w==null?null:"Connection · click to inspect / right-click to remove";
         }
         void fit(){
-            ensurePositions();if(getWidth()<2||getHeight()<2){fitted=false;return;}
+            autoFit=true;ensurePositions();if(getWidth()<2||getHeight()<2){fitted=false;return;}
             if(positions.isEmpty()){zoom=1;ox=oy=0;fitted=true;repaint();return;}
             double left=Double.POSITIVE_INFINITY,top=left,right=Double.NEGATIVE_INFINITY,bottom=right;
             for(var n:project().nodes()){var r=bounds(n);left=Math.min(left,r.x);top=Math.min(top,r.y);right=Math.max(right,r.getMaxX());bottom=Math.max(bottom,r.getMaxY());}
@@ -568,8 +571,8 @@ final class DesignPanel extends JPanel {
         JMenuItem item(String label,Runnable action,boolean enabled){JMenuItem i=new JMenuItem(label);i.setEnabled(enabled);i.addActionListener(e->{try{action.run();}catch(Exception ex){status.accept(ex.getMessage());}});return i;}
         void drag(MouseEvent e){
             if(press==null||last==null)return;pointer=e.getPoint();if(press.distance(pointer)>3)dragged=true;
-            if(panning){ox+=pointer.x-last.x;oy+=pointer.y-last.y;}
-            else if(moving){double dx=(pointer.x-press.x)/zoom,dy=(pointer.y-press.y)/zoom;origins.forEach((id,pos)->positions.put(id,new Point2D.Double(pos.x+dx,pos.y+dy)));}
+            if(panning){autoFit=false;ox+=pointer.x-last.x;oy+=pointer.y-last.y;}
+            else if(moving){autoFit=false;double dx=(pointer.x-press.x)/zoom,dy=(pointer.y-press.y)/zoom;origins.forEach((id,pos)->positions.put(id,new Point2D.Double(pos.x+dx,pos.y+dy)));}
             last=pointer;repaint();
         }
         void up(MouseEvent e){
