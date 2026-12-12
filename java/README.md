@@ -121,3 +121,8 @@ Connected isolated Jolt trial, default starter specimen, B grow from selected se
 ## Native application launch configurations
 
 The repository-root `.run/` directory includes standalone Application configurations for Overtone, Ganglion and Maritime Age using the registered `Playground` module, plus Overtone Workspace Test, Overtone Pitchbench Test and Fundamental Estimator Test. They supplement the existing Playground launcher; existing configurations are unchanged. If configurations disappear from the dropdown, reopen the repository root (not `java/`) and confirm the Java module and installed SDK in Project Structure. Do not delete local `.idea/workspace.xml`, which can contain user-only configurations. The committed XML and entry points were checked remotely; IDEA loading, compilation and Windows execution are not verified.
+
+
+## Shared launch configuration discovery fix
+
+All 50 shared configurations have moved from root `.run/*.run.xml` to IntelliJ's traditional `.idea/runConfigurations/*.xml` location, preserving their contents and names. The root project registers a module rooted in `java/`, so arbitrary project-file discovery outside that content root may be unreliable. The earlier `.run` location instructions are superseded. The `.gitignore` exceptions deliberately allow shared configuration XML only, not personal workspace.xml. No module, source or SDK settings changed. Reopen the repository root after pulling. IDEA discovery remains unverified on the user's installation.

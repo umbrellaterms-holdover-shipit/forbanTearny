@@ -601,6 +601,8 @@ Desktop.ini
 /.idea/*
 !/.idea/modules.xml
 !/.idea/misc.xml
+!/.idea/runConfigurations/
+!/.idea/runConfigurations/*.xml
 !/.run/*.run.xml
 
 # Private usage sessions and full paid inference conversations.
