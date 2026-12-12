@@ -6,7 +6,7 @@ import java.nio.file.*;
 public final class WorkspacePersistenceTest {
     static void check(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args)throws Exception{
-        Path file=Files.createTempFile("overtone-test-",".xml");
+        Path directory=Files.createTempDirectory("overtone-test-");Path file=directory.resolve("workspace.xml");
         try{
             SwingUtilities.invokeAndWait(()->{
                 Chrome.install();Overtone a=new Overtone(),b=new Overtone();
@@ -47,10 +47,19 @@ public final class WorkspacePersistenceTest {
                     check(checkpoint.saveIfChanged(a));
                     WorkspaceState.restore(b,file);
                     check(b.panes.size()==3&&b.groups.size()==2);
+                    check(Files.isRegularFile(WorkspaceState.previous(file)));
+                    WorkspaceState.restore(b,WorkspaceState.previous(file));
+                    check(b.panes.size()==4&&b.panes.get(2).amplifier.db==13);
+                    var broken=WorkspaceState.snapshot(a);broken.setProperty("root.type","broken");
+                    WorkspaceState.write(broken,file);WorkspaceState.restore(b,file);
+                    check(b.layoutRecovered&&b.panes.size()==3&&b.groups.size()==1);
+                    check(b.panes.get(2).amplifier.db==13&&b.panes.get(0).source==b.panes.get(1).mixer.output);
+                    WorkspaceState.save(b,file);WorkspaceState.restore(a,file);
+                    check(!a.layoutRecovered&&a.panes.size()==3&&a.groups.size()==1);
                 }catch(Exception e){throw new RuntimeException(e);}
                 finally{a.disposeWorkspace();b.disposeWorkspace();}
             });
             System.out.println("Workspace round trip passed");
-        }finally{Files.deleteIfExists(file);}
+        }finally{Files.deleteIfExists(file);Files.deleteIfExists(WorkspaceState.previous(file));Files.deleteIfExists(directory);}
     }
 }

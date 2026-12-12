@@ -23,13 +23,17 @@ public final class Overtone extends JPanel {
     JComponent root;
     Drop preview;
     int nextId=1;
+    final JLabel workspaceStatus=new JLabel("Workspace: loading…");
+    WorkspaceState.Autosave autosave;
+    boolean layoutRecovered;
+    void workspaceStatus(String message){workspaceStatus.setText(message);workspaceStatus.setToolTipText(WorkspaceState.path().toString());}
     enum Side { LEFT, RIGHT, ABOVE, BELOW, CENTER }
     enum Kind { AMPLITUDE, SIDEWINDER, MIXER, AMPLIFIER, XY_TRAJECTORY, HARMONIC_BALANCE }
     record Drop(Group group,Side side,int index,Rectangle bounds){}
     Overtone(){
         super(new BorderLayout());setBackground(BG);workspace.setBackground(BG);
         JPanel toolbar=new JPanel(new BorderLayout());toolbar.setBackground(PANEL);toolbar.setBorder(BorderFactory.createEmptyBorder(10,15,10,15));
-        JLabel title=new JLabel("Overtone", new Chrome.WaveIcon(), SwingConstants.LEFT);title.setFont(new Font("Segoe UI",Font.PLAIN,24));title.setForeground(INK);toolbar.add(title,BorderLayout.WEST);
+        JLabel title=new JLabel("Overtone", new Chrome.WaveIcon(), SwingConstants.LEFT);title.setFont(new Font("Segoe UI",Font.PLAIN,24));title.setForeground(INK);JPanel identity=new JPanel(new BorderLayout(0,2));identity.setOpaque(false);identity.add(title,BorderLayout.NORTH);workspaceStatus.setForeground(MUTED);workspaceStatus.setFont(new Font("Dialog",Font.PLAIN,11));identity.add(workspaceStatus,BorderLayout.SOUTH);toolbar.add(identity,BorderLayout.WEST);
         JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,0));actions.setOpaque(false);
         JButton add=button("+ Processor");add.addActionListener(e->{JPopupMenu menu=new JPopupMenu();item(menu,"Amplitude graph",()->addProcessor(Side.CENTER));item(menu,"Sidewinder",()->addProcessor(Side.CENTER,Kind.SIDEWINDER));item(menu,"Mixer",()->addProcessor(Side.CENTER,Kind.MIXER));item(menu,"Amplifier",()->addProcessor(Side.CENTER,Kind.AMPLIFIER));item(menu,"XY Trajectory",()->addProcessor(Side.CENTER,Kind.XY_TRAJECTORY));item(menu,"Harmonic Balance",()->addProcessor(Side.CENTER,Kind.HARMONIC_BALANCE));menu.show(add,0,add.getHeight());});
         JLabel tile=new JLabel("⠿  Amplitude graph");tile.setForeground(INK);tile.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(EDGE),BorderFactory.createEmptyBorder(6,10,6,10)));tile.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));tile.setToolTipText("Drag into the workspace, or click to add a tab");bindDrag(tile,null);
@@ -41,7 +45,7 @@ public final class Overtone extends JPanel {
     }
     static JButton button(String text){JButton b=new JButton(text);b.setForeground(INK);b.setBackground(PANEL);b.setFocusPainted(false);b.setContentAreaFilled(false);b.setOpaque(true);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(EDGE),BorderFactory.createEmptyBorder(6,10,6,10)));return b;}
     static void item(JPopupMenu menu,String text,Runnable action){JMenuItem i=new JMenuItem(text);i.addActionListener(e->action.run());menu.add(i);}
-    void usage(String operation){if(SwingUtilities.getWindowAncestor(this) instanceof JFrame frame)shared.UsageTelemetry.nativeOperation(frame,operation,false,true,0);}
+    void usage(String operation){if(SwingUtilities.getWindowAncestor(this) instanceof JFrame frame)shared.UsageTelemetry.nativeOperation(frame,operation,false,true,0);if(autosave!=null&&!mutating)autosave.changed();}
     void tick(){sources.refresh();for(ProcessorPane p:panes)if(p.isShowing()||p.seeker!=null)p.refresh();}
     void select(ProcessorPane p){active=p;if(p!=null&&p.group!=null&&p.group.getSelectedComponent()!=p)p.group.setSelectedComponent(p);for(Group g:groups)g.setBorder(BorderFactory.createLineBorder(p!=null&&g==p.group?ACTIVE:EDGE));}
     final class Group extends JTabbedPane {
@@ -55,7 +59,7 @@ public final class Overtone extends JPanel {
     ProcessorPane addProcessor(Side side,Kind kind){ProcessorPane p=newProcessor(kind);Group target=active==null?null:active.group;place(p,target,side,target==null?0:target.getTabCount());return p;}
     void setRoot(JComponent node){workspace.removeAll();root=node;if(node!=null)workspace.add(node,BorderLayout.CENTER);else{JLabel empty=new JLabel("Drag a processor here",SwingConstants.CENTER);empty.setForeground(MUTED);workspace.add(empty,BorderLayout.CENTER);}workspace.revalidate();workspace.repaint();}
     void install(Container parent,boolean first,JComponent node){if(parent instanceof JSplitPane s){if(first)s.setLeftComponent(node);else s.setRightComponent(node);}else setRoot(node);}
-    void split(Group target,Group fresh,Side side){Container parent=target.getParent();boolean first=parent instanceof JSplitPane s&&s.getLeftComponent()==target;int old=parent instanceof JSplitPane s?s.getDividerLocation():0;boolean horizontal=side==Side.LEFT||side==Side.RIGHT,before=side==Side.LEFT||side==Side.ABOVE;JSplitPane split=new JSplitPane(horizontal?JSplitPane.HORIZONTAL_SPLIT:JSplitPane.VERTICAL_SPLIT);split.setBorder(null);split.setBackground(BG);split.setDividerSize(7);split.setContinuousLayout(true);split.setResizeWeight(.5);split.setMinimumSize(new Dimension(0,0));split.setUI(new Chrome.Split());install(parent,first,split);split.setLeftComponent(before?fresh:target);split.setRightComponent(before?target:fresh);if(parent instanceof JSplitPane s)s.setDividerLocation(old);SwingUtilities.invokeLater(()->{if(split.getParent()!=null)split.setDividerLocation(.5);});}
+    void split(Group target,Group fresh,Side side){Container parent=target.getParent();boolean first=parent instanceof JSplitPane s&&s.getLeftComponent()==target;int old=parent instanceof JSplitPane s?s.getDividerLocation():0;boolean horizontal=side==Side.LEFT||side==Side.RIGHT,before=side==Side.LEFT||side==Side.ABOVE;JSplitPane split=new JSplitPane(horizontal?JSplitPane.HORIZONTAL_SPLIT:JSplitPane.VERTICAL_SPLIT);split.setBorder(null);split.setBackground(BG);split.setDividerSize(7);split.setContinuousLayout(true);split.setResizeWeight(.5);split.setMinimumSize(new Dimension(0,0));split.setUI(new Chrome.Split());install(parent,first,split);split.setLeftComponent(before?fresh:target);split.setRightComponent(before?target:fresh);split.putClientProperty("workspace.ratio",.5);if(parent instanceof JSplitPane s)s.setDividerLocation(old);SwingUtilities.invokeLater(()->{if(split.getParent()!=null){WorkspaceState.restoreDividers(split);if(autosave!=null)autosave.changed();}});}
     void removeEmpty(Group g){if(g.getTabCount()!=0)return;groups.remove(g);Container parent=g.getParent();if(parent instanceof JSplitPane s){JComponent sibling=(JComponent)(s.getLeftComponent()==g?s.getRightComponent():s.getLeftComponent());Container grand=s.getParent();boolean first=grand instanceof JSplitPane sp&&sp.getLeftComponent()==s;int divider=grand instanceof JSplitPane sp?sp.getDividerLocation():0;s.remove(g);s.remove(sibling);install(grand,first,sibling);if(grand instanceof JSplitPane sp)sp.setDividerLocation(divider);}else if(root==g)setRoot(null);}
     void place(ProcessorPane p,Group target,Side side,int index){Group from=p.group;if(from==target&&from!=null&&side!=Side.CENTER&&from.getTabCount()==1)return;mutating=true;try{if(from!=null){int old=from.indexOfComponent(p);if(from==target&&side==Side.CENTER&&old<index)index--;from.remove(p);p.group=null;if(from!=target)removeEmpty(from);}if(target==null){target=new Group();setRoot(target);target.insert(p,0);}else if(side==Side.CENTER){target.insert(p,index);}else{Group fresh=new Group();split(target,fresh,side);fresh.insert(p,0);} }finally{mutating=false;}select(p);workspace.revalidate();workspace.repaint();usage("overtone-dock");}
     void close(ProcessorPane p){mutating=true;try{Group g=p.group;if(g!=null){g.remove(p);p.group=null;removeEmpty(g);}panes.remove(p);p.disposeProcessor();}finally{mutating=false;}if(active==p)select(groups.isEmpty()?null:(ProcessorPane)groups.get(0).getSelectedComponent());workspace.revalidate();workspace.repaint();usage("overtone-close");}
@@ -81,22 +85,26 @@ public final class Overtone extends JPanel {
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(Overtone::openWindow);return;}
         if(window!=null&&window.isDisplayable()){window.setExtendedState(window.getExtendedState()&~Frame.ICONIFIED);window.toFront();return;}
         shared.Theme.install();
-        JFrame f=new JFrame("Overtone");Overtone view=new Overtone();
+        Overtone view=new Overtone();
+        JFrame f=new JFrame("Overtone"){
+            @Override public void dispose(){
+                if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(this::dispose);return;}
+                if(view.autosave!=null)view.autosave.finish();
+                super.dispose();
+            }
+        };
         window=f;
             f.setContentPane(view);f.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
             f.setMinimumSize(new Dimension(650,400));f.setSize(1280,780);f.setLocationRelativeTo(null);
             shared.UsageTelemetry.register(f);
             boolean writable=WorkspaceState.restoreDefault(view,f);
-            WorkspaceState.Autosave autosave=writable?new WorkspaceState.Autosave(view,f,WorkspaceState.path()):null;
-            f.addWindowListener(new WindowAdapter(){
-                public void windowClosing(WindowEvent e){if(autosave!=null)autosave.finish();}
-                public void windowClosed(WindowEvent e){if(autosave!=null)autosave.stop();try{view.disposeWorkspace();}finally{if(window==f)window=null;}}
-            });
-            f.setVisible(true);
-            SwingUtilities.invokeLater(()->{
-                if(!f.isDisplayable())return;
-                f.validate();WorkspaceState.restoreDividers(view.root);
-                if(autosave!=null)autosave.start();
-            });
+            view.autosave=writable?new WorkspaceState.Autosave(view,f,WorkspaceState.path()):null;
+        f.addWindowListener(new WindowAdapter(){
+            public void windowClosed(WindowEvent e){if(view.autosave!=null)view.autosave.stop();view.autosave=null;try{view.disposeWorkspace();}finally{if(window==f)window=null;}}
+        });
+        f.setVisible(true);
+        f.validate();WorkspaceState.restoreDividers(view.root);
+        if(view.autosave!=null)view.autosave.start();
+        else view.workspaceStatus("Workspace: saving disabled");
     }
 }
