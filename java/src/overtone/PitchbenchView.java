@@ -56,7 +56,12 @@ final class PitchbenchView extends JPanel {
     void trim(){while(frames.size()>historyLength())frames.removeFirst();}
     void append(float[] pcm,long end){
         if(pcm==null||pcm.length<2)return;
-        var frame=PitchbenchAnalysis.measure(pcm,rate,end/(double)rate,radial);
+        double time=end/(double)rate,prior=Double.NaN;
+        if(radial&&!frames.isEmpty()){
+            var previous=frames.getLast();
+            if(previous.radial()!=null&&time>previous.time()&&time-previous.time()<.12)prior=previous.radial().f0();
+        }
+        var frame=PitchbenchAnalysis.measure(pcm,rate,time,radial,prior);
         if(frames.size()>=historyLength())frames.removeFirst();
         frames.addLast(frame.variability(PitchbenchAnalysis.variability(frames,Metric.PITCH,frame),
             PitchbenchAnalysis.variability(frames,Metric.RMS,frame)));
@@ -132,7 +137,7 @@ final class PitchbenchView extends JPanel {
             }
         }
         g.setColor(Overtone.MUTED);g.setStroke(new BasicStroke(1));
-        String status=spectrum==null?"No confident fundamental · retaining recent history":String.format(Locale.ROOT,"F0 %.1f Hz · periodicity %.0f%% · relative magnitude",spectrum.f0(),100*spectrum.confidence());
+        String status=spectrum==null?"No confident fundamental · retaining recent history":String.format(Locale.ROOT,"F0 %.1f Hz · pitch quality %.0f%% · relative magnitude",spectrum.f0(),100*spectrum.confidence());
         g.drawString(status,10,h-9);
     }
     static Color heatColor(double x){

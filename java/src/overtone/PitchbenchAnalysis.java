@@ -1,7 +1,7 @@
 package overtone;
 
 import capabilities.NativeFft;
-import capabilities.NativeSignal;
+import capabilities.FundamentalEstimator;
 
 /** Pitchbench's Hamming-window dominant-bin and harmonic analysis, independent of Swing.
  * PCM is normalized; frequencies are Hz, amplitudes are relative full scale. */
@@ -33,7 +33,8 @@ final class PitchbenchAnalysis {
         };}
     }
     static Frame measure(float[] pcm,double rate,double time){return measure(pcm,rate,time,false);}
-    static Frame measure(float[] pcm,double rate,double time,boolean radial){
+    static Frame measure(float[] pcm,double rate,double time,boolean radial){return measure(pcm,rate,time,radial,Double.NaN);}
+    static Frame measure(float[] pcm,double rate,double time,boolean radial,double priorHz){
         int n=pcm.length;
         if(n<2||!Double.isFinite(rate)||rate<=0)throw new IllegalArgumentException("Invalid audio frame");
         double[] re=new double[n],im=new double[n];
@@ -62,16 +63,14 @@ final class PitchbenchAnalysis {
         }
         return new Frame(time,tonalEnergy?dominant*rate/n:Double.NaN,rms,peak,
             total>1e-12?weighted/total:Double.NaN,total>1e-12?Math.min(1,Math.exp(logs/(mag.length-1))/(total/(mag.length-1))):Double.NaN,
-            crossings*rate/n,total>1e-12?harmonicSum/total:0,harmonics,Double.NaN,Double.NaN,radial?radial(pcm,rate,mag):null);
+            crossings*rate/n,total>1e-12?harmonicSum/total:0,harmonics,Double.NaN,Double.NaN,radial?radial(pcm,rate,mag,priorHz):null);
     }
-    /** Reuse the shared periodicity detector; no peak-frequency fallback on ambiguous audio.
+    /** Joint periodicity and spectral agreement; no peak-frequency fallback on ambiguous audio.
      * Contour samples the real spectrum on an f0-relative grid, not the harmonic endpoints.
      * Normalize all contour samples together so the contour and history share a scale. */
-    static Radial radial(float[] pcm,double rate,double[] mag){
-        double[] raw=new double[pcm.length];
-        for(int i=0;i<raw.length;i++)raw[i]=pcm[i];
-        var estimate=NativeSignal.pitch(raw,(int)Math.round(rate));
-        if(estimate.hz()==null)return null;
+    static Radial radial(float[] pcm,double rate,double[] mag,double priorHz){
+        var estimate=FundamentalEstimator.estimate(pcm,rate,mag,priorHz);
+        if(estimate==null)return null;
         double f0=estimate.hz(),bin=rate/pcm.length,max=0;
         double[] points=new double[RADIAL_POINTS];
         for(int i=0;i<points.length;i++){
@@ -84,7 +83,7 @@ final class PitchbenchAnalysis {
         }
         if(max<=1e-7)return null;
         for(int i=0;i<points.length;i++)points[i]/=max;
-        return new Radial(f0,estimate.confidence(),points);
+        return new Radial(f0,estimate.quality(),points);
     }
     /** Each frame casts a recency-weighted vote at its actual normalized harmonic height.
      * Missing pitch and above-Nyquist measurements never contribute zero-height votes. */
