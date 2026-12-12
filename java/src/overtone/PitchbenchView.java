@@ -73,7 +73,7 @@ final class PitchbenchView extends JPanel {
             int size=Math.min(window,data.length),span=data.length-size;
             int count=radial?1:Math.min(historyLength(),1+(span+hop-1)/hop);
             for(int i=0;i<4&&offlineIndex<count;i++,offlineIndex++){
-                long end=radial||count==1?data.length:size+Math.round(span*offlineIndex/(double)(count-1));
+                long end=radial||count==1?data.length:size+Math.round((double)span*offlineIndex/(count-1));
                 append(s.copyRange(end-size,size),end);
             }
         }
