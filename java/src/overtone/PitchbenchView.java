@@ -2,6 +2,7 @@ package overtone;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.geom.Path2D;
 import java.util.ArrayDeque;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -12,8 +13,11 @@ import overtone.PitchbenchAnalysis.Metric;
 final class PitchbenchView extends JPanel {
     final boolean radial;
     final JComboBox<Metric> x=new JComboBox<>(Metric.values()),y=new JComboBox<>(Metric.values());
-    final JSpinner history=new JSpinner(new SpinnerNumberModel(100,10,500,10));
+    final JSpinner history=new JSpinner(new SpinnerNumberModel(100,10,AnalyzerHistory.MAX_FRAMES,1));
     final ArrayDeque<PitchbenchAnalysis.Frame> frames=new ArrayDeque<>();
+    final AnalyzerHistory.Variance pitchVariance=new AnalyzerHistory.Variance(),rmsVariance=new AnalyzerHistory.Variance();
+    final AnalyzerHistory.Heat heat=new AnalyzerHistory.Heat();
+    long lastPaintRequest;
     final Consumer<String> usage;
     final JPanel canvas;
     AudioSources.Source source;
@@ -26,6 +30,7 @@ final class PitchbenchView extends JPanel {
         super(new BorderLayout());this.radial=radial;this.usage=usage;
         setBackground(Overtone.BG);setMinimumSize(new Dimension(0,0));
         x.setSelectedItem(Metric.PITCH);y.setSelectedItem(Metric.RMS);
+        history.setToolTipText("Rolling observations, up to 32,768 frames; type a value directly");
         canvas=new JPanel(){
             @Override protected void paintComponent(Graphics graphics){super.paintComponent(graphics);draw(graphics,getWidth(),getHeight());}
         };
@@ -47,13 +52,15 @@ final class PitchbenchView extends JPanel {
     int historyLength(){return (Integer)history.getValue();}
     void restore(String xm,String ym,int length){
         restoring=true;
-        try{x.setSelectedItem(metric(xm,Metric.PITCH));y.setSelectedItem(metric(ym,Metric.RMS));history.setValue(Math.max(10,Math.min(500,length)));}
+        try{x.setSelectedItem(metric(xm,Metric.PITCH));y.setSelectedItem(metric(ym,Metric.RMS));history.setValue(Math.max(10,Math.min(AnalyzerHistory.MAX_FRAMES,length)));}
         finally{restoring=false;}
     }
     static Metric metric(String name,Metric fallback){try{return Metric.valueOf(name);}catch(IllegalArgumentException e){return fallback;}}
     void setSource(AudioSources.Source next){source=next;reset();canvas.repaint();}
-    void reset(){frames.clear();nextEnd=-1;generation=-1;offlineFrame=null;offlineIndex=0;}
-    void trim(){while(frames.size()>historyLength())frames.removeFirst();}
+    void clearFrames(){frames.clear();pitchVariance.clear();rmsVariance.clear();heat.clear();lastPaintRequest=0;}
+    void reset(){clearFrames();nextEnd=-1;generation=-1;offlineFrame=null;offlineIndex=0;}
+    void evict(){var oldest=frames.removeFirst();pitchVariance.remove(oldest.pitch());rmsVariance.remove(oldest.rms());if(radial)heat.remove(oldest);}
+    void trim(){while(frames.size()>historyLength())evict();}
     void append(float[] pcm,long end){
         if(pcm==null||pcm.length<2)return;
         double time=end/(double)rate,prior=Double.NaN;
@@ -70,9 +77,12 @@ final class PitchbenchView extends JPanel {
             }
         }
         var frame=PitchbenchAnalysis.measure(pcm,rate,time,radial,prior);
-        if(frames.size()>=historyLength())frames.removeFirst();
-        frames.addLast(frame.variability(PitchbenchAnalysis.variability(frames,Metric.PITCH,frame),
-            PitchbenchAnalysis.variability(frames,Metric.RMS,frame)));
+        remember(frame);
+    }
+    void remember(PitchbenchAnalysis.Frame frame){
+        while(frames.size()>=historyLength())evict();
+        pitchVariance.add(frame.pitch());rmsVariance.add(frame.rms());if(radial)heat.add(frame);
+        frames.addLast(frame.variability(pitchVariance.deviation(),rmsVariance.deviation()));
     }
     /** Keep the sample clock on its original grid; skip only unavailable or excess
      * work, never discard observations already in the rolling history. */
@@ -94,15 +104,20 @@ final class PitchbenchView extends JPanel {
             for(int i=0;i<4&&nextEnd<=end;i++,nextEnd+=hop)append(s.copyRange(nextEnd-window,window),nextEnd);
         }else{
             float[] data=s.frame;if(data.length<2)return;
-            if(offlineFrame!=data){frames.clear();offlineFrame=data;offlineIndex=0;}
+            if(offlineFrame!=data){clearFrames();offlineFrame=data;offlineIndex=0;}
             int size=Math.min(window,data.length),span=data.length-size;
-            int count=Math.min(historyLength(),1+(span+hop-1)/hop);
+            int count=(int)Math.min(historyLength(),1L+((long)span+hop-1)/hop);
             for(int i=0;i<4&&offlineIndex<count;i++,offlineIndex++){
                 long end=count==1?data.length:size+Math.round((double)span*offlineIndex/(count-1));
                 append(s.copyRange(end-size,size),end);
             }
         }
-        canvas.repaint();
+        // Large XY trajectories retain every observation, but need not redraw
+        // tens of thousands of segments at the audio analysis rate.
+        long now=System.nanoTime();
+        if(radial||frames.size()<=4096||now-lastPaintRequest>=100_000_000L){
+            lastPaintRequest=now;canvas.repaint();
+        }
     }
     void draw(Graphics graphics,int w,int h){
         Graphics2D g=(Graphics2D)graphics.create();
@@ -119,7 +134,8 @@ final class PitchbenchView extends JPanel {
         int r=Math.min(w-64,h-80)/2;if(r<12)return;
         int cx=w/2,cy=(h+8)/2;
         var f=frames.getLast();var spectrum=f.radial();
-        double[][] density=PitchbenchAnalysis.heat(frames,frames.size());
+        double[][] density=heat.snapshot();double hottest=0,activity=heat.activity();
+        for(double[] row:density)for(double value:row)hottest=Math.max(hottest,value);
         g.setStroke(new BasicStroke(1));
         g.setColor(Overtone.EDGE);for(int i=1;i<=4;i++){int d=r*i/4;g.drawOval(cx-d,cy-d,2*d,2*d);}
         // Six narrow radial heat bars, each centered exactly on its harmonic axis.
@@ -130,10 +146,10 @@ final class PitchbenchView extends JPanel {
             bar.translate(cx,cy);bar.rotate(angle);
             bar.setColor(new Color(0x19263A));bar.fillRect(0,-width/2,r,width);
             for(int b=0;b<bins;b++){
-                double strength=Math.sqrt(Math.max(0,Math.min(1,density[i][b])));
+                double strength=hottest>0?density[i][b]/hottest:0;
                 if(strength<=0)continue;
                 int x0=Math.round((float)r*b/bins),x1=Math.round((float)r*(b+1)/bins);
-                bar.setColor(heatColor(strength));bar.fillRect(x0,-width/2,Math.max(1,x1-x0),width);
+                bar.setColor(heatColor(strength,activity));bar.fillRect(x0,-width/2,Math.max(1,x1-x0),width);
             }
             bar.dispose();
             String label="H"+(i+1);g.setColor(Overtone.INK);
@@ -158,10 +174,13 @@ final class PitchbenchView extends JPanel {
             spectrum.f0(),100*spectrum.confidence());
         g.drawString(status,10,h-9);
     }
-    static Color heatColor(double x){
-        // Black-blue through violet/orange to pale yellow, with monotonic brightness.
-        double r=Math.min(1,Math.max(0,2*x-.4)),g=Math.min(1,Math.max(0,2*x-1)),b=Math.min(1,Math.max(0,.25+1.8*x-2*x*x));
-        return new Color((float)r,(float)g,(float)b);
+    static Color heatColor(double x,double activity){
+        x=Math.max(0,Math.min(1,x));activity=Math.max(0,Math.min(1,activity));
+        // Inverted visible spectrum: purple, blue, cyan, green, yellow, orange, red.
+        // Compare all six bars on one scale; quiet periods fade overall brightness.
+        float hue=(float)(.78*(1-x));
+        float brightness=(float)((.28+.72*Math.pow(x,.85))*Math.sqrt(activity));
+        return Color.getHSBColor(hue,1,brightness);
     }
     static String number(double v){return String.format(Locale.ROOT,"%.3g",v);}
     void drawXY(Graphics2D g,int w,int h){
@@ -177,15 +196,25 @@ final class PitchbenchView extends JPanel {
         Graphics2D yg=(Graphics2D)g.create();yg.rotate(-Math.PI/2);yg.drawString(ym.toString(),-b,12);yg.dispose();
         g.setStroke(new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
         boolean previous=false;double lastTime=Double.NaN;int px=0,py=0,i=0;g.clipRect(l,t,r-l+1,b-t+1);
+        // Batch adjacent segments into a small set of chronological color paths.
+        // Every point remains in the trajectory; no synthetic bridges over gaps.
+        final int bands=32;Path2D.Float[] paths=new Path2D.Float[bands];int previousBand=-1;
+        boolean latestValid=false;
         for(var f:frames){
             i++;double a=f.value(xm),z=f.value(ym);
-            if(!Double.isFinite(a)||!Double.isFinite(z)){previous=false;continue;}
+            if(!Double.isFinite(a)||!Double.isFinite(z)){previous=false;latestValid=false;continue;}
             if(source!=null&&source.live&&f.time()-lastTime>.075)previous=false;
             lastTime=f.time();
             int nx=l+(int)Math.round((a-xmin)/(xmax-xmin)*(r-l)),ny=b-(int)Math.round((z-ymin)/(ymax-ymin)*(b-t));
-            g.setColor(new Color(0,Math.round(255f*i/frames.size()),255));
-            if(previous)g.drawLine(px,py,nx,ny);else g.fillOval(nx-2,ny-2,4,4);
-            if(i==frames.size())g.fillOval(nx-3,ny-3,6,6);px=nx;py=ny;previous=true;
+            int band=Math.min(bands-1,(i-1)*bands/frames.size());
+            Path2D.Float path=paths[band];if(path==null)paths[band]=path=new Path2D.Float();
+            if(previous){if(previousBand!=band)path.moveTo(px,py);path.lineTo(nx,ny);}
+            else{path.moveTo(nx,ny);path.lineTo(nx+.25f,ny);}
+            px=nx;py=ny;previous=true;previousBand=band;latestValid=true;
         }
+        for(int band=0;band<bands;band++)if(paths[band]!=null){
+            g.setColor(new Color(0,Math.round(255f*(band+1)/bands),255));g.draw(paths[band]);
+        }
+        if(latestValid){g.setColor(Color.CYAN);g.fillOval(px-3,py-3,6,6);}
     }
 }

@@ -35,6 +35,7 @@ final class CentroidTrail {
         double magnitude=Math.hypot(x,y);if(magnitude>1){x/=magnitude;y/=magnitude;}
         Point previous=points.peekLast();
         if(previous!=null&&inertia>0){double alpha=-Math.expm1(-(next-previous.end())/rate/inertia);x=previous.x()+alpha*(x-previous.x());y=previous.y()+alpha*(y-previous.y());}
+        if(points.size()>=AnalyzerHistory.MAX_FRAMES)points.removeFirst();
         points.addLast(new Point(next,x,y));end=next;length=n;this.mode=mode;return true;
     }
     private boolean rebuild(AudioSources.Source source,long next,int n,Mass mode){

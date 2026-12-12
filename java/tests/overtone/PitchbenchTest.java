@@ -30,6 +30,27 @@ public final class PitchbenchTest {
         check(heat.length==6&&heat[1][63]>.9&&heat[0][0]>.6,"six historical distributions");
         recent.add(PitchbenchAnalysis.measure(new float[n],rate,.2,true));
         check(PitchbenchAnalysis.heat(recent,2)[1][63]<heat[1][63],"history fades without new pitch");
+        // Compare incremental weighted heat and variance to the direct reference
+        // after repeatedly evicting across a full 32k window.
+        var rolling=new ArrayDeque<PitchbenchAnalysis.Frame>();
+        var accumulator=new AnalyzerHistory.Heat();var variance=new AnalyzerHistory.Variance();
+        var silence=PitchbenchAnalysis.measure(new float[n],rate,.2,true);
+        for(int i=0;i<AnalyzerHistory.MAX_FRAMES+257;i++){
+            if(rolling.size()==AnalyzerHistory.MAX_FRAMES){
+                var old=rolling.removeFirst();accumulator.remove(old);variance.remove(old.rms());
+            }
+            var sample=i%3==0?silence:mf;
+            rolling.addLast(sample);accumulator.add(sample);variance.add(sample.rms());
+        }
+        var direct=PitchbenchAnalysis.heat(rolling,rolling.size());var incremental=accumulator.snapshot();
+        for(int h=0;h<direct.length;h++)for(int b=0;b<direct[h].length;b++)
+            check(Math.abs(direct[h][b]-incremental[h][b])<1e-10,"incremental heat matches reference");
+        var last=rolling.removeLast();
+        check(Math.abs(variance.deviation()-PitchbenchAnalysis.variability(rolling,PitchbenchAnalysis.Metric.RMS,last))<1e-9,"incremental variance matches reference");
+        var purple=PitchbenchView.heatColor(0,1);var red=PitchbenchView.heatColor(1,1);
+        check(purple.getBlue()>purple.getRed()&&purple.getRed()>purple.getGreen(),"purple cold endpoint");
+        check(red.getRed()==255&&red.getGreen()==0&&red.getBlue()==0,"red hot endpoint");
+        check(PitchbenchView.heatColor(.57,1).getGreen()>PitchbenchView.heatColor(.57,1).getRed(),"green middle of rainbow");
         check(PitchbenchView.catchUp(1000,0,1800,100,100)==1500,"bounded catch-up");
         check(PitchbenchView.catchUp(1000,1300,1800,100,100)==1500,"overwritten source samples");
         check(PitchbenchView.catchUp(1000,0,1100,100,100)==1000,"normal sample clock");
@@ -57,15 +78,16 @@ public final class PitchbenchTest {
                 double latest=xy.pitchbench.frames.getLast().time();xy.refresh();
                 check(xy.pitchbench.frames.getLast().time()==latest,"no duplicate live frame");
                 xy.setSource(s);
-                xy.pitchbench.restore("CENTROID","H2",200);
-                radial.pitchbench.restore("PITCH","RMS",250);
+                xy.pitchbench.restore("CENTROID","H2",32768);
+                radial.pitchbench.restore("PITCH","RMS",32768);
+                check(xy.pitchbench.historyLength()==32768&&radial.pitchbench.historyLength()==32768,"32k limit");
                 var props=WorkspaceState.snapshot(app);
-                check(props.getProperty("p.1.x").equals("CENTROID")&&props.getProperty("p.1.y").equals("H2")&&props.getProperty("p.1.trajectoryHistory").equals("200"),"saved config");
+                check(props.getProperty("p.1.x").equals("CENTROID")&&props.getProperty("p.1.y").equals("H2")&&props.getProperty("p.1.trajectoryHistory").equals("32768"),"saved config");
                 var file=Files.createTempFile("pitchbench-test",".xml");
                 try{WorkspaceState.write(props,file);WorkspaceState.restore(app,file);
                     var restored=app.panes.get(1).pitchbench;
-                    check(restored.x.getSelectedItem()==PitchbenchAnalysis.Metric.CENTROID&&restored.y.getSelectedItem()==PitchbenchAnalysis.Metric.H2&&restored.historyLength()==200,"restore");
-                    check(app.panes.get(2).pitchbench.radial&&app.panes.get(2).pitchbench.historyLength()==250,"radial restore");
+                    check(restored.x.getSelectedItem()==PitchbenchAnalysis.Metric.CENTROID&&restored.y.getSelectedItem()==PitchbenchAnalysis.Metric.H2&&restored.historyLength()==32768,"restore");
+                    check(app.panes.get(2).pitchbench.radial&&app.panes.get(2).pitchbench.historyLength()==32768,"radial restore");
                 }finally{Files.deleteIfExists(file);}
             }catch(Exception e){throw new RuntimeException(e);}finally{app.disposeWorkspace();}
         });
