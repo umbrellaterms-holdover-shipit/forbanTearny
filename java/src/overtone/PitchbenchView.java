@@ -58,13 +58,29 @@ final class PitchbenchView extends JPanel {
         if(pcm==null||pcm.length<2)return;
         double time=end/(double)rate,prior=Double.NaN;
         if(radial&&!frames.isEmpty()){
-            var previous=frames.getLast();
-            if(previous.radial()!=null&&time>previous.time()&&time-previous.time()<.12)prior=previous.radial().f0();
+            var it=frames.descendingIterator();
+            // Prefer recent evidence over an uncertain noise-derived estimate.
+            // A reference survives unvoiced frames without becoming confident.
+            while(it.hasNext()){
+                var previous=it.next();
+                if(time<=previous.time()||time-previous.time()>.5)break;
+                if(previous.radial()==null)continue;
+                if(!Double.isFinite(prior))prior=previous.radial().f0();
+                if(previous.radial().confidence()>=.55){prior=previous.radial().f0();break;}
+            }
         }
         var frame=PitchbenchAnalysis.measure(pcm,rate,time,radial,prior);
         if(frames.size()>=historyLength())frames.removeFirst();
         frames.addLast(frame.variability(PitchbenchAnalysis.variability(frames,Metric.PITCH,frame),
             PitchbenchAnalysis.variability(frames,Metric.RMS,frame)));
+    }
+    /** Keep the sample clock on its original grid; skip only unavailable or excess
+     * work, never discard observations already in the rolling history. */
+    static long catchUp(long next,long earliest,long end,int window,int hop){
+        if(next<0)return end;
+        long minimum=Math.max(earliest+window,end-3L*hop);
+        if(next<minimum)next+=((minimum-next+hop-1)/hop)*hop;
+        return next;
     }
     void refresh(){
         var s=source;if(s==null)return;
@@ -73,8 +89,8 @@ final class PitchbenchView extends JPanel {
         int window=PitchbenchAnalysis.WINDOW,hop=Math.max(1,Math.round(rate/30));
         if(s.live){
             long end=s.samplePosition(),earliest=s.earliestSample();
-            if(end-earliest<window){if(!frames.isEmpty()){frames.clear();canvas.repaint();}return;}
-            if(nextEnd<0||nextEnd<earliest+window||end-nextEnd>4L*hop){frames.clear();nextEnd=end;}
+            if(end-earliest<window)return;
+            nextEnd=catchUp(nextEnd,earliest,end,window,hop);
             for(int i=0;i<4&&nextEnd<=end;i++,nextEnd+=hop)append(s.copyRange(nextEnd-window,window),nextEnd);
         }else{
             float[] data=s.frame;if(data.length<2)return;
@@ -137,7 +153,9 @@ final class PitchbenchView extends JPanel {
             }
         }
         g.setColor(Overtone.MUTED);g.setStroke(new BasicStroke(1));
-        String status=spectrum==null?"No confident fundamental · retaining recent history":String.format(Locale.ROOT,"F0 %.1f Hz · pitch quality %.0f%% · relative magnitude",spectrum.f0(),100*spectrum.confidence());
+        String status=spectrum==null?"Waiting for valid audio":String.format(Locale.ROOT,
+            !spectrum.signal()?"Reference %.1f Hz · quiet · quality %.0f%%":spectrum.confidence()<.55?"F0 estimate %.1f Hz · weak evidence %.0f%%":"F0 %.1f Hz · pitch quality %.0f%%",
+            spectrum.f0(),100*spectrum.confidence());
         g.drawString(status,10,h-9);
     }
     static Color heatColor(double x){
@@ -158,10 +176,12 @@ final class PitchbenchView extends JPanel {
         g.setColor(Overtone.INK);g.drawString(xm.toString(),l,b+30);
         Graphics2D yg=(Graphics2D)g.create();yg.rotate(-Math.PI/2);yg.drawString(ym.toString(),-b,12);yg.dispose();
         g.setStroke(new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-        boolean previous=false;int px=0,py=0,i=0;g.clipRect(l,t,r-l+1,b-t+1);
+        boolean previous=false;double lastTime=Double.NaN;int px=0,py=0,i=0;g.clipRect(l,t,r-l+1,b-t+1);
         for(var f:frames){
             i++;double a=f.value(xm),z=f.value(ym);
             if(!Double.isFinite(a)||!Double.isFinite(z)){previous=false;continue;}
+            if(source!=null&&source.live&&f.time()-lastTime>.075)previous=false;
+            lastTime=f.time();
             int nx=l+(int)Math.round((a-xmin)/(xmax-xmin)*(r-l)),ny=b-(int)Math.round((z-ymin)/(ymax-ymin)*(b-t));
             g.setColor(new Color(0,Math.round(255f*i/frames.size()),255));
             if(previous)g.drawLine(px,py,nx,ny);else g.fillOval(nx-2,ny-2,4,4);

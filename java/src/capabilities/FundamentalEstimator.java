@@ -15,16 +15,29 @@ public final class FundamentalEstimator {
     private record Candidate(double hz,double quality,double periodicity,double agreement,double score){}
     static final double MIN_HZ=40,MAX_HZ=2000;
     public static Estimate estimate(float[] pcm,double rate,double[] magnitude,double priorHz){
+        return compute(pcm,rate,magnitude,priorHz,false);
+    }
+    /** Continuous analyzer: quality describes evidence rather than gating output.
+     * With no periodic information, retain a reference (or 150 Hz at startup).
+     * The caller always samples the actual current spectrum at this reference. */
+    public static Estimate analyze(float[] pcm,double rate,double[] magnitude,double priorHz){
+        return compute(pcm,rate,magnitude,priorHz,true);
+    }
+    private static Estimate compute(float[] pcm,double rate,double[] magnitude,double priorHz,boolean continuous){
         int n=pcm.length;
-        if(n<64||!Double.isFinite(rate)||rate<=0||magnitude.length!=n/2+1)return null;
+        if(n<2||!Double.isFinite(rate)||rate<=0||magnitude.length!=n/2+1)return null;
+        double upper=Math.min(MAX_HZ,rate*.45),lower=Math.min(MIN_HZ,upper);
+        double reference=clamp(Double.isFinite(priorHz)&&priorHz>0?priorHz:150,lower,upper);
+        Estimate noEvidence=new Estimate(reference,0,0,0);
+        if(n<64)return continuous?noEvidence:null;
         int lo=Math.max(2,(int)Math.floor(rate/Math.min(MAX_HZ,rate*.45)));
         int hi=Math.min(n/3,(int)Math.ceil(rate/MIN_HZ));
-        if(hi<lo)return null;
+        if(hi<lo)return continuous?noEvidence:null;
         double mean=0;for(float x:pcm){if(!Float.isFinite(x))return null;mean+=x;}mean/=n;
         int size=NativeFft.powerOfTwo(2*n-1);
         double[] re=new double[size],im=new double[size],energy=new double[n+1];
         for(int i=0;i<n;i++){re[i]=pcm[i]-mean;energy[i+1]=energy[i]+re[i]*re[i];}
-        if(Math.sqrt(energy[n]/n)<.0005)return null;
+        if(Math.sqrt(energy[n]/n)<(continuous?1e-8:.0005))return continuous?noEvidence:null;
         NativeFft.transform(re,im,false);
         for(int i=0;i<size;i++){re[i]=re[i]*re[i]+im[i]*im[i];im[i]=0;}
         NativeFft.transform(re,im,true);
@@ -38,17 +51,18 @@ public final class FundamentalEstimator {
             cumulative+=diff;yin[lag]=cumulative>1e-20?diff*lag/cumulative:1;
         }
         var peaks=peaks(magnitude,rate/n);
-        if(peaks.isEmpty())return null;
+        if(peaks.isEmpty())return continuous?noEvidence:null;
         Candidate best=null;
         for(int lag=lo;lag<=hi;lag++){
             boolean cp=corr[lag]>=corr[lag-1]&&corr[lag]>corr[lag+1];
             boolean yp=yin[lag]<=yin[lag-1]&&yin[lag]<yin[lag+1];
-            if((!cp&&!yp)||corr[lag]<.58||yin[lag]>.46)continue;
+            if(!cp&&!yp)continue;
+            if(continuous?corr[lag]<.08:(corr[lag]<.58||yin[lag]>.46))continue;
             double offset=cp?parabola(corr[lag-1],corr[lag],corr[lag+1]):parabola(yin[lag-1],yin[lag],yin[lag+1]);
             double hz=rate/(lag+offset);
             if(hz<MIN_HZ||hz>Math.min(MAX_HZ,rate*.45))continue;
             Match m=match(peaks,hz,rate/n);
-            if(m.agreement<.53)continue;
+            if(!continuous&&m.agreement<.53)continue;
             double periodicity=clamp(corr[lag],0,1),difference=1-clamp(yin[lag],0,1);
             double quality=.52*periodicity+.20*difference+.28*m.agreement;
             // Prefer a simple harmonic explanation when repeated multiples fit
@@ -56,7 +70,7 @@ public final class FundamentalEstimator {
             double score=quality-.085*m.orderCost;
             if(Double.isFinite(priorHz)&&priorHz>0){
                 double octaves=Math.abs(Math.log(hz/priorHz)/Math.log(2));
-                score+=.010*Math.exp(-Math.pow(octaves/.10,2));
+                score+=(continuous?.025:.010)*Math.exp(-Math.pow(octaves/.10,2));
             }
             // Spectral peak interpolation improves off-bin accuracy, but cannot
             // move the candidate far from its independently measured period.
@@ -66,8 +80,44 @@ public final class FundamentalEstimator {
             Candidate candidate=new Candidate(hz,quality,periodicity,m.agreement,score);
             if(best==null||candidate.score>best.score+1e-9)best=candidate;
         }
-        if(best==null||best.quality<.67)return null;
+        if(!continuous){
+            if(best==null||best.quality<.67)return null;
+            return new Estimate(best.hz,best.quality,best.periodicity,best.agreement);
+        }
+        // When local periodicity is poor, let real spectral peaks propose f0
+        // candidates as well. Test their periods against the same waveform.
+        // Keep this bounded: at most 8 peaks × 8 possible harmonic orders.
+        if(best==null||best.quality<.67){
+            Candidate ref=spectralCandidate(peaks,reference,rate/n,rate,corr,yin,lo,hi,priorHz);
+            if(ref!=null&&(best==null||ref.score>best.score))best=ref;
+            for(int i=0;i<Math.min(8,peaks.size());i++){
+                for(int h=1;h<=8;h++){
+                    double hz=peaks.get(i).hz/h;
+                    if(hz<MIN_HZ||hz>upper)continue;
+                    Candidate alt=spectralCandidate(peaks,hz,rate/n,rate,corr,yin,lo,hi,priorHz);
+                    if(alt!=null&&(best==null||alt.score>best.score))best=alt;
+                }
+            }
+            // Noise may still suggest a candidate, but don't jerk the reference
+            // around when there is almost no temporal evidence.
+            if(best==null||best.quality<.30){
+                if(ref!=null)return new Estimate(reference,ref.quality,ref.periodicity,ref.agreement);
+                return noEvidence;
+            }
+        }
         return new Estimate(best.hz,best.quality,best.periodicity,best.agreement);
+    }
+    static Candidate spectralCandidate(ArrayList<Peak> peaks,double hz,double bin,double rate,double[] corr,double[] yin,int lo,int hi,double prior){
+        double lag=rate/hz;
+        if(lag<lo||lag>hi)return null;
+        int i=(int)Math.floor(lag);double f=lag-i;
+        double periodicity=clamp(corr[i]*(1-f)+corr[i+1]*f,0,1);
+        double difference=1-clamp(yin[i]*(1-f)+yin[i+1]*f,0,1);
+        Match m=match(peaks,hz,bin);
+        double quality=.52*periodicity+.20*difference+.28*m.agreement;
+        double score=quality-.085*m.orderCost;
+        if(Double.isFinite(prior)&&prior>0)score+=.025*Math.exp(-Math.pow(Math.log(hz/prior)/Math.log(2)/.10,2));
+        return new Candidate(hz,quality,periodicity,m.agreement,score);
     }
     static double clamp(double x,double lo,double hi){return Math.max(lo,Math.min(hi,x));}
     static double parabola(double a,double b,double c){

@@ -23,12 +23,16 @@ public final class PitchbenchTest {
         check(mf.radial()!=null&&Math.abs(mf.radial().f0()-200)<2,"missing fundamental");
         check(mf.radial().contour().length==121,"interharmonic grid");
         check(mf.radial().harmonic(0)<.03&&mf.radial().harmonic(1)>.9,"spectral amplitudes at actual f0 multiples");
-        check(PitchbenchAnalysis.measure(new float[n],rate,0,true).radial()==null,"no false fundamental in silence");
+        var quiet=PitchbenchAnalysis.measure(new float[n],rate,0,true,200).radial();
+        check(quiet!=null&&!quiet.signal()&&quiet.f0()==200&&quiet.confidence()==0,"quiet reference not a pitch claim");
         var recent=new ArrayDeque<PitchbenchAnalysis.Frame>();recent.add(mf);
         double[][] heat=PitchbenchAnalysis.heat(recent,1);
         check(heat.length==6&&heat[1][63]>.9&&heat[0][0]>.6,"six historical distributions");
         recent.add(PitchbenchAnalysis.measure(new float[n],rate,.2,true));
         check(PitchbenchAnalysis.heat(recent,2)[1][63]<heat[1][63],"history fades without new pitch");
+        check(PitchbenchView.catchUp(1000,0,1800,100,100)==1500,"bounded catch-up");
+        check(PitchbenchView.catchUp(1000,1300,1800,100,100)==1500,"overwritten source samples");
+        check(PitchbenchView.catchUp(1000,0,1100,100,100)==1000,"normal sample clock");
         SwingUtilities.invokeAndWait(()->{
             Overtone app=new Overtone();app.timer.stop();
             try{
@@ -38,6 +42,21 @@ public final class PitchbenchTest {
                 xy.setSource(s);radial.setSource(s);xy.refresh();radial.refresh();
                 check(xy.pitchbench.frames.size()==1&&radial.pitchbench.frames.size()==1,"offline frames");
                 xy.refresh();check(xy.pitchbench.frames.size()==1,"no duplicate frame");
+                // Drive a synthetic live ring through more than two full history windows,
+                // then jump the sample clock as if the UI had missed several ticks.
+                var live=new AudioSources.Source("live fixture",(javax.sound.sampled.Mixer.Info)null);
+                live.derived=true;live.rate=rate;live.ring=new float[n*20];
+                xy.setSource(live);xy.pitchbench.history.setValue(10);
+                for(int i=0;i<25;i++){live.appendMix(pcm,pcm);xy.refresh();}
+                check(xy.pitchbench.frames.size()==10,"rolling history after saturation");
+                double before=xy.pitchbench.frames.getLast().time();
+                for(int i=0;i<10;i++)live.appendMix(pcm,pcm);
+                xy.refresh();
+                check(xy.pitchbench.frames.size()==10,"catch-up preserves earlier frames");
+                check(xy.pitchbench.frames.getFirst().time()<before&&xy.pitchbench.frames.getLast().time()>before,"old and new observations coexist");
+                double latest=xy.pitchbench.frames.getLast().time();xy.refresh();
+                check(xy.pitchbench.frames.getLast().time()==latest,"no duplicate live frame");
+                xy.setSource(s);
                 xy.pitchbench.restore("CENTROID","H2",200);
                 radial.pitchbench.restore("PITCH","RMS",250);
                 var props=WorkspaceState.snapshot(app);

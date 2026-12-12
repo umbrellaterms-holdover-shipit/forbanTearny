@@ -40,6 +40,15 @@ public final class FundamentalEstimatorTest {
         check(estimate(new float[N],Double.NaN)==null,"silence");
         check(estimate(signal(220,new double[0],.2,0),220)==null,"white noise with prior");
         check(estimate(signal(220,new double[0],0,.2),Double.NaN)==null,"DC");
+        var silence=FundamentalEstimator.analyze(new float[N],RATE,new double[N/2+1],220);
+        check(silence!=null&&silence.hz()==220&&silence.quality()==0,"continuous quiet reference");
+        float[] noise=signal(220,new double[0],.2,0);
+        var weak=FundamentalEstimator.analyze(noise,RATE,spectrum(noise),220);
+        check(weak!=null&&Double.isFinite(weak.hz())&&weak.quality()<.55,"continuous noise estimate");
+        float[] speech=signal(180,new double[]{.12,.2,.3,.16},.3,0);
+        for(int i=0;i<speech.length;i++)speech[i]*=(float)(.3+.7*Math.sin(Math.PI*i/speech.length));
+        var voiced=FundamentalEstimator.analyze(speech,RATE,spectrum(speech),180);
+        check(voiced!=null&&Math.abs(voiced.hz()/180-1)<.10,"noisy voiced estimate "+voiced);
         System.out.println("Fundamental estimator fixtures passed");
     }
 }
