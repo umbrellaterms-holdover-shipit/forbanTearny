@@ -7,8 +7,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import overtone.PitchbenchAnalysis.Metric;
 
-/** Two native processor views over timestamped, bounded PCM analysis.
- * EDT: at most four FFT windows per refresh; source reads are copied under the source lock. */
+/** Native processor views over bounded PCM analysis. Radial analysis includes shared
+ * periodicity estimation; per-tick work is capped and source reads are copied under lock. */
 final class PitchbenchView extends JPanel {
     final boolean radial;
     final JComboBox<Metric> x=new JComboBox<>(Metric.values()),y=new JComboBox<>(Metric.values());
@@ -37,10 +37,14 @@ final class PitchbenchView extends JPanel {
             x.addActionListener(e->{if(!restoring)usage.accept("overtone-xy-axis");canvas.repaint();});
             y.addActionListener(e->{if(!restoring)usage.accept("overtone-xy-axis");canvas.repaint();});
             history.addChangeListener(e->{if(!restoring)usage.accept("overtone-xy-history");trim();if(source!=null&&!source.live)reset();canvas.repaint();});
+        }else{
+            JPanel controls=new JPanel(new FlowLayout(FlowLayout.LEFT,4,2));controls.setBackground(Overtone.PANEL);
+            controls.add(label("History (frames)"));controls.add(history);add(controls,BorderLayout.NORTH);
+            history.addChangeListener(e->{if(!restoring)usage.accept("overtone-harmonic-history");trim();if(source!=null&&!source.live)reset();canvas.repaint();});
         }
     }
     static JLabel label(String text){JLabel l=new JLabel(text);l.setForeground(Overtone.INK);return l;}
-    int historyLength(){return radial?32:(Integer)history.getValue();}
+    int historyLength(){return (Integer)history.getValue();}
     void restore(String xm,String ym,int length){
         restoring=true;
         try{x.setSelectedItem(metric(xm,Metric.PITCH));y.setSelectedItem(metric(ym,Metric.RMS));history.setValue(Math.max(10,Math.min(500,length)));}
@@ -52,7 +56,7 @@ final class PitchbenchView extends JPanel {
     void trim(){while(frames.size()>historyLength())frames.removeFirst();}
     void append(float[] pcm,long end){
         if(pcm==null||pcm.length<2)return;
-        var frame=PitchbenchAnalysis.measure(pcm,rate,end/(double)rate);
+        var frame=PitchbenchAnalysis.measure(pcm,rate,end/(double)rate,radial);
         if(frames.size()>=historyLength())frames.removeFirst();
         frames.addLast(frame.variability(PitchbenchAnalysis.variability(frames,Metric.PITCH,frame),
             PitchbenchAnalysis.variability(frames,Metric.RMS,frame)));
@@ -71,9 +75,9 @@ final class PitchbenchView extends JPanel {
             float[] data=s.frame;if(data.length<2)return;
             if(offlineFrame!=data){frames.clear();offlineFrame=data;offlineIndex=0;}
             int size=Math.min(window,data.length),span=data.length-size;
-            int count=radial?1:Math.min(historyLength(),1+(span+hop-1)/hop);
+            int count=Math.min(historyLength(),1+(span+hop-1)/hop);
             for(int i=0;i<4&&offlineIndex<count;i++,offlineIndex++){
-                long end=radial||count==1?data.length:size+Math.round((double)span*offlineIndex/(count-1));
+                long end=count==1?data.length:size+Math.round((double)span*offlineIndex/(count-1));
                 append(s.copyRange(end-size,size),end);
             }
         }
@@ -90,20 +94,51 @@ final class PitchbenchView extends JPanel {
         }finally{g.dispose();}
     }
     void drawRadial(Graphics2D g,int w,int h){
-        int r=Math.min(w-60,h-66)/2;if(r<10)return;
-        int cx=w/2,cy=(h+16)/2;
-        var f=frames.getLast();double[] a=f.harmonics();double max=0;
-        for(double v:a)max=Math.max(max,v);
+        final int anchors=PitchbenchAnalysis.RADIAL_HARMONICS,bins=PitchbenchAnalysis.HEAT_BINS;
+        int r=Math.min(w-64,h-80)/2;if(r<12)return;
+        int cx=w/2,cy=(h+8)/2;
+        var f=frames.getLast();var spectrum=f.radial();
+        double[][] density=PitchbenchAnalysis.heat(frames,frames.size());
+        g.setStroke(new BasicStroke(1));
         g.setColor(Overtone.EDGE);for(int i=1;i<=4;i++){int d=r*i/4;g.drawOval(cx-d,cy-d,2*d,2*d);}
-        for(int i=0;i<8;i++){
-            double angle=i*Math.PI/4-Math.PI/2,co=Math.cos(angle),si=Math.sin(angle);
-            int ex=cx+(int)Math.round(r*co),ey=cy+(int)Math.round(r*si);
-            g.setStroke(new BasicStroke(1));g.setColor(Overtone.EDGE);g.drawLine(cx,cy,ex,ey);
-            g.setColor(Overtone.INK);String label="H"+(i+1);
-            g.drawString(label,cx+(int)Math.round((r+15)*co)-g.getFontMetrics().stringWidth(label)/2,cy+(int)Math.round((r+15)*si)+4);
-            if(max>0){double length=r*a[i]/max;g.setColor(new Color(0xFFC864));g.setStroke(new BasicStroke(3,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.drawLine(cx,cy,cx+(int)Math.round(length*co),cy+(int)Math.round(length*si));}
+        // Six narrow radial heat bars, each centered exactly on its harmonic axis.
+        int width=Math.max(6,Math.min(24,r/9));
+        for(int i=0;i<anchors;i++){
+            double angle=2*Math.PI*i/anchors-Math.PI/2,co=Math.cos(angle),si=Math.sin(angle);
+            Graphics2D bar=(Graphics2D)g.create();
+            bar.translate(cx,cy);bar.rotate(angle);
+            bar.setColor(new Color(0x19263A));bar.fillRect(0,-width/2,r,width);
+            for(int b=0;b<bins;b++){
+                double strength=Math.sqrt(Math.max(0,Math.min(1,density[i][b])));
+                if(strength<=0)continue;
+                int x0=Math.round((float)r*b/bins),x1=Math.round((float)r*(b+1)/bins);
+                bar.setColor(heatColor(strength));bar.fillRect(x0,-width/2,Math.max(1,x1-x0),width);
+            }
+            bar.dispose();
+            String label="H"+(i+1);g.setColor(Overtone.INK);
+            g.drawString(label,cx+(int)Math.round((r+18)*co)-g.getFontMetrics().stringWidth(label)/2,cy+(int)Math.round((r+18)*si)+4);
         }
-        g.setColor(Overtone.MUTED);g.drawString(Double.isFinite(f.pitch())?String.format(Locale.ROOT,"FFT peak %.1f Hz  ·  relative magnitudes",f.pitch()):"No spectral peak",10,h-9);
+        if(spectrum!=null){
+            // 121 actual spectral samples from f0 through 6*f0. The wrap from H6
+            // back to H1 has no increasing-frequency interpretation, so leave it open.
+            double[] a=spectrum.contour();int px=0,py=0;boolean prev=false;
+            g.setColor(new Color(0x83E9FF));g.setStroke(new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            for(int i=0;i<a.length;i++){
+                if(!Double.isFinite(a[i])){prev=false;continue;}
+                double angle=2*Math.PI*i/(anchors*PitchbenchAnalysis.INTERVAL_STEPS)-Math.PI/2;
+                int nx=cx+(int)Math.round(r*a[i]*Math.cos(angle)),ny=cy+(int)Math.round(r*a[i]*Math.sin(angle));
+                if(prev)g.drawLine(px,py,nx,ny);px=nx;py=ny;prev=true;
+                if(i%PitchbenchAnalysis.INTERVAL_STEPS==0){g.setColor(new Color(0xF4FAFF));g.fillOval(nx-4,ny-4,8,8);g.setColor(new Color(0x83E9FF));}
+            }
+        }
+        g.setColor(Overtone.MUTED);g.setStroke(new BasicStroke(1));
+        String status=spectrum==null?"No confident fundamental · retaining recent history":String.format(Locale.ROOT,"F0 %.1f Hz · periodicity %.0f%% · relative magnitude",spectrum.f0(),100*spectrum.confidence());
+        g.drawString(status,10,h-9);
+    }
+    static Color heatColor(double x){
+        // Black-blue through violet/orange to pale yellow, with monotonic brightness.
+        double r=Math.min(1,Math.max(0,2*x-.4)),g=Math.min(1,Math.max(0,2*x-1)),b=Math.min(1,Math.max(0,.25+1.8*x-2*x*x));
+        return new Color((float)r,(float)g,(float)b);
     }
     static String number(double v){return String.format(Locale.ROOT,"%.3g",v);}
     void drawXY(Graphics2D g,int w,int h){

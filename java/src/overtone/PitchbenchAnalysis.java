@@ -1,11 +1,15 @@
 package overtone;
 
 import capabilities.NativeFft;
+import capabilities.NativeSignal;
 
 /** Pitchbench's Hamming-window dominant-bin and harmonic analysis, independent of Swing.
  * PCM is normalized; frequencies are Hz, amplitudes are relative full scale. */
 final class PitchbenchAnalysis {
-    static final int WINDOW=4096;
+    static final int WINDOW=4096, RADIAL_HARMONICS=6, INTERVAL_STEPS=24, RADIAL_POINTS=1+(RADIAL_HARMONICS-1)*INTERVAL_STEPS, HEAT_BINS=64;
+    record Radial(double f0,double confidence,double[] contour){
+        double harmonic(int i){return contour[i*INTERVAL_STEPS];}
+    }
     enum Metric {
         PITCH("Pitch (FFT peak, Hz)"), RMS("RMS amplitude"), PEAK("Peak amplitude"),
         CENTROID("Spectral centroid (Hz)"), FLATNESS("Spectral flatness"),
@@ -19,8 +23,8 @@ final class PitchbenchAnalysis {
         @Override public String toString(){return label;}
     }
     record Frame(double time,double pitch,double rms,double peak,double centroid,double flatness,
-                 double zeroCross,double harmonicRatio,double[] harmonics,double pitchStd,double rmsStd){
-        Frame variability(double p,double a){return new Frame(time,pitch,rms,peak,centroid,flatness,zeroCross,harmonicRatio,harmonics,p,a);}
+                 double zeroCross,double harmonicRatio,double[] harmonics,double pitchStd,double rmsStd,Radial radial){
+        Frame variability(double p,double a){return new Frame(time,pitch,rms,peak,centroid,flatness,zeroCross,harmonicRatio,harmonics,p,a,radial);}
         double value(Metric m){return switch(m){
             case PITCH->pitch;case RMS->rms;case PEAK->peak;case CENTROID->centroid;
             case FLATNESS->flatness;case ZERO_CROSS->zeroCross;case HARMONIC_RATIO->harmonicRatio;
@@ -28,7 +32,8 @@ final class PitchbenchAnalysis {
             default->harmonics[m.ordinal()-Metric.H1.ordinal()];
         };}
     }
-    static Frame measure(float[] pcm,double rate,double time){
+    static Frame measure(float[] pcm,double rate,double time){return measure(pcm,rate,time,false);}
+    static Frame measure(float[] pcm,double rate,double time,boolean radial){
         int n=pcm.length;
         if(n<2||!Double.isFinite(rate)||rate<=0)throw new IllegalArgumentException("Invalid audio frame");
         double[] re=new double[n],im=new double[n];
@@ -57,7 +62,48 @@ final class PitchbenchAnalysis {
         }
         return new Frame(time,tonalEnergy?dominant*rate/n:Double.NaN,rms,peak,
             total>1e-12?weighted/total:Double.NaN,total>1e-12?Math.min(1,Math.exp(logs/(mag.length-1))/(total/(mag.length-1))):Double.NaN,
-            crossings*rate/n,total>1e-12?harmonicSum/total:0,harmonics,Double.NaN,Double.NaN);
+            crossings*rate/n,total>1e-12?harmonicSum/total:0,harmonics,Double.NaN,Double.NaN,radial?radial(pcm,rate,mag):null);
+    }
+    /** Reuse the shared periodicity detector; no peak-frequency fallback on ambiguous audio.
+     * Contour samples the real spectrum on an f0-relative grid, not the harmonic endpoints.
+     * Normalize all contour samples together so the contour and history share a scale. */
+    static Radial radial(float[] pcm,double rate,double[] mag){
+        double[] raw=new double[pcm.length];
+        for(int i=0;i<raw.length;i++)raw[i]=pcm[i];
+        var estimate=NativeSignal.pitch(raw,(int)Math.round(rate));
+        if(estimate.hz()==null)return null;
+        double f0=estimate.hz(),bin=rate/pcm.length,max=0;
+        double[] points=new double[RADIAL_POINTS];
+        for(int i=0;i<points.length;i++){
+            double k=f0*(1+i/(double)INTERVAL_STEPS)/bin;
+            if(k>mag.length-1){points[i]=Double.NaN;continue;}
+            int lo=(int)Math.floor(k),hi=Math.min(mag.length-1,lo+1);
+            double f=k-lo;
+            points[i]=mag[lo]*(1-f)+mag[hi]*f;
+            max=Math.max(max,points[i]);
+        }
+        if(max<=1e-7)return null;
+        for(int i=0;i<points.length;i++)points[i]/=max;
+        return new Radial(f0,estimate.confidence(),points);
+    }
+    /** Each frame casts a recency-weighted vote at its actual normalized harmonic height.
+     * Missing pitch and above-Nyquist measurements never contribute zero-height votes. */
+    static double[][] heat(Iterable<Frame> frames,int count){
+        double[][] result=new double[RADIAL_HARMONICS][HEAT_BINS];
+        if(count<=0)return result;
+        int index=0;double total=0;
+        for(Frame f:frames){
+            double weight=Math.pow((++index)/(double)count,2);total+=weight;
+            if(f.radial()==null)continue;
+            for(int h=0;h<RADIAL_HARMONICS;h++){
+                double value=f.radial().harmonic(h);
+                if(!Double.isFinite(value))continue;
+                int b=(int)Math.round(Math.max(0,Math.min(1,value))*(HEAT_BINS-1));
+                for(int d=-2;d<=2;d++)if(b+d>=0&&b+d<HEAT_BINS)result[h][b+d]+=weight*(3-Math.abs(d))/3.;
+            }
+        }
+        if(total>0)for(double[] row:result)for(int b=0;b<row.length;b++)row[b]/=total;
+        return result;
     }
     static double variability(Iterable<Frame> frames,Metric m,Frame next){
         int n=0;double mean=0,s=0;

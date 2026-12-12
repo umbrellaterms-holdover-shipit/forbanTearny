@@ -86,6 +86,7 @@ final class WorkspaceState {
             Overtone.ProcessorPane pane=o.panes.get(i);String k="p."+i+".";
             put(p,k+"id",pane.id);put(p,k+"kind",pane.kind);put(p,k+"source",sourceKey(o,pane.source));
             if(pane.graph!=null)put(p,k+"fit",pane.graph.fit);
+            if(pane.pitchbench!=null&&pane.pitchbench.radial)put(p,k+"harmonicHistory",pane.pitchbench.historyLength());
             if(pane.pitchbench!=null&&!pane.pitchbench.radial){PitchbenchView v=pane.pitchbench;put(p,k+"x",v.x.getSelectedItem() instanceof PitchbenchAnalysis.Metric m?m.name():"PITCH");put(p,k+"y",v.y.getSelectedItem() instanceof PitchbenchAnalysis.Metric m?m.name():"RMS");put(p,k+"trajectoryHistory",v.historyLength());}
             if(pane.seeker!=null){Sidewinder v=pane.seeker;put(p,k+"interval",v.intervalSeconds);put(p,k+"length",v.lengthSeconds);put(p,k+"samples",v.explicitSamples);put(p,k+"view",v.viewMode.getSelectedIndex());put(p,k+"mass",v.massMode.getSelectedIndex());put(p,k+"history",v.persistence.getValue());put(p,k+"gain",v.sensitivity.getValue());put(p,k+"inertia",v.inertia.getValue());put(p,k+"fade",v.decay.isSelected());}
             if(pane.amplifier!=null){put(p,k+"gain",pane.amplifier.db);put(p,k+"bypass",pane.amplifier.bypass);}
@@ -117,6 +118,7 @@ final class WorkspaceState {
                 Overtone.ProcessorPane pane=o.panes.get(i);String k="p."+i+".";
                 if(pane.mixer==null)pane.setSource(source(o,p.getProperty(k+"source","default")));
                 if(pane.graph!=null){pane.graph.fit=flag(p,k+"fit",true);pane.fitButton.setSelected(pane.graph.fit);}
+                if(pane.pitchbench!=null&&pane.pitchbench.radial)pane.pitchbench.restore("PITCH","RMS",integer(p,k+"harmonicHistory",100));
                 if(pane.pitchbench!=null&&!pane.pitchbench.radial)pane.pitchbench.restore(p.getProperty(k+"x","PITCH"),p.getProperty(k+"y","RMS"),integer(p,k+"trajectoryHistory",100));
                 if(pane.seeker!=null){Sidewinder v=pane.seeker;v.intervalSeconds=number(p,k+"interval",.1);v.lengthSeconds=number(p,k+"length",.025);v.explicitSamples=Long.parseLong(p.getProperty(k+"samples","0"));v.viewMode.setSelectedIndex(integer(p,k+"view",0));v.massMode.setSelectedIndex(integer(p,k+"mass",0));v.persistence.setValue(number(p,k+"history",10));v.sensitivity.setValue(number(p,k+"gain",2));v.inertia.setValue(number(p,k+"inertia",0));v.decay.setSelected(flag(p,k+"fade",true));v.changed();}
                 if(pane.amplifier!=null){AmplifierPanel a=pane.amplifier;a.setGain((float)number(p,k+"gain",0));a.bypass=flag(p,k+"bypass",false);a.bypassButton.setSelected(a.bypass);a.refresh();}
