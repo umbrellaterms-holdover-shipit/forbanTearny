@@ -12,6 +12,7 @@ import overtone.PitchbenchAnalysis.Metric;
  * periodicity estimation; per-tick work is capped and source reads are copied under lock. */
 final class PitchbenchView extends JPanel {
     final boolean radial;
+    final JCheckBox showContour=new JCheckBox("Live contour",true);
     final JComboBox<Metric> x=new JComboBox<>(Metric.values()),y=new JComboBox<>(Metric.values());
     final JSpinner history=new JSpinner(new SpinnerNumberModel(100,10,AnalyzerHistory.MAX_FRAMES,1));
     final ArrayDeque<PitchbenchAnalysis.Frame> frames=new ArrayDeque<>();
@@ -44,7 +45,11 @@ final class PitchbenchView extends JPanel {
             history.addChangeListener(e->{if(!restoring)usage.accept("overtone-xy-history");trim();if(source!=null&&!source.live)reset();canvas.repaint();});
         }else{
             JPanel controls=new JPanel(new FlowLayout(FlowLayout.LEFT,4,2));controls.setBackground(Overtone.PANEL);
-            controls.add(label("History (frames)"));controls.add(history);add(controls,BorderLayout.NORTH);
+            controls.add(label("History (frames)"));controls.add(history);
+            showContour.setForeground(Overtone.INK);showContour.setOpaque(false);
+            showContour.setToolTipText("Show the instantaneous spectral line and harmonic markers over the heatmaps");
+            controls.add(showContour);add(controls,BorderLayout.NORTH);
+            showContour.addActionListener(e->{if(!restoring)usage.accept("overtone-harmonic-contour");canvas.repaint();});
             history.addChangeListener(e->{if(!restoring)usage.accept("overtone-harmonic-history");trim();if(source!=null&&!source.live)reset();canvas.repaint();});
         }
     }
@@ -155,7 +160,7 @@ final class PitchbenchView extends JPanel {
             String label="H"+(i+1);g.setColor(Overtone.INK);
             g.drawString(label,cx+(int)Math.round((r+18)*co)-g.getFontMetrics().stringWidth(label)/2,cy+(int)Math.round((r+18)*si)+4);
         }
-        if(spectrum!=null){
+        if(spectrum!=null&&showContour.isSelected()){
             // 121 actual spectral samples from f0 through 6*f0. The wrap from H6
             // back to H1 has no increasing-frequency interpretation, so leave it open.
             double[] a=spectrum.contour();int px=0,py=0;boolean prev=false;

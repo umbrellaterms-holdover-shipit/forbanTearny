@@ -62,6 +62,11 @@ public final class PitchbenchTest {
                 var s=new AudioSources.Source("fixture",new File("unused"));s.frame=pcm;s.rate=rate;
                 xy.setSource(s);radial.setSource(s);xy.refresh();radial.refresh();
                 check(xy.pitchbench.frames.size()==1&&radial.pitchbench.frames.size()==1,"offline frames");
+                check(radial.pitchbench.showContour.isSelected(),"contour default");
+                var beforeHeat=radial.pitchbench.heat.snapshot();
+                radial.pitchbench.showContour.doClick();
+                check(!radial.pitchbench.showContour.isSelected()&&radial.pitchbench.frames.size()==1,"toggle preserves history");
+                check(java.util.Arrays.deepEquals(beforeHeat,radial.pitchbench.heat.snapshot()),"toggle preserves heat");
                 xy.refresh();check(xy.pitchbench.frames.size()==1,"no duplicate frame");
                 // Drive a synthetic live ring through more than two full history windows,
                 // then jump the sample clock as if the UI had missed several ticks.
@@ -88,6 +93,7 @@ public final class PitchbenchTest {
                     var restored=app.panes.get(1).pitchbench;
                     check(restored.x.getSelectedItem()==PitchbenchAnalysis.Metric.CENTROID&&restored.y.getSelectedItem()==PitchbenchAnalysis.Metric.H2&&restored.historyLength()==32768,"restore");
                     check(app.panes.get(2).pitchbench.radial&&app.panes.get(2).pitchbench.historyLength()==32768,"radial restore");
+                    check(!app.panes.get(2).pitchbench.showContour.isSelected(),"contour visibility restore");
                 }finally{Files.deleteIfExists(file);}
             }catch(Exception e){throw new RuntimeException(e);}finally{app.disposeWorkspace();}
         });
