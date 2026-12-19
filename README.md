@@ -1,6 +1,6 @@
 # forbanTearny
 
-A personal computational environment: reusable computational capabilities, interactive Java instruments, full applications, and historical Python experiments. Open the repository root in IDEA and run the existing Playground configuration or `java/src/Playground.java`. Full Overtone, Ganglion, Maritime Age and Chatterbox applications launch from the existing grid using installed local dependencies. No second launcher or automatic downloads are required.
+A personal computational environment: reusable computational capabilities, interactive Java instruments, full applications, and historical Python experiments. Open the repository root in IDEA and run the existing Playground configuration or `java/src/Playground.java`. Full Overtone, Maritime Age and Chatterbox applications launch from the existing grid using installed local dependencies. Ganglion is now a standalone application in its own repository (see [docs/GANGLION-REPATRIATION.md](docs/GANGLION-REPATRIATION.md)). No second launcher or automatic downloads are required.
 
 **Start with [the documentation map](docs/DOCUMENTATION.md).** See [architecture](docs/ARCHITECTURE.md), [developer and operator guide](docs/DEVELOPMENT-GUIDE.md), [integrated applications](docs/INTEGRATED-APPLICATIONS.md), and the [macro improvement roadmap](docs/IMPROVEMENT-ROADMAP.md). The roadmap separates proposed changes from verified behavior.
 

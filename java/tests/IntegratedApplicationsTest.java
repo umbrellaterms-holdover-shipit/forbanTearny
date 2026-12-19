@@ -13,7 +13,7 @@ public final class IntegratedApplicationsTest {
     public static void main(String[] args)throws Exception{
         Path base=Files.createTempDirectory("playground apps ");
         try{
-            Path root=base.resolve("forbanTearny"),ganglion=base.resolve("Ganglion"),maritime=base.resolve("MaritimeAge"),chatterbox=base.resolve("Chatterbox");
+            Path root=base.resolve("forbanTearny"),maritime=base.resolve("MaritimeAge"),chatterbox=base.resolve("Chatterbox");
             Files.createDirectories(root);
             write(root,"java/src/capabilities/KeflexBits.java","package capabilities; public class KeflexBits {}");
             write(root,"java/src/capabilities/Pcm16.java","package capabilities; public class Pcm16 {}");

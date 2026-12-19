@@ -25,7 +25,6 @@ public final class Playground {
             grid.add(tile("germarium","05 / INHERITED GEOMETRY","Germarium","Breed files, touch their bytes, grow word constellations.",GermariumPlayground::show));
             grid.add(tile("corpus","06 / CORPUS","Text Repository","Discover and search your local text collection.",CorpusPlayground::show));
             grid.add(tile("overtone","APPLICATION / AUDIO WORKSPACE","Overtone","Open the original dockable audio processors and mixer.",()->openNative(frame,"overtone-launch",overtone.Overtone::openWindow)));
-            grid.add(tile("ganglion","APPLICATION / NEURAL PATCHWORK","Ganglion","Open the full neural graph editor.",()->openNative(frame,"ganglion-launch",ganglion.Ganglion::openWindow)));
             grid.add(tile("maritime-age","APPLICATION / OCEAN WORLD","Maritime Age","Open the original world and sailing game.",()->maritime.MaritimeGPU.openWindow(frame)));
             grid.add(tile("playground-builder","NEW / CONSTRUCTION","Builder","Compile Java and watch individual ports compute.",builder.BuilderWindow::show));
             grid.add(tile("chatterbox","APPLICATION / KNOWLEDGE","Chatterbox","Open the complete vault and listening workspace.",()->shared.IntegratedApplicationLauncher.open(frame,shared.IntegratedApplications.App.CHATTERBOX)));

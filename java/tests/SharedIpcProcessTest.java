@@ -23,7 +23,7 @@ public final class SharedIpcProcessTest {
             }
             throw new AssertionError("Child timed out");
         }
-        if(args.length!=1)throw new IllegalArgumentException("Expected independently built Ganglion classpath");
+        if(args.length!=1)throw new IllegalArgumentException("Expected independently built capabilities classpath");
         Path root=Files.createTempDirectory("shared-body-ipc-");
         String executable=System.getProperty("os.name").startsWith("Windows")?"java.exe":"java";
         Process child=null;
