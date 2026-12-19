@@ -1,5 +1,9 @@
 # forbanTearny development instructions
 
+## Active owner-directed Ganglion repatriation (2026-12-18)
+
+Read [docs/GANGLION-REPATRIATION.md](docs/GANGLION-REPATRIATION.md) for the explicit, scoped removal assignment. OpenCode must migrate the advanced Ganglion implementation to the independent Ganglion repo, verify standalone operation with no ForbanTearny dependency, then remove the active integrated Ganglion application here. Preserve shared functionality used by other apps, including Genefall's generic external-controller capability. The [destination build plan](https://github.com/umbrellaterms-holdover-shipit/Ganglion/blob/main/BUILD_PLAN.md) controls Ganglion's development. Do not retain or reintroduce an active duplicate Ganglion application after the cleanup. Follow existing verification, telemetry and concurrent-work rules for remaining ForbanTearny code.
+
 Read the relevant existing code and documentation before changing the repository. For Playground tasks, read [docs/PLAYGROUND-PLAN.md](docs/PLAYGROUND-PLAN.md), [docs/PLAYGROUND-PROGRESS.md](docs/PLAYGROUND-PROGRESS.md) and [docs/PLAYGROUND-CATALOG.md](docs/PLAYGROUND-CATALOG.md). Preserve concurrent contributions; check the current branch before editing or committing. Use existing dependencies and local assets; do not automatically download models or dependencies. Preserve archive numbering and workspace synchronization rules.
 
 ## Living documentation and macro review
